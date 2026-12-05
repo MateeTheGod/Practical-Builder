@@ -13,6 +13,8 @@ const RANGE={PG:{h:[69,78],w:[160,205]},SG:{h:[75,80],w:[180,225]},SF:{h:[77,82]
 // anomalies each position can pick, in the game's order
 const ANOM_BY_POS={PG:["None","Post","Def","Fin"],SG:["None","Post","Def","Fin"],SF:["None","Shoot","Play"],PF:["None","Shoot","Play"],C:["None","Shoot","Play","Agility"]};
 const ft=i=>`${Math.floor(i/12)}'${i%12}`;
+// 45000 -> "45,000". Not toLocaleString: the page is in English, and the first locale call can stall it for 100+ ms.
+const num=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,",");
 let EDGE=0.15; // how close to .5 counts as a rounding edge
 
 // Per position, the data compute() needs for each attribute, worked out once (the Finder calls compute 45,000 times).
@@ -162,6 +164,7 @@ function rankCandidates(scored,count){
 }
 function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
 const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+/* exported rankBuilds */ // all three steps at once, for the Node checks
 function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
 
 // Escape text for innerHTML and attribute values (badge names contain "&").

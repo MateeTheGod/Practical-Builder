@@ -269,6 +269,10 @@ async function main() {
 
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
+  } catch (error) {
+    // The browser's own output often explains a failed start or a crash.
+    if (stderr.trim()) console.error('Browser output (last 20 lines):\n' + stderr.trim().split('\n').slice(-20).join('\n'));
+    throw error;
   } finally {
     browser.kill();
     await new Promise(resolve => browser.exitCode !== null ? resolve() : browser.once('exit', resolve));

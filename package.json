@@ -1,0 +1,16 @@
+{
+  "name": "practical-builder",
+  "private": true,
+  "description": "Attribute cap calculator, badge finder and badge optimizer for a Roblox basketball player builder.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "python src/build.py",
+    "check": "node research/scripts/check-calculator.cjs && node research/scripts/check-threshold-planner.cjs && node research/scripts/check-pblab.cjs --min-exact 1480 --max-error 1 --max-unflagged 15",
+    "smoke": "node research/scripts/smoke-browser.cjs",
+    "lint": "node research/scripts/extract-page-script.cjs && npx --yes eslint@10.16.0",
+    "refit": "python -I research/scripts/export-model.py src/model.json research/data/observations.txt research/data/observations-SG.txt research/data/observations-SF-PF-C.txt research/data/observations-sweeps.txt && python src/build.py"
+  }
+}

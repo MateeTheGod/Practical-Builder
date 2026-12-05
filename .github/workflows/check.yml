@@ -11,6 +11,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The supported Node versions (package.json "engines").
+        node: ["20", "22"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,7 +22,7 @@ jobs:
           python-version: "3.11"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: ${{ matrix.node }}
 
       - name: index.html matches src/
         run: |
@@ -29,6 +33,10 @@ jobs:
         run: |
           python -I research/scripts/export-model.py "$RUNNER_TEMP/model.json" research/data/observations.txt research/data/observations-SG.txt research/data/observations-SF-PF-C.txt research/data/observations-sweeps.txt
           cmp "$RUNNER_TEMP/model.json" src/model.json
+
+      # Correctness rules only (eslint.config.cjs); npx fetches the ESLint version pinned in package.json.
+      - name: Lint
+        run: npm run lint
 
       - name: Calculator and badge checks
         run: node research/scripts/check-calculator.cjs

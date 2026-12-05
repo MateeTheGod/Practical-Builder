@@ -60,4 +60,4 @@ Badge thresholds come from a community badge sheet. "/" means either option coun
 
 ## Independent cap comparison
 
-PBLab contributed 71 distinct recorded profiles (1,562 FINAL ratings), kept separate from model fitting. Run `node research/scripts/check-pblab.cjs --summary` with Node.js 18+ to compare the calculator with them, or omit `--summary` for individual discrepancies. See [provenance, baseline results and limitations](research/pblab-validation.md).
+PBLab contributed 71 distinct recorded profiles (1,562 FINAL ratings), kept separate from model fitting. Run `node research/scripts/check-pblab.cjs --summary` with Node.js 20+ to compare the calculator with them, or omit `--summary` for individual discrepancies. See [provenance, baseline results and limitations](research/pblab-validation.md).
