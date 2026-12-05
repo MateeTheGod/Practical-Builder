@@ -1,7 +1,7 @@
 """Score a model.json against observation files (exact-match count on values below the cap).
 Usage: python -I player-builder-eval-model.py MODEL.json OBSFILE..."""
 import sys, json, math
-m = json.load(open(sys.argv[1]))
+m = json.load(open(sys.argv[1], encoding="utf-8"))
 ATTR = m['attrs']
 PG_BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
 tot = hit = 0; off = {}

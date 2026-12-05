@@ -1,0 +1,38 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: index.html matches src/
+        run: |
+          python src/build.py
+          git diff --exit-code -- index.html
+
+      - name: Refit reproduces src/model.json
+        run: |
+          python -I research/scripts/export-model.py "$RUNNER_TEMP/model.json" research/data/observations.txt research/data/observations-SG.txt research/data/observations-SF-PF-C.txt research/data/observations-sweeps.txt
+          cmp "$RUNNER_TEMP/model.json" src/model.json
+
+      - name: Optimizer checks
+        run: node research/scripts/check-threshold-planner.cjs
+
+      # Baseline at 66fb4f5: 1,480 exact, max error 1, 15 unflagged. Update these when the model improves.
+      - name: PBLab accuracy does not regress
+        run: node research/scripts/check-pblab.cjs --summary --min-exact 1480 --max-error 1 --max-unflagged 15

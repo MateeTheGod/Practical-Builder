@@ -5,7 +5,7 @@ of the range (mode=mid). Writes a model.json in the same format.
 Usage: python -I player-builder-sweep-snap.py SWEEPFILE LSMODEL.json OUT.json [clamp|mid]"""
 import sys, json, copy
 sweepf, lsf, outf = sys.argv[1:4]; mode = sys.argv[4] if len(sys.argv) > 4 else "clamp"
-m = json.load(open(lsf)); out = copy.deepcopy(m); ATTR = m['attrs']
+m = json.load(open(lsf, encoding="utf-8")); out = copy.deepcopy(m); ATTR = m['attrs']
 HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84); WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
 rows = []
 for line in open(sweepf, encoding="utf-8-sig"):
@@ -76,5 +76,5 @@ for pos in HREF:
     for at in ATTR:  # positions without a sweep entry keep the shared offsets
         P['body'].setdefault(at, dict(m['bodyOffsets'][at]))
         for b, v in m['bodyOffsets'][at].items(): P['body'][at].setdefault(b, v)
-json.dump(out, open(outf, "w"), indent=1)
+json.dump(out, open(outf, "w", encoding="utf-8", newline="\n"), indent=1)
 print(mode, stats)

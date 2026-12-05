@@ -7,7 +7,7 @@ import sys, math
 ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
 BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
 rows = []
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8-sig"):
     if line.startswith('#') or not line.strip():
         continue
     p = line.split()

@@ -1,5 +1,7 @@
 // Compare calculator predictions with PBLab observations without refitting.
 // Run from any directory: node research/scripts/check-pblab.cjs [--summary]
+//   [--min-exact N] [--max-error N] [--max-unflagged N]
+// Without thresholds, differences are diagnostics only. With them, a worse result exits nonzero.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,7 +12,16 @@ const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 const model = read('src/model.json');
 const data = read('research/data/pblab-validation.json');
 const template = fs.readFileSync(path.join(root, 'src/template.html'), 'utf8');
-assert(process.argv.slice(2).every(arg => arg === '--summary'), 'Unknown argument');
+const options = { summary: false, thresholds: {} };
+const THRESHOLDS = { '--min-exact': 'minExact', '--max-error': 'maxError', '--max-unflagged': 'maxUnflagged' };
+for (let i = 2; i < process.argv.length; i++) {
+  const arg = process.argv[i];
+  if (arg === '--summary') { options.summary = true; continue; }
+  assert(THRESHOLDS[arg], 'Unknown argument: ' + arg);
+  const value = Number(process.argv[++i]);
+  assert(Number.isInteger(value) && value >= 0, arg + ' needs a non-negative integer');
+  options.thresholds[THRESHOLDS[arg]] = value;
+}
 assert.deepEqual(model.attrs, data.attributeKeys, 'Fixture/model attribute order differs');
 assert.equal(model.attrs.length, 22, 'Expected all 22 attributes');
 assert.equal(new Set(model.attrs).size, 22, 'Duplicate model attribute');
@@ -61,7 +72,17 @@ for (const test of data.profiles) {
 }
 const report = { profiles: data.profiles.length, ratings, exact,
   exactPercent: 100 * exact / ratings, maxError, unflagged };
-if (!process.argv.includes('--summary')) report.mismatches = mismatches;
+if (!options.summary) report.mismatches = mismatches;
 // Differences are diagnostics: an approximate fitted model need not match exactly.
 // Invalid data or a changed calculator extraction fails with a nonzero exit code.
 console.log(JSON.stringify(report, null, 2));
+// Optional regression gates, e.g. for CI. Each failure names the metric and both values.
+const { minExact, maxError: errorLimit, maxUnflagged } = options.thresholds;
+const failures = [];
+if (minExact !== undefined && exact < minExact) failures.push(`exact ${exact} < --min-exact ${minExact}`);
+if (errorLimit !== undefined && maxError > errorLimit) failures.push(`maxError ${maxError} > --max-error ${errorLimit}`);
+if (maxUnflagged !== undefined && unflagged > maxUnflagged) failures.push(`unflagged ${unflagged} > --max-unflagged ${maxUnflagged}`);
+if (failures.length) {
+  console.error('Accuracy regression: ' + failures.join('; '));
+  process.exitCode = 1;
+}
