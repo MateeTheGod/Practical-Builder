@@ -293,6 +293,7 @@ const RAW=[
 ["Lurker","def",["65 Block & 60 Vertical & 57 Speed","75 Block & 73 Vertical & 67 Speed","83 Block & 79 Vertical & 73 Speed","89 Block & 85 Vertical & 78 Speed","94 Block & 92 Vertical & 82 Speed"]],
 ["Navigator","def",["63 Lateral Quickness & 32 Strength","72 Lateral Quickness & 43 Strength","83 Lateral Quickness & 55 Strength","87 Lateral Quickness & 66 Strength","91 Lateral Quickness & 70 Strength"]],
 ["Rebound Chaser","def",["59 Rebound","71 Rebound","82 Rebound","90 Rebound","97 Rebound"]],
+["Relentless Lockdown","def",["61 Perimeter Defense & 54 Stamina","69 Perimeter Defense & 66 Stamina","76 Perimeter Defense & 75 Stamina","87 Perimeter Defense & 80 Stamina","96 Perimeter Defense & 89 Stamina"]],
 ["Rim Saver","def",["60 Block & 64 Interior Defense","70 Block & 72 Interior Defense","81 Block & 78 Interior Defense","89 Block & 84 Interior Defense","96 Block & 88 Interior Defense"]],
 ["Thief","def",["61 Steal","72 Steal","84 Steal","90 Steal","97 Steal"]],
 ["Tough Ankles","def",["64 Perimeter Defense & 62 Stamina","69 Perimeter Defense & 67 Stamina","76 Perimeter Defense & 74 Stamina","81 Perimeter Defense & 78 Stamina","93 Perimeter Defense & 84 Stamina"]],
@@ -300,10 +301,10 @@ const RAW=[
 ["Deep Post Bag","pst",["67 Post Control","77 Post Control","83 Post Control","88 Post Control","94 Post Control"]],
 ["Paint King","pst",["65 Post Control & 70 Strength","75 Post Control & 80 Strength","85 Post Control & 86 Strength","90 Post Control & 91 Strength","95 Post Control & 95 Strength"]],
 ["Post Footwork","pst",["68 Post Control & 46 Speed","78 Post Control & 50 Speed","83 Post Control & 53 Speed","88 Post Control & 56 Speed","94 Post Control & 65 Speed"]],
-["Post Lockdown","pst",["62 Strength & 65 Interior Defense","69 Strength & 70 Interior Defense","76 Strength & 75 Interior Defense","88 Strength & 81 Interior Defense","95 Strength & 88 Interior Defense"]],
-["Fast Breaker","phy",["65 Speed","77 Speed","84 Speed","91 Speed","95 Speed"]],
-["Hustler","phy",["65 Speed & 70 Stamina","72 Speed & 75 Stamina","80 Speed & 82 Stamina","88 Speed & 87 Stamina","94 Speed & 92 Stamina"]],
-["Iron Screens","phy",["63 Strength","71 Strength","80 Strength","88 Strength","95 Strength"]]];
+["Post Lockdown","def",["62 Strength & 65 Interior Defense","69 Strength & 70 Interior Defense","76 Strength & 75 Interior Defense","88 Strength & 81 Interior Defense","95 Strength & 88 Interior Defense"]],
+["Fast Breaker","ply",["65 Speed","77 Speed","84 Speed","91 Speed","95 Speed"]],
+["Hustler","def",["65 Speed & 70 Stamina","72 Speed & 75 Stamina","80 Speed & 82 Stamina","88 Speed & 87 Stamina","94 Speed & 92 Stamina"]],
+["Iron Screens","def",["63 Strength","71 Strength","80 Strength","88 Strength","95 Strength"]]];
 const TOK={"Close Shot":"CS","Layup":"DL","Dunk":"DUNK","Vertical":"VE","Three":"TP","Mid-Range":"MR","Moving Shot":"MS","Stamina":"STA","Free Throw":"FT","Pass Accuracy":"PA","Ball Handle":"BH","Post Control":"PC","Strength":"STR","Speed":"SP","Perimeter Defense":"PD","Lateral Quickness":"LS","Interior Defense":"ID","Block":"BL","Rebound":"RB","Steal":"ST"};
 const BADGES=RAW.map(([name,cat,tiers])=>({name,cat,tiers:tiers.map(s=>s.split(" / ").map(alt=>alt.split(" & ").map(t=>{const m=t.trim().match(/^(\d+)\s+(.+)$/);return [TOK[m[2]],+m[1]];})))}));
 let dunkMode="DD";
