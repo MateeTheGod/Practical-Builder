@@ -5,7 +5,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
@@ -13,7 +13,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 1. ~~**Quick fixes that change no behaviour:** A1, D1, D2, E3, V1 (all S).~~ Done.
 2. ~~**Safety net before any refactor:** T1, T2, V2, V3. These make later changes verifiable.~~ Done.
 3. **The visible performance problem:** ~~P1~~ (done), then P2 if needed.
-4. **Robustness and UX:** ~~E5, E1, E2, E4~~ (done), A3 (needs a decision: one shared Dunk setting or two labelled ones).
+4. **Robustness and UX:** ~~E5, E1, E2, E4~~ (done), A3 (done: one shared setting, defaulting to either dunk).
 5. **Structural cleanup, now covered by tests:** A2, R1, R2, A4.
 6. **Docs:** O1, O2, O3 (can be done at any point, in parallel).
 
@@ -23,7 +23,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 |---|---|---|---|
 | A1 | `src/template.html` has no `<!DOCTYPE html>`/`<html>`/`<head>`/`<body>`, so browsers render it in quirks mode (affects box sizing, table and line-height behaviour). There is also a leftover `<meta name="claude:viewport-fit-sides">`. Add a standard document shell; check the layout afterwards. | M | S |
 | A2 | The template is a 670-line monolith: CSS, markup, model maths, badge data and three tabs' UI in one `<script>`. The checks reach into it by slicing text between markers (`const NAMES=`, `// ---- badges`, `// ---- state ----`), which breaks on harmless edits. Move `compute()` and the badge table/parser into `src/*.js` files that are inlined by `build.py` like the planner, and export them for Node. | H | M |
-| A3 | Two independent "Dunk means" settings (Finder `dunkMode`, Optimizer `planMode`), each saved separately, can drift apart. Decide whether they should be one setting; if kept separate, label them distinctly. | L | S |
+| A3 | **Done:** one shared setting, saved as `ppc-dunk`, defaulting to "Either: whichever is higher"; the Calculator shows which is in use. Original finding: Two independent "Dunk means" settings (Finder `dunkMode`, Optimizer `planMode`), each saved separately, can drift apart. Decide whether they should be one setting; if kept separate, label them distinctly. | L | S |
 | A4 | State is module-level globals mutated from many handlers, and `update()` re-renders every tab (including a full optimizer run) on every stepper click. A small render-on-change split per tab would make the UI easier to reason about. Do only after T2. | M | L |
 
 ## Duplicated code

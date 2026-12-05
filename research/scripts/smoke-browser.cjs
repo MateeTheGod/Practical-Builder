@@ -222,6 +222,20 @@ async function main() {
       return { label, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent };`,
     v => { assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position)); });
 
+    await step('one Dunk setting, defaulting to either, is shared by every tool', `
+      const read = () => ({ finder: $('#dunkMode').value, plan: $('#planDunk').value, note: $('#dunkSummary').textContent,
+        saved: localStorage.getItem('ppc-dunk'), stale: $('#searchState').textContent });
+      const initial = read();
+      $('#dunkMode').value = 'SD'; $('#dunkMode').dispatchEvent(new Event('change'));
+      const fromFinder = read();
+      $('#planDunk').value = 'max'; $('#planDunk').dispatchEvent(new Event('change'));
+      return { initial, fromFinder, fromPlan: read() };`,
+    v => { assert.equal(v.initial.finder, 'max'); assert.equal(v.initial.plan, 'max'); assert.equal(v.initial.saved, null);
+      assert.match(v.initial.note, /either Driving or Standing Dunk/);
+      assert.equal(v.fromFinder.plan, 'SD'); assert.match(v.fromFinder.note, /Standing Dunk only/); assert.equal(v.fromFinder.saved, '"SD"');
+      assert.match(v.fromFinder.stale, /search again/);
+      assert.equal(v.fromPlan.finder, 'max'); assert.equal(v.fromPlan.saved, '"max"'); assert.equal(v.fromPlan.stale, ''); });
+
     // Saved settings from an older page version, or hand-edited, must not break the page.
     await evaluate(`(() => { const set = (k, v) => localStorage.setItem('ppc-' + k, typeof v === 'string' ? v : JSON.stringify(v));
       set('build', { pos: 'XX', H: 74, WS: 76, W: 180, A: 'None', B: 'Normal' });
@@ -239,7 +253,7 @@ async function main() {
         lims: $$('#lims .lim').length, dunk: $('#dunkMode').value, planDunk: $('#planDunk').value, safe: $('#planSafe').checked,
         floors: $$('#planFloors input').map(i => i.id), ceilings: $$('#planCeilings input').length, status: $('#planStatus').textContent };`,
     v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer 2+');
-      assert.equal(v.lims, 1); assert.equal(v.dunk, 'DD'); assert.equal(v.planDunk, 'DD'); assert.equal(v.safe, true);
+      assert.equal(v.lims, 1); assert.equal(v.dunk, 'max'); assert.equal(v.planDunk, 'max'); assert.equal(v.safe, true);
       assert.deepEqual(v.floors, ['plan-floor-PA']); assert.equal(v.ceilings, 0); assert.match(v.status, /Pass Accuracy minimum is empty/); });
 
     assert.deepEqual(problems, [], 'Page reported errors');

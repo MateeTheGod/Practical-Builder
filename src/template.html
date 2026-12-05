@@ -150,7 +150,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
       </div>
       <div class="card">
         <div class="opts" style="justify-content:space-between;margin-bottom:10px">
-          <div class="label">Potential badge eligibility at these caps</div>
+          <div><div class="label">Potential badge eligibility at these caps</div><span class="status" id="dunkSummary"></span></div>
           <label class="status"><input type="checkbox" id="showAll"> Show locked badges</label>
         </div>
         <div class="opts" style="margin-bottom:12px"><button class="btn" id="openPlan">Optimize this profile</button></div>
@@ -165,7 +165,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
     <div class="grid">
       <div class="card plan-side">
         <p>Choose minimum badge tiers. Meet those requirements first, then improve badge tiers within the working cost ceiling.</p>
-        <div class="row"><label for="planDunk" class="label">Dunk in badge rules means</label><select id="planDunk"><option value="DD">Driving Dunk</option><option value="SD">Standing Dunk</option><option value="max">Whichever is higher</option></select></div>
+        <div class="row"><label for="planDunk" class="label">"Dunk" in badge rules means</label><select id="planDunk"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder.</span></div>
         <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
         <label class="status"><input type="checkbox" id="planImprove" checked> Improve badges after meeting minimums</label>
         <p class="status">Working rule (user-reported): each step from 89→90 onward costs 3, with a 99-point ceiling. Below-90 costs are unpriced.</p>
@@ -193,7 +193,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="row"><label class="label" for="fPos">Position</label>
           <select id="fPos"><option value="ALL">Any position</option></select></div>
         <div class="row"><label class="label" for="dunkMode">"Dunk" in badge rules means</label>
-          <select id="dunkMode"><option value="DD">Driving Dunk</option><option value="SD">Standing Dunk</option><option value="max">Whichever is higher</option></select></div>
+          <select id="dunkMode"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder.</span></div>
         <div class="row"><span class="label">Attribute limits</span>
           <div class="lims" id="lims"></div>
           <div class="opts"><button class="btn ghost" id="addLim" style="padding:7px 12px">+ Add limit</button></div>
@@ -325,7 +325,9 @@ function parseBadges(raw){
   });
 }
 const BADGES=parseBadges(RAW);
-let dunkMode="DD";
+// "Dunk" in badge rules: max = whichever of Driving/Standing Dunk is higher (the default), DD or SD = that one only.
+// One setting shared by every tool. Only Traffic Finisher has been checked in game (Standing Dunk met it).
+let dunkMode="max";
 const get=(v,k)=>k==="DUNK"?(dunkMode==="DD"?v.DD:dunkMode==="SD"?v.SD:Math.max(v.DD,v.SD)):v[k];
 const altShort=(v,alt)=>alt.reduce((s,[k,n])=>s+Math.max(0,n-get(v,k)),0);
 const tierShort=(v,b,t)=>Math.min(...b.tiers[t-1].map(a=>altShort(v,a)));
@@ -353,7 +355,7 @@ const cleanDunk=m=>["DD","SD","max"].includes(m)?m:undefined;
 const cleanBool=v=>typeof v==="boolean"?v:undefined;
 let build=store.get("build",{pos:"PG",H:74,WS:76,W:180,A:"None",B:"Normal"},cleanBuild);
 let picks=store.get("picks",{"Limitless Shooter":3,"Quick Handles":2},cleanPicks);
-dunkMode=store.get("dunk","DD",cleanDunk);
+dunkMode=store.get("dunk","max",cleanDunk); // only saved when someone chose a setting
 
 function clampBuild(){
   const R=RANGE[build.pos];
@@ -421,14 +423,18 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderControls();renderBadges(renderBoard());refreshPlan();}
+function update(){store.set("build",build);renderDunk();renderControls();renderBadges(renderBoard());refreshPlan();}
+function renderDunk(){dm.value=dunkMode;planDunk.value=dunkMode;document.getElementById("dunkSummary").textContent=`"Dunk" requirements use ${DUNK_LABEL[dunkMode]}. Change this in the Optimizer or Badge Finder.`;}
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
 
 // ---- finder UI ----
 const fPos=document.getElementById("fPos");
 Object.entries(POSN).forEach(([k,n])=>fPos.insertAdjacentHTML("beforeend",`<option value="${k}">${n}</option>`));
-const dm=document.getElementById("dunkMode");dm.value=dunkMode;dm.onchange=()=>{dunkMode=dm.value;store.set("dunk",dunkMode);update();markSearchChanged();};
+const dm=document.getElementById("dunkMode");
+const DUNK_LABEL={max:"either Driving or Standing Dunk (whichever is higher)",DD:"Driving Dunk only",SD:"Standing Dunk only"};
+function setDunk(mode){dunkMode=mode;store.set("dunk",mode);update();markSearchChanged();}
+dm.onchange=()=>setDunk(dm.value);
 fPos.onchange=()=>markSearchChanged();
 function renderPicker(){
   const el=document.getElementById("picker");el.innerHTML="";
@@ -584,14 +590,14 @@ document.querySelector(".tabs").addEventListener("keydown",event=>{
 const cleanBounds=b=>isObject(b)?Object.fromEntries(Object.entries(b).filter(([k,n])=>MODEL.attrs.includes(k)&&(n===null||Number.isFinite(n)))):undefined;
 let planPicks=store.get("plan-picks",{},cleanPicks), planFloors=store.get("plan-floors",{},cleanBounds);
 let planCeilings=store.get("plan-ceilings",{},cleanBounds);
-let planMode=store.get("plan-dunk",dunkMode,cleanDunk), planSafe=store.get("plan-safe",true,cleanBool);
+let planSafe=store.get("plan-safe",true,cleanBool);
 let planImprove=store.get("plan-improve",true,cleanBool);
 const planDunk=document.getElementById("planDunk");
 const planFloorAttr=document.getElementById("planFloorAttr");
 planFloorAttr.innerHTML=MODEL.attrs.map(k=>`<option value="${k}">${NAMES[k]}</option>`).join("");
 planFloorAttr.value="FT";
 function planTier(v,badge){
-  const value=k=>k!=="DUNK"?v[k]:planMode==="max"?Math.max(v.DD,v.SD):v[planMode];
+  const value=k=>k!=="DUNK"?v[k]:dunkMode==="max"?Math.max(v.DD,v.SD):v[dunkMode];
   let tier=0;
   for(const rules of badge.tiers){if(!rules.some(path=>path.every(([k,n])=>value(k)>=n)))break;tier++;}
   return tier;
@@ -605,7 +611,7 @@ function currentPlanCaps(){
 function savePlan(){
   store.set("plan-picks",planPicks);store.set("plan-floors",planFloors);
   store.set("plan-ceilings",planCeilings);
-  store.set("plan-dunk",planMode);store.set("plan-safe",planSafe);
+  store.set("plan-safe",planSafe);
   store.set("plan-improve",planImprove);
 }
 function renderPlanTargets(){
@@ -688,7 +694,7 @@ function renderPlanResult(){
   }
   let plan;
   try{
-    const input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode:planMode};
+    const input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,knownBudget:99});
   }
   catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
@@ -722,7 +728,7 @@ function renderPlanResult(){
 }
 function refreshPlan(){
   document.getElementById("planProfile").textContent=`${POSN[build.pos]} · ${ft(build.H)} · WS ${ft(build.WS)} · ${build.W} lb · ${ANOM.find(a=>a[0]===build.A)[1]} · ${build.B}`;
-  planDunk.value=planMode;document.getElementById("planSafe").checked=planSafe;
+  document.getElementById("planSafe").checked=planSafe;
   document.getElementById("planImprove").checked=planImprove;
   renderPlanTargets();renderPlanFloors();renderPlanCeilings();renderPlanResult();
 }
@@ -736,7 +742,7 @@ document.getElementById("planTargets").addEventListener("change",event=>{
   savePlan();renderPlanResult();
 });
 document.getElementById("planFilter").oninput=filterPlanBadges;
-planDunk.onchange=()=>{planMode=planDunk.value;savePlan();refreshPlan();};
+planDunk.onchange=()=>setDunk(planDunk.value);
 document.getElementById("planSafe").onchange=event=>{planSafe=event.target.checked;savePlan();refreshPlan();};
 document.getElementById("planImprove").onchange=event=>{planImprove=event.target.checked;savePlan();renderPlanResult();};
 document.getElementById("planImport").onclick=()=>{planPicks={...picks};savePlan();refreshPlan();};

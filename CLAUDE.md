@@ -46,7 +46,7 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 - Template JS is dense, compact one-liners with short names (`v`, `est`, `alt`, `H`, `WS`, `W`, `A`, `B`). Planner JS is more readable. Match the surrounding style.
 - Attribute keys and order: `CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA`. The same order is used in model.json, data files and the validation fixture.
 - Heights/wingspans in inches, weights in lb (5 lb steps). Caps 25–99; PG Interior Defense with the Defense anomaly caps at 70.
-- Badge rules are strings in `RAW`: `/` = any alternative, `&` = all required. `parseBadges()` rejects mistakes with a message naming the badge and tier, and `check-calculator.cjs` runs it. `"Dunk"` maps to DD, SD or the higher one depending on the user's setting.
+- Badge rules are strings in `RAW`: `/` = any alternative, `&` = all required. `parseBadges()` rejects mistakes with a message naming the badge and tier, and `check-calculator.cjs` runs it. `"Dunk"` maps to the higher of DD and SD by default (`dunkMode="max"`), or DD or SD only, via one setting (`setDunk()`, saved as `ppc-dunk`) shared by the Calculator, Optimizer and Finder. The planner's own default is also `max`.
 - Wording is careful about uncertainty ("predicted", "unverified", "partial-cost estimate"). Keep those caveats when editing UI or README text.
 - Browser preferences live in `localStorage` with the `ppc-` prefix. Renaming keys silently resets users' saved settings. Each saved value passes through a `clean*` function on load (`store.get(key, default, clean)`); add one for any new saved setting.
 - Commit messages: short imperative summary lines.
@@ -65,4 +65,4 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 
 ## To confirm
 - Whether the duplicated per-script constants and older research scripts (`fit.py`, `predict.py`, etc.) are still used or kept only for history.
-- Whether the Finder and Optimizer should keep separate "Dunk means" settings.
+- Which dunk each of the four "Dunk" badges really uses (only Traffic Finisher has in-game evidence). If one is confirmed, write that attribute into its `RAW` rule.

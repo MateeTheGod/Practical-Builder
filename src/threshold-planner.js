@@ -12,7 +12,7 @@ const ThresholdPlanner = (() => {
     return out;
   }
 
-  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'DD', knownBudget = null }) {
+  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', knownBudget = null }) {
     if (knownBudget !== null && (!Number.isFinite(knownBudget) || knownBudget < 0)) throw new Error('Invalid known-cost ceiling');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
     const base = Object.fromEntries(attrs.map(k => [k, floors[k] === undefined ? 25 : floors[k]]));
@@ -84,7 +84,7 @@ const ThresholdPlanner = (() => {
     const budget = COST_RULE.ceiling;
     const required = solve({ ...input, knownBudget: budget });
     if (!required.ok) return required;
-    const { attrs, badges, dunkMode = 'DD' } = input;
+    const { attrs, badges, dunkMode = 'max' } = input;
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const value = (v, k) => k !== 'DUNK' ? v[k] : dunkMode === 'max' ? Math.max(v.DD, v.SD) : v[dunkMode];
     const tier = (v, badge) => {
