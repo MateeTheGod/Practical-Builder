@@ -5,14 +5,14 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
 
 1. ~~**Quick fixes that change no behaviour:** A1, D1, D2, E3, V1 (all S).~~ Done.
 2. ~~**Safety net before any refactor:** T1, T2, V2, V3. These make later changes verifiable.~~ Done.
-3. **The visible performance problem:** P1, then P2 if needed.
+3. **The visible performance problem:** ~~P1~~ (done), then P2 if needed.
 4. **Robustness and UX:** ~~E5~~ (done), E1, E2, A3.
 5. **Structural cleanup, now covered by tests:** A2, R1, R2, A4.
 6. **Docs:** O1, O2, O3 (can be done at any point, in parallel).
@@ -57,7 +57,7 @@ No secrets, credentials or tokens were found in tracked files. There are no pack
 
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
-| P1 | `runFinder()` runs on every page load, with "Any position" and two default picks, so it evaluates all 45,000 builds × 40 badges on the main thread. The same loop takes about 3.7 s in Node on this machine; in a browser this freezes the page at startup (to measure there). Don't run the search on load, or run it in a Web Worker / in chunks with progress. | H | S–M |
+| P1 | **Done:** the search now runs only when the Finder is first opened or Find builds is pressed, in 25 ms slices with progress, and cancels if requirements change mid-search. Page load went from about 906 ms to 85 ms in the desktop browser used for testing. Original finding: `runFinder()` runs on every page load, with "Any position" and two default picks, so it evaluates all 45,000 builds × 40 badges on the main thread. The same loop takes about 3.7 s in Node on this machine; in a browser this freezes the page at startup (to measure there). Don't run the search on load, or run it in a Web Worker / in chunks with progress. | H | S–M |
 | P2 | The search loop itself: `compute()` recomputes coverage flags with `Array.includes` for every attribute, `tierShort` allocates arrays via `Math.min(...map)`, and every build computes tiers for all 40 badges even when only the top 15 are shown. Precomputing per-position constants and computing "extra" badges only for the shown results should give a several-fold speedup. | M | M |
 | P3 | Every stepper click rebuilds all controls and the badge list, then reruns `maximize` (about 30 ms on the test profile) even when the Optimizer tab is hidden. Fine today; fold into A4. | L | — |
 

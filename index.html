@@ -3318,8 +3318,11 @@ function requirementsSummary(){
 }
 function markSearchChanged(){
   const stale=searchedRequirements!==null&&searchedRequirements!==requirementsKey();
+  // A search in progress uses live picks, limits and dunk mode, so stop it rather than mix old and new requirements.
+  if(stale&&searchActive){searchRun++;endSearch("Requirements changed during the search. Press Find builds to search again.");}
   document.getElementById("filterState").textContent=stale?"Requirements changed—search again.":"";
-  document.getElementById("searchState").textContent=stale?"Requirements changed—search again. Results below use the previous requirements.":"";
+  const hasResults=!!document.querySelector("#results .res");
+  document.getElementById("searchState").textContent=!stale?"":hasResults?"Requirements changed—search again. Results below use the previous requirements.":"Requirements changed—search again.";
   document.getElementById("resultCard").classList.toggle("results-stale",stale);
   document.querySelectorAll("#results button").forEach(button=>{button.disabled=stale;});
 }
@@ -3333,16 +3336,35 @@ function* allBuilds(pos,wide){
   const bodies=BODY, anoms=ANOM_BY_POS[pos];
   for(let H=hs[0];H<=hs[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=ws[0];W<=ws[1];W+=5)for(const B of bodies)for(const A of anoms)yield {pos,H,WS,W,A,B};
 }
-function runFinder(){
+// The search covers up to 45,000 builds, so it runs in short slices that keep the page responsive,
+// and only when the Finder is used (first opened, or Find builds pressed), not on page load.
+let searchRun=0, searchActive=false;
+const SLICE_MS=25;
+function endSearch(message){
+  searchActive=false;
+  const card=document.getElementById("resultCard");card.removeAttribute("aria-busy");
+  if(message){document.getElementById("resTitle").textContent=message;document.getElementById("results").innerHTML="";}
+}
+async function runFinder(){
+  const run=++searchRun;
   searchedRequirements=requirementsKey();
   document.getElementById("searchSummary").textContent="Results for: "+requirementsSummary();
-  markSearchChanged();
+  searchActive=false;markSearchChanged();
   const want=Object.entries(picks).map(([n,t])=>[BADGES.find(b=>b.name===n),t]);
   const out=document.getElementById("results"),title=document.getElementById("resTitle");
-  if(!want.length&&!lims.length){out.innerHTML=`<p class="status">Pick at least one badge tier or add an attribute limit, then press Find builds.</p>`;title.textContent="Results";return;}
+  if(!want.length&&!lims.length){endSearch();out.innerHTML=`<p class="status">Pick at least one badge tier or add an attribute limit, then press Find builds.</p>`;title.textContent="Results";return;}
   const wide=false, poss=fPos.value==="ALL"?Object.keys(POSN):[fPos.value];
-  const res=[];let n=0,nLim=0;
+  const total=poss.reduce((sum,pos)=>{const R=RANGE[pos];return sum+(R.oh[1]-R.oh[0]+1)*6*((R.ow[1]-R.ow[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;},0);
+  searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
+  out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
+  const res=[];let n=0,nLim=0,sliceStart=performance.now();
   for(const pos of poss)for(const b of allBuilds(pos,wide)){
+    if(performance.now()-sliceStart>SLICE_MS){
+      title.textContent=`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`;
+      await new Promise(resolve=>setTimeout(resolve));
+      if(run!==searchRun)return; // a newer search started, or this one was cancelled
+      sliceStart=performance.now();
+    }
     n++;const {v,est,alt}=compute(b);
     if(!limPass(v))continue;
     nLim++;const va={...v,...alt};
@@ -3350,6 +3372,7 @@ function runFinder(){
     let extra=0;for(const bd of BADGES)extra+=tierOf(v,bd);
     res.push({b,v,va,alt,short,got,extra,bord,ls:limScore(v),estN:Object.values(est).filter(Boolean).length});
   }
+  endSearch();
   res.sort((a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got||b.extra-a.extra||a.estN-b.estN);
   const ok=res.filter(r=>r.short===0);
   const show=(ok.length?ok:res).slice(0,15);
@@ -3380,6 +3403,7 @@ function selectTab(t){
     tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;
     document.getElementById("view-"+name).hidden=!active;
   }
+  if(t==="find"&&searchedRequirements===null)runFinder(); // first visit: search with the saved picks
 }
 document.getElementById("tab-calc").onclick=()=>selectTab("calc");
 document.getElementById("tab-find").onclick=()=>{selectTab("find");};
@@ -3543,7 +3567,7 @@ document.getElementById("planCeilings").addEventListener("input",event=>{
 document.getElementById("planCeilings").addEventListener("click",event=>{
   const k=event.target.dataset.removeCeiling;if(!k)return;delete planCeilings[k];savePlan();renderPlanCeilings();renderPlanTargets();renderPlanResult();document.getElementById("planAddCeiling").focus();
 });
-clampBuild();update();renderPicker();renderLims();runFinder();
+clampBuild();update();renderPicker();renderLims();
 </script>
 </body>
 </html>
