@@ -12,6 +12,19 @@ const ThresholdPlanner = (() => {
     return out;
   }
 
+  // The one tier evaluator, used by the page and the planner: the highest tier whose every earlier tier
+  // is also met, where a tier is met when any of its alternatives has every threshold reached.
+  // "DUNK" reads Driving Dunk, Standing Dunk or the higher of the two ('max'), per dunkMode.
+  function tierOf(v, badge, dunkMode = 'max') {
+    const value = k => k !== 'DUNK' ? v[k] : dunkMode === 'max' ? Math.max(v.DD, v.SD) : v[dunkMode];
+    let t = 0;
+    for (const rules of badge.tiers) {
+      if (!rules.some(rule => rule.every(([k, n]) => value(k) >= n))) break;
+      t++;
+    }
+    return t;
+  }
+
   function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', knownBudget = null }) {
     if (knownBudget !== null && (!Number.isFinite(knownBudget) || knownBudget < 0)) throw new Error('Invalid known-cost ceiling');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
@@ -86,15 +99,7 @@ const ThresholdPlanner = (() => {
     if (!required.ok) return required;
     const { attrs, badges, dunkMode = 'max' } = input;
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
-    const value = (v, k) => k !== 'DUNK' ? v[k] : dunkMode === 'max' ? Math.max(v.DD, v.SD) : v[dunkMode];
-    const tier = (v, badge) => {
-      let t = 0;
-      for (const rules of badge.tiers) {
-        if (!rules.some(rule => rule.every(([k, n]) => value(v, k) >= n))) break;
-        t++;
-      }
-      return t;
-    };
+    const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
     // Below-90 costs are unknown: this is an optimistic partial-cost search, not a full budget.
     const seed = Object.fromEntries(attrs.map(k => [k, Math.max(required.ratings[k], Math.min(89, caps[k]))]));
@@ -132,6 +137,6 @@ const ThresholdPlanner = (() => {
     return { ...plan, minimumRatings: required.ratings, minimumKnownCost: required.knownCost,
       addedTiers: score(plan.ratings) - score(required.ratings), method: 'partial-cost heuristic', costRule: COST_RULE };
   }
-  return { solve, maximize, knownCost, COST_RULE };
+  return { solve, maximize, knownCost, tierOf, COST_RULE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;

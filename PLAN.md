@@ -5,7 +5,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8; A2, R2, R3, S1, S2 in PR #9.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
@@ -22,7 +22,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
 | A1 | `src/template.html` has no `<!DOCTYPE html>`/`<html>`/`<head>`/`<body>`, so browsers render it in quirks mode (affects box sizing, table and line-height behaviour). There is also a leftover `<meta name="claude:viewport-fit-sides">`. Add a standard document shell; check the layout afterwards. | M | S |
-| A2 | The template is a 670-line monolith: CSS, markup, model maths, badge data and three tabs' UI in one `<script>`. The checks reach into it by slicing text between markers (`const NAMES=`, `// ---- badges`, `// ---- state ----`), which breaks on harmless edits. Move `compute()` and the badge table/parser into `src/*.js` files that are inlined by `build.py` like the planner, and export them for Node. | H | M |
+| A2 | **Done:** The template is a 670-line monolith: CSS, markup, model maths, badge data and three tabs' UI in one `<script>`. The checks reach into it by slicing text between markers (`const NAMES=`, `// ---- badges`, `// ---- state ----`), which breaks on harmless edits. Move `compute()` and the badge table/parser into `src/*.js` files that are inlined by `build.py` like the planner, and export them for Node. | H | M |
 | A3 | **Done:** one shared setting, saved as `ppc-dunk`, defaulting to "Either: whichever is higher"; the Calculator shows which is in use. Original finding: Two independent "Dunk means" settings (Finder `dunkMode`, Optimizer `planMode`), each saved separately, can drift apart. Decide whether they should be one setting; if kept separate, label them distinctly. | L | S |
 | A4 | State is module-level globals mutated from many handlers, and `update()` re-renders every tab (including a full optimizer run) on every stepper click. A small render-on-change split per tab would make the UI easier to reason about. Do only after T2. | M | L |
 
@@ -31,8 +31,8 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
 | R1 | **Done:** `research/scripts/common.py`; every script's output is unchanged. Original finding: `ATTR`, `PG_BASE`/`BASE` rows, `HREF`, `WREF` are pasted into about 10 Python scripts and again in the template, and the observation-file parser is re-implemented in each script. Move them into one `research/scripts/common.py`. A wrong copy would silently skew a fit. | M | M |
-| R2 | Tier evaluation exists three times: `tierOf`/`tierShort` in the template, `planTier` in the template and `tier` inside `ThresholdPlanner.maximize`, each with its own dunk handling. Keep one implementation (after A2). | M | S |
-| R3 | Dead or unreachable code: `RANGE.oh/ow` equal `h/w`, so the "outside the recorded range" warnings and `allBuilds(…, wide)` never do anything; `ta>t?"might be "+ta:"might be "+ta` has identical branches. Either fill in the real recorded ranges (`model.json` already has `heights`/`weights`) or remove them. | L | S |
+| R2 | **Done:** Tier evaluation exists three times: `tierOf`/`tierShort` in the template, `planTier` in the template and `tier` inside `ThresholdPlanner.maximize`, each with its own dunk handling. Keep one implementation (after A2). | M | S |
+| R3 | **Done:** Dead or unreachable code: `RANGE.oh/ow` equal `h/w`, so the "outside the recorded range" warnings and `allBuilds(…, wide)` never do anything; `ta>t?"might be "+ta:"might be "+ta` has identical branches. Either fill in the real recorded ranges (`model.json` already has `heights`/`weights`) or remove them. | L | S |
 
 ## Error handling
 
@@ -50,8 +50,8 @@ No secrets, credentials or tokens were found in tracked files. There are no pack
 
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
-| S1 | Many renders use `innerHTML` with interpolated values. All of them come from constants or the user's own `localStorage`, so the risk is limited to self-inflicted XSS. Escaping, or `textContent` for the few dynamic strings, would remove the class of bug before any shared or URL-based input (e.g. shareable build links) is added. | L | M |
-| S2 | Google Fonts is loaded from a third party on every visit (sends visitor IP to Google) and the page has no Content-Security-Policy. Consider self-hosting the two fonts or using system fonts, and adding a CSP `<meta>`. | L | S |
+| S1 | **Done:** Many renders use `innerHTML` with interpolated values. All of them come from constants or the user's own `localStorage`, so the risk is limited to self-inflicted XSS. Escaping, or `textContent` for the few dynamic strings, would remove the class of bug before any shared or URL-based input (e.g. shareable build links) is added. | L | M |
+| S2 | **Done:** Google Fonts is loaded from a third party on every visit (sends visitor IP to Google) and the page has no Content-Security-Policy. Consider self-hosting the two fonts or using system fonts, and adding a CSP `<meta>`. Added the CSP (Google Fonts is the only outside source it allows); self-hosting the fonts is still open, since it means downloading the font files into the repo. | L | S |
 
 ## Performance
 
