@@ -162,6 +162,7 @@ function rankCandidates(scored,count){
 }
 function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
 const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+/* exported rankBuilds */ // all three steps at once, for the Node checks
 function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
 
 // Escape text for innerHTML and attribute values (badge names contain "&").
