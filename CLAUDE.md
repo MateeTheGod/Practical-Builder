@@ -9,9 +9,12 @@ No dependencies to install. Python 3 (stdlib only; 3.11 used) and Node 18+.
 ```sh
 # View: open index.html in a browser.
 python src/build.py                                   # rebuild index.html from src/
+node research/scripts/check-calculator.cjs            # cap formula on all 45,000 builds, ±1 flags, badge table, tiers, fixed samples
 node research/scripts/check-threshold-planner.cjs     # optimizer tests + index.html/src parity check (fails on error)
+node research/scripts/smoke-browser.cjs               # drives the built page in headless Chrome/Edge; fails on any page error
 node research/scripts/check-pblab.cjs --summary       # accuracy vs PBLab data (diagnostic unless --min-exact/--max-error/--max-unflagged given)
 ```
+The calculator and smoke tests read the built `index.html`: run `python src/build.py` first. `smoke-browser.cjs` needs no packages; it finds Chrome, Chromium or Edge (or uses `BROWSER_PATH`) and talks to it over `--remote-debugging-pipe`. If a refit changes values on purpose, update the fixed samples in `check-calculator.cjs` in the same commit.
 
 Refit the model (writes `src/model.json`, then rebuild):
 ```sh
@@ -20,7 +23,7 @@ python src/build.py
 ```
 Scripts write UTF-8 with LF line endings on every OS, and `.gitattributes` keeps the working tree LF.
 
-CI (`.github/workflows/check.yml`) runs on pushes to `main` and on PRs: rebuild and diff `index.html`, refit and `cmp` against `src/model.json`, the optimizer checks, and `check-pblab.cjs --min-exact 1480 --max-error 1 --max-unflagged 15`. When a model change improves accuracy, raise those thresholds in the workflow.
+CI (`.github/workflows/check.yml`) runs on pushes to `main` and on PRs: rebuild and diff `index.html`, refit and `cmp` against `src/model.json`, the calculator, optimizer and browser checks, `check-pblab.cjs --min-exact 1480 --max-error 1 --max-unflagged 15`, and a run of every research script except `exact-fit.py` (about 2 minutes), including a check that `sweeps-to-obs.py` reproduces `observations-sweeps.txt`. When a model change improves accuracy, raise those thresholds in the workflow.
 
 Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and matches `src/model.json` exactly; PBLab check 1,480/1,562 exact (94.75%), max error 1, 15 unflagged.
 

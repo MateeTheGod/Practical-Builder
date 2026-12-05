@@ -1,0 +1,137 @@
+// Run from any directory: node research/scripts/check-calculator.cjs
+// Checks the calculator's cap formula, rounding-edge flags, the badge table parser and tier evaluation.
+// Uses the built index.html, so run `python src/build.py` first after editing src/.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '../..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const end = source.indexOf('// ---- state ----');
+assert(end > 0, 'Calculator source boundary changed');
+const ctx = vm.createContext({});
+vm.runInContext(source.slice(0, end) +
+  ';globalThis.fixture={MODEL,BADGES,RAW,TOK,RANGE,BODY,ANOM_BY_POS,compute,tierOf,tierShort,nextNeed};', ctx);
+const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed } = ctx.fixture;
+const setDunk = mode => vm.runInContext(`dunkMode=${JSON.stringify(mode)}`, ctx);
+const values = r => [...MODEL.attrs].map(k => r.v[k]); // local-realm array for deepEqual
+
+// ---- cap formula ----
+// Every position's reference build reproduces its in-game default row exactly.
+for (const [pos, P] of Object.entries(MODEL.positions)) {
+  const r = compute({ pos, H: P.href, WS: P.href + 2, W: P.wref, A: 'None', B: 'Normal' });
+  assert.deepEqual(values(r), [...P.base], `${pos} reference build should equal its base row`);
+}
+
+// Independent implementation of the README formula, compared on every legal build.
+function formula(b) {
+  const P = MODEL.positions[b.pos], out = {}, edge = {};
+  for (const k of MODEL.attrs) {
+    const c = P.coef[k];
+    const raw = c.I + c.h * (b.H - P.href) + c.w * (b.WS - b.H - 2) + c.c * (b.W - P.wref)
+      + (b.B === 'Normal' ? 0 : MODEL.bodyOffsets[k][b.B] || 0) + (b.A === 'None' ? 0 : c.anom[b.A] || 0);
+    const cap = b.pos === 'PG' && k === 'ID' && b.A === 'Def' ? 70 : 99;
+    out[k] = Math.max(25, Math.min(cap, Math.round(raw)));
+    edge[k] = { raw, cap };
+  }
+  return { out, edge };
+}
+let builds = 0, cappedAt70 = 0;
+for (const pos of Object.keys(RANGE)) {
+  const R = RANGE[pos];
+  for (let H = R.h[0]; H <= R.h[1]; H++) for (let WS = H; WS <= H + 5; WS++)
+    for (let W = R.w[0]; W <= R.w[1]; W += 5) for (const B of BODY) for (const A of ANOM_BY_POS[pos]) {
+      const b = { pos, H, WS, W, A, B }, r = compute(b), { out, edge } = formula(b);
+      builds++;
+      for (const k of MODEL.attrs) {
+        const v = r.v[k], { raw, cap } = edge[k];
+        assert.equal(v, out[k], `${JSON.stringify(b)} ${k}`);
+        assert.ok(Number.isInteger(v) && v >= 25 && v <= cap, `${k} out of range`);
+        assert.equal(typeof r.est[k], 'boolean');
+        if (r.alt[k] !== undefined) {
+          // A flag always names a neighbouring value inside the legal range.
+          assert.equal(Math.abs(r.alt[k] - v), 1, `${k} alternative must be 1 away`);
+          assert.ok(r.alt[k] >= 25 && r.alt[k] <= cap);
+        } else if (v > 25 && v < cap) {
+          // Unflagged values below the cap are not within 0.15 of a .5 rounding edge.
+          const frac = raw - Math.floor(raw);
+          assert.ok(Math.abs(frac - 0.5) >= 0.15, `${JSON.stringify(b)} ${k} should be flagged`);
+        }
+        if (pos === 'PG' && k === 'ID' && A === 'Def' && raw >= 70.5) { assert.equal(v, 70); cappedAt70++; }
+      }
+    }
+}
+assert.equal(builds, 45000, 'Legal build count changed');
+assert.ok(cappedAt70 > 0, 'Expected PG Defense builds whose Interior Defense hits the 70 cap');
+console.log(`Reference rows, formula on all ${builds.toLocaleString('en-US')} builds, range, rounding-edge flags and PG Defense ID cap (${cappedAt70} builds): PASS`);
+
+// Fixed regression samples. If a refit changes these on purpose, update them in the same commit.
+const samples = [
+  [{ pos: 'SF', H: 82, WS: 87, W: 205, A: 'Shoot', B: 'Narrow' },
+    [94,98,96,79,89,85,84,99,80,67,71,84,98,88,77,91,88,88,86,71,94,99], { DL: 99, BL: 92 }],
+  [{ pos: 'C', H: 84, WS: 89, W: 285, A: 'None', B: 'Normal' },
+    [99,99,90,99,79,77,69,99,91,55,99,98,84,68,74,99,99,67,67,98,70,98], { TP: 78, MS: 68, LS: 69, VE: 71, STA: 99 }],
+  [{ pos: 'SG', H: 75, WS: 75, W: 225, A: 'Fin', B: 'Bulky' },
+    [94,94,87,65,79,80,79,99,69,80,70,61,79,77,80,54,61,91,90,95,96,99],
+    { CS: 95, DD: 88, SD: 66, TP: 79, ID: 62, LS: 76, BL: 53, AC: 89, STA: 98 }],
+];
+for (const [build, expected, alt] of samples) {
+  const r = compute(build);
+  assert.deepEqual(values(r), expected, JSON.stringify(build));
+  assert.deepEqual({ ...r.alt }, alt, JSON.stringify(build) + ' flags');
+}
+console.log('Fixed regression samples: PASS');
+
+// ---- badge table ----
+assert.equal(BADGES.length, RAW.length);
+assert.equal(new Set(BADGES.map(b => b.name)).size, BADGES.length, 'Duplicate badge name');
+const knownKeys = new Set([...MODEL.attrs, 'DUNK']);
+for (const b of BADGES) {
+  assert.ok(['fin', 'sho', 'ply', 'def', 'pst', 'phy'].includes(b.cat), b.name + ' category');
+  assert.equal(b.tiers.length, 5, b.name + ' must have 5 tiers');
+  for (const tier of b.tiers) for (const alternative of tier) {
+    assert.ok(alternative.length > 0, b.name + ' empty alternative');
+    for (const [k, n] of alternative) {
+      assert.ok(knownKeys.has(k), `${b.name}: unknown attribute ${k}`);
+      assert.ok(Number.isInteger(n) && n >= 25 && n <= 99, `${b.name}: threshold ${n}`);
+    }
+  }
+}
+assert.ok(Object.values(TOK).every(k => knownKeys.has(k)), 'TOK maps to an unknown attribute');
+const find = name => BADGES.find(b => b.name === name);
+// "/" separates alternatives, "&" joins requirements.
+assert.deepEqual(JSON.parse(JSON.stringify(find('Perfect Lays').tiers[0])), [[['DL', 70]], [['DL', 60], ['CS', 70]]]);
+assert.deepEqual(JSON.parse(JSON.stringify(find('Lurker').tiers[0])), [[['BL', 65], ['VE', 60], ['SP', 57]]]);
+assert.deepEqual(JSON.parse(JSON.stringify(find('Glove').tiers[4])), [[['BH', 96]]]);
+assert.deepEqual(JSON.parse(JSON.stringify(find('Traffic Finisher').tiers[0])), [[['DUNK', 67], ['VE', 66]], [['DUNK', 67], ['STR', 62]]]);
+console.log(`Badge table: ${BADGES.length} badges parsed, attributes and thresholds valid: PASS`);
+
+// ---- tier evaluation ----
+const base = Object.fromEntries(MODEL.attrs.map(k => [k, 25]));
+const at = over => ({ ...base, ...over });
+const fake = tiers => ({ name: 'Fake', cat: 'fin', tiers });
+const step = n => [[['CS', n]]];
+const ladder = fake([step(60), step(70), step(80), step(90), step(95)]);
+assert.equal(tierOf(at({ CS: 59 }), ladder), 0);
+assert.equal(tierOf(at({ CS: 60 }), ladder), 1, 'Thresholds are inclusive');
+assert.equal(tierOf(at({ CS: 85 }), ladder), 3);
+assert.equal(tierOf(at({ CS: 99 }), ladder), 5);
+// Tiers count as a prefix: meeting tier 2 without tier 1 earns nothing.
+const gap = fake([[[['CS', 90]]], [[['DL', 60]]], step(99), step(99), step(99)]);
+assert.equal(tierOf(at({ DL: 60 }), gap), 0);
+assert.match(nextNeed(at({ CS: 85 }), ladder, 3), /Tier 4 needs \+5 Close Shot/);
+assert.equal(nextNeed(at({ CS: 99 }), ladder, 5), 'Maxed out');
+// "Dunk" follows the selected interpretation.
+const dunk = fake([[[['DUNK', 80]]], step(99), step(99), step(99), step(99)]);
+const dd = at({ DD: 85, SD: 70 }), sd = at({ DD: 70, SD: 85 });
+setDunk('DD'); assert.equal(tierOf(dd, dunk), 1); assert.equal(tierOf(sd, dunk), 0);
+setDunk('SD'); assert.equal(tierOf(dd, dunk), 0); assert.equal(tierOf(sd, dunk), 1);
+setDunk('max'); assert.equal(tierOf(dd, dunk), 1); assert.equal(tierOf(sd, dunk), 1);
+setDunk('DD');
+// A real badge on a real build.
+const sf = compute(samples[0][0]).v;
+assert.equal(tierOf(sf, find('Intimidator')), 5);
+assert.equal(tierOf(sf, find('Limitless Shooter')), 2);
+console.log('Tier evaluation: inclusive thresholds, prefix tiers, next-tier hints and dunk modes: PASS');

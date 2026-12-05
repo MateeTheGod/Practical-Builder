@@ -1,0 +1,183 @@
+// Browser smoke test for index.html. No packages: drives an installed Chrome, Chromium or Edge
+// over the DevTools protocol pipe (--remote-debugging-pipe).
+// Run from any directory: node research/scripts/smoke-browser.cjs
+// Set BROWSER_PATH to choose the browser binary. Fails on any page exception or console error.
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const root = path.resolve(__dirname, '../..');
+const page = pathToFileURL(path.join(root, 'index.html')).href;
+
+function findBrowser() {
+  if (process.env.BROWSER_PATH) return process.env.BROWSER_PATH;
+  const candidates = {
+    win32: [
+      path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Google/Chrome/Application/chrome.exe'),
+      path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Google/Chrome/Application/chrome.exe'),
+      path.join(process.env.LOCALAPPDATA || '', 'Google/Chrome/Application/chrome.exe'),
+      path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe'),
+      path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Microsoft/Edge/Application/msedge.exe'),
+    ],
+    darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+      '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
+  }[process.platform] || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge'];
+  const found = candidates.find(p => fs.existsSync(p));
+  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set BROWSER_PATH.');
+  return found;
+}
+
+// ---- minimal DevTools protocol client over the pipe (messages are NUL-terminated JSON) ----
+function connect(child) {
+  const out = child.stdio[3], inp = child.stdio[4];
+  let nextId = 1, buffer = '';
+  const pending = new Map(), listeners = [];
+  inp.setEncoding('utf8');
+  inp.on('data', chunk => {
+    buffer += chunk;
+    let end;
+    while ((end = buffer.indexOf('\0')) >= 0) {
+      const message = JSON.parse(buffer.slice(0, end));
+      buffer = buffer.slice(end + 1);
+      if (message.id && pending.has(message.id)) {
+        const { resolve, reject, method } = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.error) reject(new Error(`${method}: ${message.error.message}`));
+        else resolve(message.result);
+      } else listeners.forEach(fn => fn(message));
+    }
+  });
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject, method });
+    out.write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
+  });
+  return { send, on: fn => listeners.push(fn) };
+}
+
+const withTimeout = (promise, ms, what) => Promise.race([promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out: ' + what)), ms).unref())]);
+
+async function main() {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pblab-smoke-'));
+  const args = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check',
+    '--disable-extensions', '--disable-gpu', '--window-size=1280,900', `--user-data-dir=${profile}`];
+  if (process.platform === 'linux') args.push('--no-sandbox');
+  const browser = spawn(findBrowser(), [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  let stderr = '';
+  browser.stderr.on('data', d => { stderr += d; });
+  const problems = [];
+  try {
+    const cdp = connect(browser);
+    const { targetId } = await withTimeout(cdp.send('Target.createTarget', { url: 'about:blank' }), 30000, 'browser start');
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    const call = (method, params) => withTimeout(cdp.send(method, params, sessionId), 30000, method);
+    // Google Fonts may be unreachable (offline, sandboxed CI); the page falls back to system fonts.
+    const ignorable = text => /fonts\.(googleapis|gstatic)\.com/.test(text || '');
+    cdp.on(m => {
+      if (m.sessionId !== sessionId) return;
+      if (m.method === 'Runtime.exceptionThrown') {
+        const d = m.params.exceptionDetails;
+        problems.push('Exception: ' + (d.exception?.description || d.text));
+      } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+        problems.push('console.error: ' + m.params.args.map(a => a.value ?? a.description).join(' '));
+      } else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !ignorable(m.params.entry.url) && !ignorable(m.params.entry.text)) {
+        problems.push('Log: ' + m.params.entry.text);
+      }
+    });
+    await call('Runtime.enable');
+    await call('Log.enable');
+    await call('Page.enable');
+    const loaded = new Promise(resolve => cdp.on(m => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') resolve(); }));
+    await call('Page.navigate', { url: page });
+    await withTimeout(loaded, 60000, 'page load');
+
+    const evaluate = async expression => {
+      const r = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error('Smoke step threw: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+      return r.result.value;
+    };
+    const step = async (name, expression, check) => {
+      const value = await evaluate(`(async () => { const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+        const click = s => { const e = typeof s === 'string' ? $(s) : s; if (!e) throw new Error('Missing ' + s); e.click(); };
+        ${expression} })()`);
+      try { check(value); } catch (error) { throw new Error(`${name}: ${error.message}\nPage values: ${JSON.stringify(value)}`); }
+      console.log('ok -', name);
+    };
+
+    await step('page loads in standards mode with all caps and default finder results', `
+      return { mode: document.compatMode, caps: $$('#board .attr').length, badges: $$('#badgeList .brow').length,
+        results: $$('#results .res').length, title: $('#resTitle').textContent, selected: $('[aria-selected="true"]').id };`,
+    v => { assert.equal(v.mode, 'CSS1Compat'); assert.equal(v.caps, 22); assert.ok(v.badges > 0); assert.equal(v.results, 15);
+      assert.match(v.title, /45,000/); assert.equal(v.selected, 'tab-calc'); });
+
+    await step('steppers change the build and keep wingspan within height + 5', `
+      const before = $('#s1v').textContent; click('#s1r'); const height = $('#s1v').textContent;
+      for (let i = 0; i < 8; i++) click('#s2r');
+      const wingspan = { disabled: $('#s2r').disabled, saved: JSON.parse(localStorage.getItem('ppc-build')) };
+      click('#s0r');
+      return { before, height, wingspan, position: $('#s0v').textContent, caps: $$('#board .attr').length,
+        saved: JSON.parse(localStorage.getItem('ppc-build')) };`,
+    v => { assert.notEqual(v.before, v.height); assert.equal(v.wingspan.disabled, true); assert.equal(v.wingspan.saved.WS - v.wingspan.saved.H, 5);
+      assert.equal(v.position, 'Shooting Guard'); assert.equal(v.caps, 22); assert.equal(v.saved.pos, 'SG');
+      // Wingspan stays legal after a position change. (Its offset from height is not kept: PLAN.md E5.)
+      assert.ok(v.saved.WS >= v.saved.H && v.saved.WS <= v.saved.H + 5); });
+
+    await step('tabs switch by click and by arrow keys', `
+      click('#tab-plan'); const plan = !$('#view-plan').hidden && $('#view-calc').hidden;
+      $('#tab-plan').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const find = $('#tab-find').getAttribute('aria-selected') === 'true' && !$('#view-find').hidden;
+      $('#tab-find').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      return { plan, find, home: document.activeElement.id };`,
+    v => { assert.ok(v.plan); assert.ok(v.find); assert.equal(v.home, 'tab-calc'); });
+
+    await step('optimizer builds a plan for the highest available tiers', `
+      click('#openPlan'); click('#planMax');
+      return { visible: !$('#planOutput').hidden, rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent,
+        cost: $('#planOutput').textContent.match(/Known 90\\+ cost: (\\d+) \\/ 99/)?.[1], errors: $$('.plan-error').length };`,
+    v => { assert.ok(v.visible); assert.equal(v.rows, 22); assert.match(v.status, /met/); assert.equal(v.errors, 0);
+      assert.ok(Number(v.cost) <= 99); });
+
+    await step('optimizer reports an impossible minimum instead of failing', `
+      $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
+      const input = $('#plan-floor-FT'); input.value = '99'; input.dispatchEvent(new Event('input', { bubbles: true }));
+      $('#planFloorAttr').value = 'FT'; click('#planAddCeiling');
+      const max = $('#plan-ceiling-FT'); max.value = '80'; max.dispatchEvent(new Event('input', { bubbles: true }));
+      const report = { errors: $$('.plan-error').map(e => e.textContent), status: $('#planStatus').textContent };
+      click('[data-remove-floor="FT"]'); click('[data-remove-ceiling="FT"]'); click('#planClear');
+      return { ...report, after: $('#planStatus').textContent };`,
+    v => { assert.ok(v.errors.some(t => /Free Throw minimum 99 exceeds your maximum 80/.test(t))); assert.match(v.status, /conflict/);
+      assert.match(v.after, /Pick badge tiers/); });
+
+    await step('badge finder searches one position and marks results stale on change', `
+      click('#tab-find'); click('#clear');
+      $('#fPos').value = 'PG'; $('#fPos').dispatchEvent(new Event('change'));
+      click($$('#picker button[aria-label="Corner Spot-Up tier 3"]')[0]);
+      click('#run');
+      const fresh = { results: $$('#results .res').length, title: $('#resTitle').textContent, open: $('#results button')?.disabled };
+      click('#addLim');
+      const stale = { message: $('#searchState').textContent, open: $('#results button')?.disabled };
+      click('#lims .x');
+      return { fresh, stale, restored: $('#results button')?.disabled };`,
+    v => { assert.ok(v.fresh.results > 0); assert.match(v.fresh.title, /reach every pick/); assert.equal(v.fresh.open, false);
+      assert.match(v.stale.message, /search again/); assert.equal(v.stale.open, true); assert.equal(v.restored, false); });
+
+    await step('opening a result loads that build in the calculator', `
+      const label = $('#results .res .b').textContent; click('#results button');
+      return { label, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent };`,
+    v => { assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position)); });
+
+    assert.deepEqual(problems, [], 'Page reported errors');
+    console.log('Browser smoke test: PASS');
+  } finally {
+    browser.kill();
+    await new Promise(resolve => browser.exitCode !== null ? resolve() : browser.once('exit', resolve));
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  if (problems.length) console.error(problems.join('\n'));
+}
+
+main().catch(error => { console.error(error.stack || error); process.exitCode = 1; });
