@@ -54,8 +54,12 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 - Don't hand-edit `src/model.json` or `index.html`; regenerate them.
 - `observations/` is the user's local data; don't commit or move it.
 
+## GitHub and deployment
+- `origin` is `github.com/MateeTheGod/Practical-Builder`, owned by MateeTheGod. It is not a fork; RCZach is a collaborator with push (not admin) access. There is no other remote.
+- `main` is unprotected, and **pushing to `main` deploys**: GitHub Pages serves `main` from the root at https://mateethegod.github.io/Practical-Builder/.
+- Workflow: do work on a branch, push it, and open a PR into `main` so CI runs before the change goes live. Don't push to `main` directly unless the user asks.
+- Local git: `push.default current`, `push.autosetupremote true`, so `git push` creates a same-named branch on `origin`.
+
 ## To confirm
-- Whether GitHub Pages is actually turned on, and from which branch.
-- The remote is `MateeTheGod/Practical-Builder`: whose repo it is, and the PR/branch workflow.
 - Whether the duplicated per-script constants and older research scripts (`fit.py`, `predict.py`, etc.) are still used or kept only for history.
 - Whether the Finder and Optimizer should keep separate "Dunk means" settings.
