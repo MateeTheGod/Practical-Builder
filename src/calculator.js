@@ -148,19 +148,21 @@ function scoreBuild(b,want,lims){
   for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
   return {b,v,va,alt,est,short,got,bord,ls:limScore(lims,v)};
 }
-// The best `count` scored builds, ordered by: smallest shortfall, best limit score, fewest borderline values,
-// most wanted tiers, then most tiers of all badges (extra) and fewest estimated caps (estN).
-// extra and estN are the costly keys, so they are worked out only for the builds still tied at the cut;
-// the result is the same as sorting every build by all six keys. Sorts `scored` in place.
-function rankBuilds(scored,count){
-  const main=(a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got;
-  scored.sort(main);
+// Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
+// of all badges (extra) and fewest estimated caps (estN). extra and estN are the costly keys, so they are
+// worked out only for the builds still tied at the cut; the result is the same as sorting every build by all
+// six keys. The page runs the three steps with pauses between slices of tieBreaks; rankBuilds runs them at once.
+const rankMain=(a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got;
+// Sorts `scored` in place by the four cheap keys and returns the builds that can still make the best `count`.
+function rankCandidates(scored,count){
+  scored.sort(rankMain);
   let end=Math.min(count,scored.length);
-  while(end>0&&end<scored.length&&main(scored[end-1],scored[end])===0)end++;
-  const top=scored.slice(0,end);
-  for(const r of top){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
-  return top.sort((a,b)=>main(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+  while(end>0&&end<scored.length&&rankMain(scored[end-1],scored[end])===0)end++;
+  return scored.slice(0,end);
 }
+function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
+const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
 
 // Escape text for innerHTML and attribute values (badge names contain "&").
 const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};

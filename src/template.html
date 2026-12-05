@@ -402,18 +402,21 @@ async function runFinder(){
   searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
   out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
   const res=[];let n=0,nLim=0,nOk=0,sliceStart=performance.now();
+  // Yield to the page between slices; false if a newer search started or this one was cancelled meanwhile.
+  const pause=async text=>{title.textContent=text;await new Promise(resolve=>setTimeout(resolve));sliceStart=performance.now();return run===searchRun;};
   for(const pos of poss)for(const b of allBuilds(pos)){
-    if(performance.now()-sliceStart>SLICE_MS){
-      title.textContent=`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`;
-      await new Promise(resolve=>setTimeout(resolve));
-      if(run!==searchRun)return; // a newer search started, or this one was cancelled
-      sliceStart=performance.now();
-    }
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`))return;
     n++;const r=scoreBuild(b,want,lims);
     if(r){nLim++;if(!r.short)nOk++;res.push(r);}
   }
+  // The costly tie-breaks run only for the builds still in reach of the best 15, also in slices.
+  const top=rankCandidates(res,15);
+  for(const r of top){
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ranking the best`))return;
+    tieBreaks(r);
+  }
   endSearch();
-  const best=rankBuilds(res,15), show=nOk?best.filter(r=>!r.short):best;
+  const best=rankFinal(top,15), show=nOk?best.filter(r=>!r.short):best;
   const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
   const limTxt=hard?` ${nLim.toLocaleString()} of ${n.toLocaleString()} builds pass your attribute limits.`:"";
   title.textContent=!nLim?`No build passes your attribute limits (${n.toLocaleString()} checked). Loosen a limit.`

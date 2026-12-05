@@ -3249,19 +3249,21 @@ function scoreBuild(b,want,lims){
   for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
   return {b,v,va,alt,est,short,got,bord,ls:limScore(lims,v)};
 }
-// The best `count` scored builds, ordered by: smallest shortfall, best limit score, fewest borderline values,
-// most wanted tiers, then most tiers of all badges (extra) and fewest estimated caps (estN).
-// extra and estN are the costly keys, so they are worked out only for the builds still tied at the cut;
-// the result is the same as sorting every build by all six keys. Sorts `scored` in place.
-function rankBuilds(scored,count){
-  const main=(a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got;
-  scored.sort(main);
+// Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
+// of all badges (extra) and fewest estimated caps (estN). extra and estN are the costly keys, so they are
+// worked out only for the builds still tied at the cut; the result is the same as sorting every build by all
+// six keys. The page runs the three steps with pauses between slices of tieBreaks; rankBuilds runs them at once.
+const rankMain=(a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got;
+// Sorts `scored` in place by the four cheap keys and returns the builds that can still make the best `count`.
+function rankCandidates(scored,count){
+  scored.sort(rankMain);
   let end=Math.min(count,scored.length);
-  while(end>0&&end<scored.length&&main(scored[end-1],scored[end])===0)end++;
-  const top=scored.slice(0,end);
-  for(const r of top){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
-  return top.sort((a,b)=>main(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+  while(end>0&&end<scored.length&&rankMain(scored[end-1],scored[end])===0)end++;
+  return scored.slice(0,end);
 }
+function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
+const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
 
 // Escape text for innerHTML and attribute values (badge names contain "&").
 const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
@@ -3442,18 +3444,21 @@ async function runFinder(){
   searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
   out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
   const res=[];let n=0,nLim=0,nOk=0,sliceStart=performance.now();
+  // Yield to the page between slices; false if a newer search started or this one was cancelled meanwhile.
+  const pause=async text=>{title.textContent=text;await new Promise(resolve=>setTimeout(resolve));sliceStart=performance.now();return run===searchRun;};
   for(const pos of poss)for(const b of allBuilds(pos)){
-    if(performance.now()-sliceStart>SLICE_MS){
-      title.textContent=`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`;
-      await new Promise(resolve=>setTimeout(resolve));
-      if(run!==searchRun)return; // a newer search started, or this one was cancelled
-      sliceStart=performance.now();
-    }
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`))return;
     n++;const r=scoreBuild(b,want,lims);
     if(r){nLim++;if(!r.short)nOk++;res.push(r);}
   }
+  // The costly tie-breaks run only for the builds still in reach of the best 15, also in slices.
+  const top=rankCandidates(res,15);
+  for(const r of top){
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ranking the best`))return;
+    tieBreaks(r);
+  }
   endSearch();
-  const best=rankBuilds(res,15), show=nOk?best.filter(r=>!r.short):best;
+  const best=rankFinal(top,15), show=nOk?best.filter(r=>!r.short):best;
   const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
   const limTxt=hard?` ${nLim.toLocaleString()} of ${n.toLocaleString()} builds pass your attribute limits.`:"";
   title.textContent=!nLim?`No build passes your attribute limits (${n.toLocaleString()} checked). Loosen a limit.`
