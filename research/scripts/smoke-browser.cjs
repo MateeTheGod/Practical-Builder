@@ -103,16 +103,49 @@ async function main() {
     const step = async (name, expression, check) => {
       const value = await evaluate(`(async () => { const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
         const click = s => { const e = typeof s === 'string' ? $(s) : s; if (!e) throw new Error('Missing ' + s); e.click(); };
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const searching = () => $('#resultCard').getAttribute('aria-busy') === 'true';
+        const searchDone = async () => { const start = Date.now();
+          while (searching()) { if (Date.now() - start > 60000) throw new Error('Search did not finish'); await sleep(20); } };
         ${expression} })()`);
       try { check(value); } catch (error) { throw new Error(`${name}: ${error.message}\nPage values: ${JSON.stringify(value)}`); }
       console.log('ok -', name);
     };
 
-    await step('page loads in standards mode with all caps and default finder results', `
+    await step('page loads in standards mode with all caps and no finder search yet', `
       return { mode: document.compatMode, caps: $$('#board .attr').length, badges: $$('#badgeList .brow').length,
-        results: $$('#results .res').length, title: $('#resTitle').textContent, selected: $('[aria-selected="true"]').id };`,
-    v => { assert.equal(v.mode, 'CSS1Compat'); assert.equal(v.caps, 22); assert.ok(v.badges > 0); assert.equal(v.results, 15);
-      assert.match(v.title, /45,000/); assert.equal(v.selected, 'tab-calc'); });
+        results: $$('#results .res').length, busy: searching(), selected: $('[aria-selected="true"]').id };`,
+    v => { assert.equal(v.mode, 'CSS1Compat'); assert.equal(v.caps, 22); assert.ok(v.badges > 0); assert.equal(v.results, 0);
+      assert.equal(v.busy, false); assert.equal(v.selected, 'tab-calc'); });
+
+    await step('first finder visit searches in slices without blocking the page', `
+      const longTasks = [];
+      const observer = new PerformanceObserver(list => longTasks.push(...list.getEntries().map(e => Math.round(e.duration))));
+      try { observer.observe({ type: 'longtask' }); } catch {}
+      click('#tab-find');
+      const started = { busy: searching(), title: $('#resTitle').textContent };
+      // Timers keep firing during the search: the page stays responsive.
+      let ticks = 0; const timer = setInterval(() => ticks++, 10);
+      await searchDone(); clearInterval(timer); observer.disconnect();
+      return { started, ticks, longest: Math.max(0, ...longTasks), results: $$('#results .res').length,
+        title: $('#resTitle').textContent, open: $('#results button')?.disabled };`,
+    v => { assert.equal(v.started.busy, true); assert.match(v.started.title, /Searching 45,000 builds/);
+      assert.ok(v.ticks >= 5, 'timers should run during the search'); assert.ok(v.longest < 250, 'no long main-thread block');
+      assert.equal(v.results, 15); assert.match(v.title, /of 45,000 builds reach every pick/); assert.equal(v.open, false); });
+
+    await step('changing requirements during a search cancels it', `
+      click('#run'); const busy = searching();
+      $('#fPos').value = 'C'; $('#fPos').dispatchEvent(new Event('change'));
+      const cancelled = { busy: searching(), title: $('#resTitle').textContent, state: $('#searchState').textContent };
+      await sleep(100); const stillQuiet = !searching() && $$('#results .res').length === 0;
+      click('#run'); await searchDone();
+      const after = { title: $('#resTitle').textContent, results: $$('#results .res').length, state: $('#searchState').textContent };
+      $('#fPos').value = 'ALL'; $('#fPos').dispatchEvent(new Event('change')); click('#run'); await searchDone();
+      click('#tab-calc');
+      return { busy, cancelled, stillQuiet, after };`,
+    v => { assert.equal(v.busy, true); assert.equal(v.cancelled.busy, false); assert.match(v.cancelled.title, /changed during the search/);
+      assert.equal(v.cancelled.state, 'Requirements changed—search again.'); assert.ok(v.stillQuiet, 'cancelled search must not render later');
+      assert.ok(v.after.results > 0); assert.match(v.after.title, /11,760/, 'Center-only search covers 11,760 builds'); assert.equal(v.after.state, ''); });
 
     await step('steppers change the build and keep wingspan within height + 5', `
       const before = $('#s1v').textContent; click('#s1r'); const height = $('#s1v').textContent;
@@ -160,7 +193,7 @@ async function main() {
       click('#tab-find'); click('#clear');
       $('#fPos').value = 'PG'; $('#fPos').dispatchEvent(new Event('change'));
       click($$('#picker button[aria-label="Corner Spot-Up tier 3"]')[0]);
-      click('#run');
+      click('#run'); await searchDone();
       const fresh = { results: $$('#results .res').length, title: $('#resTitle').textContent, open: $('#results button')?.disabled };
       click('#addLim');
       const stale = { message: $('#searchState').textContent, open: $('#results button')?.disabled };
