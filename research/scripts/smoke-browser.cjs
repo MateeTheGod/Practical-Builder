@@ -76,7 +76,9 @@ async function main() {
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     const call = (method, params) => withTimeout(cdp.send(method, params, sessionId), 30000, method);
     // Google Fonts may be unreachable (offline, sandboxed CI); the page falls back to system fonts.
-    const ignorable = text => /fonts\.(googleapis|gstatic)\.com/.test(text || '');
+    // A Content Security Policy refusal is never ignored, so a policy that blocks the fonts fails the test.
+    const fonts = text => /fonts\.(googleapis|gstatic)\.com/.test(text || '');
+    const ignorable = ({ url, text }) => !/Content Security Policy/i.test(text || '') && (fonts(url) || fonts(text));
     cdp.on(m => {
       if (m.sessionId !== sessionId) return;
       if (m.method === 'Runtime.exceptionThrown') {
@@ -84,7 +86,7 @@ async function main() {
         problems.push('Exception: ' + (d.exception?.description || d.text));
       } else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
         problems.push('console.error: ' + m.params.args.map(a => a.value ?? a.description).join(' '));
-      } else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !ignorable(m.params.entry.url) && !ignorable(m.params.entry.text)) {
+      } else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !ignorable(m.params.entry)) {
         problems.push('Log: ' + m.params.entry.text);
       }
     });

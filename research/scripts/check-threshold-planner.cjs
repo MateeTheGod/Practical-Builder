@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { solve, maximize, knownCost } = require('../../src/threshold-planner.js');
+const { loadCalculator } = require('./load-calculator.cjs');
 const root = path.resolve(__dirname, '../..');
 const badge = (name, tiers) => ({ name, tiers });
 const small = (badges, targets, extra={}) => solve({attrs:['A','B'],caps:{A:99,B:99},badges,targets,...extra});
@@ -85,9 +86,7 @@ console.log('Inclusive 90 boundary, locked minimums, known-cost ceiling, alterna
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 new vm.Script(source);
-const ctx=vm.createContext({});
-vm.runInContext(source.slice(0,source.indexOf('// ---- state ----'))+';globalThis.fixture={MODEL,BADGES,compute,tierOf};',ctx);
-const {MODEL,BADGES,compute,tierOf}=ctx.fixture;
+const {MODEL,BADGES,compute,tierOf}=loadCalculator().fixture;
 const profiles=Object.keys(MODEL.positions).map(pos=>{const p=MODEL.positions[pos];return {pos,H:p.href,WS:p.href+2,W:p.wref,A:'None',B:'Normal'}});
 profiles.push({pos:'SF',H:82,WS:87,W:205,A:'Shoot',B:'Narrow'});
 for(const profile of profiles){
@@ -115,5 +114,6 @@ console.log('Screenshot targets preserved with Free Throw locked at 70 and Drivi
 const template=fs.readFileSync(path.join(root,'src/template.html'),'utf8');
 const model=fs.readFileSync(path.join(root,'src/model.json'),'utf8').trim();
 const planner=fs.readFileSync(path.join(root,'src/threshold-planner.js'),'utf8');
-assert.equal(html,template.replace('/*MODEL*/',model).replace('/*PLANNER*/',planner));
+const calculator=fs.readFileSync(path.join(root,'src/calculator.js'),'utf8');
+assert.equal(html,template.replace('/*MODEL*/',model).replace('/*PLANNER*/',planner).replace('/*CALCULATOR*/',calculator),'index.html is out of date: run python src/build.py');
 console.log('Real badge dataset, screenshot profile, built-script syntax and generated file parity: PASS');

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Player Profile Calculator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2969,6 +2970,19 @@ const ThresholdPlanner = (() => {
     return out;
   }
 
+  // The one tier evaluator, used by the page and the planner: the highest tier whose every earlier tier
+  // is also met, where a tier is met when any of its alternatives has every threshold reached.
+  // "DUNK" reads Driving Dunk, Standing Dunk or the higher of the two ('max'), per dunkMode.
+  function tierOf(v, badge, dunkMode = 'max') {
+    const value = k => k !== 'DUNK' ? v[k] : dunkMode === 'max' ? Math.max(v.DD, v.SD) : v[dunkMode];
+    let t = 0;
+    for (const rules of badge.tiers) {
+      if (!rules.some(rule => rule.every(([k, n]) => value(k) >= n))) break;
+      t++;
+    }
+    return t;
+  }
+
   function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', knownBudget = null }) {
     if (knownBudget !== null && (!Number.isFinite(knownBudget) || knownBudget < 0)) throw new Error('Invalid known-cost ceiling');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
@@ -3043,15 +3057,7 @@ const ThresholdPlanner = (() => {
     if (!required.ok) return required;
     const { attrs, badges, dunkMode = 'max' } = input;
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
-    const value = (v, k) => k !== 'DUNK' ? v[k] : dunkMode === 'max' ? Math.max(v.DD, v.SD) : v[dunkMode];
-    const tier = (v, badge) => {
-      let t = 0;
-      for (const rules of badge.tiers) {
-        if (!rules.some(rule => rule.every(([k, n]) => value(v, k) >= n))) break;
-        t++;
-      }
-      return t;
-    };
+    const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
     // Below-90 costs are unknown: this is an optimistic partial-cost search, not a full budget.
     const seed = Object.fromEntries(attrs.map(k => [k, Math.max(required.ratings[k], Math.min(89, caps[k]))]));
@@ -3089,20 +3095,22 @@ const ThresholdPlanner = (() => {
     return { ...plan, minimumRatings: required.ratings, minimumKnownCost: required.knownCost,
       addedTiers: score(plan.ratings) - score(required.ratings), method: 'partial-cost heuristic', costRule: COST_RULE };
   }
-  return { solve, maximize, knownCost, COST_RULE };
+  return { solve, maximize, knownCost, tierOf, COST_RULE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;
+
+// Calculator core: attribute names, game options, the cap formula, the badge table and tier evaluation.
+// Inlined into index.html by src/build.py after MODEL and ThresholdPlanner; the Node checks load it the same way.
+// Needs the globals MODEL and ThresholdPlanner. Everything here is a top-level declaration the page script uses.
 
 const NAMES={CS:"Close Shot",DL:"Driving Layup",DD:"Driving Dunk",SD:"Standing Dunk",MR:"Mid-Range Shot",TP:"Three-Point Shot",MS:"Moving Shot",FT:"Free Throw",PA:"Pass Accuracy",BH:"Ball Handle",PC:"Post Control",ID:"Interior Defense",PD:"Perimeter Defense",LS:"Lateral Speed",ST:"Steal",BL:"Block",RB:"Rebound",SP:"Speed",AC:"Acceleration",STR:"Strength",VE:"Vertical",STA:"Stamina"};
 const GROUPS=[["Finishing","fin",["CS","DL","DD","SD"]],["Shooting","sho",["MR","TP","MS","FT"]],["Playmaking","ply",["PA","BH","PC"]],["Defense","def",["ID","PD","LS","ST","BL","RB"]],["Physicals","phy",["SP","AC","STR","VE","STA"]]];
 const POSN={PG:"Point Guard",SG:"Shooting Guard",SF:"Small Forward",PF:"Power Forward",C:"Center"};
 const ANOM=[["None","None"],["Fin","Finishing"],["Post","Post-Scoring"],["Def","Defense"],["Play","Playmaking"],["Shoot","Shooting"],["Agility","Agility"]];
 const BODY=["Narrow","Slim","Normal","Built","Bulky"];
-// selectable ranges; "obs" = what the recordings actually covered
-// weight limits are the in-game min/max (recorded for every position)
-// height and weight limits read live from the game for every position
-const RANGE={PG:{h:[69,78],w:[160,205],oh:[69,78],ow:[160,205]},SG:{h:[75,80],w:[180,225],oh:[75,80],ow:[180,225]},
-  SF:{h:[77,82],w:[200,260],oh:[77,82],ow:[200,260]},PF:{h:[79,84],w:[230,290],oh:[79,84],ow:[230,290]},C:{h:[81,87],w:[245,310],oh:[81,87],ow:[245,310]}};
+// Selectable height (inches) and weight (lb) ranges, read live from the game for every position.
+// The recordings cover all of them, so no selectable height or weight is outside the recorded data.
+const RANGE={PG:{h:[69,78],w:[160,205]},SG:{h:[75,80],w:[180,225]},SF:{h:[77,82],w:[200,260]},PF:{h:[79,84],w:[230,290]},C:{h:[81,87],w:[245,310]}};
 // anomalies each position can pick, in the game's order
 const ANOM_BY_POS={PG:["None","Post","Def","Fin"],SG:["None","Post","Def","Fin"],SF:["None","Shoot","Play"],PF:["None","Shoot","Play"],C:["None","Shoot","Play","Agility"]};
 const ft=i=>`${Math.floor(i/12)}'${i%12}`;
@@ -3120,10 +3128,10 @@ function compute(b){
     const fr=x-Math.floor(x);
     if(v[k]<cap&&v[k]>25&&Math.abs(fr-0.5)<EDGE) alt[k]=fr<0.5?v[k]+1:v[k]-1;
     else if(v[k]===cap&&x<cap+EDGE-0.5) alt[k]=cap-1;
-    const e=P.estimated[k]||[]; const R=RANGE[b.pos];
-    est[k]=e.includes("I")?false:(e.includes("h")&&b.H!==P.href)||(e.includes("w")&&b.WS-b.H!==2)||(e.includes("c")&&b.W!==P.wref)
-      ||(b.A!=="None"&&e.includes("anom:"+b.A))||b.H<R.oh[0]||b.H>R.oh[1]||b.W<R.ow[0]||b.W>R.ow[1]
-      ||(b.B!=="Normal"&&!P.seenBodies.includes(b.B))||(b.A!=="None"&&!P.seenAnomalies.includes(b.A));
+    // estimated: this cap leans on an effect the recordings never isolated for this position
+    const e=P.estimated[k]||[];
+    est[k]=!e.includes("I")&&((e.includes("h")&&b.H!==P.href)||(e.includes("w")&&b.WS-b.H!==2)||(e.includes("c")&&b.W!==P.wref)
+      ||(b.A!=="None"&&e.includes("anom:"+b.A))||(b.B!=="Normal"&&!P.seenBodies.includes(b.B))||(b.A!=="None"&&!P.seenAnomalies.includes(b.A)));
   }
   return {v,est,alt};
 }
@@ -3199,7 +3207,7 @@ let dunkMode="max";
 const get=(v,k)=>k==="DUNK"?(dunkMode==="DD"?v.DD:dunkMode==="SD"?v.SD:Math.max(v.DD,v.SD)):v[k];
 const altShort=(v,alt)=>alt.reduce((s,[k,n])=>s+Math.max(0,n-get(v,k)),0);
 const tierShort=(v,b,t)=>Math.min(...b.tiers[t-1].map(a=>altShort(v,a)));
-function tierOf(v,b){let t=0;for(let i=1;i<=5;i++){if(tierShort(v,b,i)===0)t=i;else break;}return t;}
+const tierOf=(v,b)=>ThresholdPlanner.tierOf(v,b,dunkMode);
 function nextNeed(v,b,t){
   if(t>=5)return "Maxed out";
   const alts=b.tiers[t];let best=null,bs=1e9;
@@ -3208,6 +3216,10 @@ function nextNeed(v,b,t){
   return `Tier ${t+1} needs ${parts.join(", ")}`;
 }
 const lbl=k=>k==="DUNK"?"Dunk":NAMES[k];
+// Escape text for innerHTML and attribute values (badge names contain "&").
+const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>ESC[c]);
+
 
 // ---- state ----
 // Saved settings may come from an older version of the page or be hand-edited, so each is checked on load.
@@ -3255,9 +3267,7 @@ function renderControls(){
     row.querySelector(`#s${i}l`).onclick=()=>{step(-1);clampBuild();update();};
     row.querySelector(`#s${i}r`).onclick=()=>{step(1);clampBuild();update();};
   });
-  const R=RANGE[build.pos],P=MODEL.positions[build.pos],w=[];
-  if(build.H<R.oh[0]||build.H>R.oh[1])w.push(`Height outside the recorded ${ft(R.oh[0])}–${ft(R.oh[1])}`);
-  if(build.W<R.ow[0]||build.W>R.ow[1])w.push(`Weight outside the recorded ${R.ow[0]}–${R.ow[1]} lb`);
+  const P=MODEL.positions[build.pos],w=[];
   if(build.A!=="None"&&!P.seenAnomalies.includes(build.A))w.push(`${ANOM.find(a=>a[0]===build.A)[1]} was never recorded for ${POSN[build.pos]}; values are borrowed from other positions`);
   if(build.B!=="Normal"&&!P.seenBodies.includes(build.B))w.push(`${build.B} was never recorded for ${POSN[build.pos]}`);
   const h=document.createElement("div");h.className="hint";h.textContent=w.join(". ");el.appendChild(h);
@@ -3285,8 +3295,8 @@ function renderBadges(res){
     if(!rows.length)continue;
     const box=document.createElement("div");box.className="grp bcat";box.style.setProperty("--cat",`var(--${c})`);
     box.innerHTML=`<h3 style="color:var(--${c})">${CAT[c][0]}</h3>`+rows.map(([b,t])=>{
-      const ta=tierOf(va,b), bl=ta!==t?`<span class="pm" title="Depends on a ±1 value">${ta>t?"might be "+ta:"might be "+ta}</span>`:"";
-      return `<div class="brow ${t?"":"off"}"><span class="nm">${b.name}${bl}</span><span class="pips" aria-label="Tier ${t} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=t?"on":""}"></i>`).join("")}</span><span class="nx">${nextNeed(v,b,t)}</span></div>`;}).join("");
+      const ta=tierOf(va,b), bl=ta!==t?`<span class="pm" title="Depends on a ±1 value">might be ${ta}</span>`:"";
+      return `<div class="brow ${t?"":"off"}"><span class="nm">${esc(b.name)}${bl}</span><span class="pips" aria-label="Tier ${t} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=t?"on":""}"></i>`).join("")}</span><span class="nx">${esc(nextNeed(v,b,t))}</span></div>`;}).join("");
     el.appendChild(box);
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
@@ -3311,7 +3321,7 @@ function renderPicker(){
     box.innerHTML=`<h3 style="color:var(--${c})">${CAT[c][0]}</h3>`;
     BADGES.filter(b=>b.cat===c).forEach(b=>{
       const r=document.createElement("div");r.className="brow";const sel=picks[b.name]||0;
-      r.innerHTML=`<span class="nm">${b.name}</span><span class="tierpick">${[1,2,3,4,5].map(i=>`<button aria-label="${b.name} tier ${i}" title="${b.tiers[i-1].map(a=>a.map(([k,n])=>n+" "+lbl(k)).join(" & ")).join("  or  ")}" class="${i===sel?"sel":i<sel?"in":""}">${i}</button>`).join("")}</span>`;
+      r.innerHTML=`<span class="nm">${esc(b.name)}</span><span class="tierpick">${[1,2,3,4,5].map(i=>`<button aria-label="${esc(b.name)} tier ${i}" title="${esc(b.tiers[i-1].map(a=>a.map(([k,n])=>n+" "+lbl(k)).join(" & ")).join("  or  "))}" class="${i===sel?"sel":i<sel?"in":""}">${i}</button>`).join("")}</span>`;
       r.querySelectorAll("button").forEach((btn,i)=>btn.onclick=()=>{if(picks[b.name]===i+1)delete picks[b.name];else picks[b.name]=i+1;store.set("picks",picks);renderPicker();markSearchChanged();});
       box.appendChild(r);
     });
@@ -3366,11 +3376,9 @@ document.getElementById("addLim").onclick=()=>{lims.push(["SP","min",80]);saveLi
 const limPass=v=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
 const limScore=v=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
 const limBord=(v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
-function* allBuilds(pos,wide){
-  const R=RANGE[pos],P=MODEL.positions[pos];
-  const hs=wide?R.h:R.oh, ws=wide?R.w:R.ow;
-  const bodies=BODY, anoms=ANOM_BY_POS[pos];
-  for(let H=hs[0];H<=hs[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=ws[0];W<=ws[1];W+=5)for(const B of bodies)for(const A of anoms)yield {pos,H,WS,W,A,B};
+function* allBuilds(pos){
+  const R=RANGE[pos], anoms=ANOM_BY_POS[pos];
+  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=R.w[0];W<=R.w[1];W+=5)for(const B of BODY)for(const A of anoms)yield {pos,H,WS,W,A,B};
 }
 // The search covers up to 45,000 builds, so it runs in short slices that keep the page responsive,
 // and only when the Finder is used (first opened, or Find builds pressed), not on page load.
@@ -3389,12 +3397,12 @@ async function runFinder(){
   const want=Object.entries(picks).map(([n,t])=>[BADGES.find(b=>b.name===n),t]);
   const out=document.getElementById("results"),title=document.getElementById("resTitle");
   if(!want.length&&!lims.length){endSearch();out.innerHTML=`<p class="status">Pick at least one badge tier or add an attribute limit, then press Find builds.</p>`;title.textContent="Results";return;}
-  const wide=false, poss=fPos.value==="ALL"?Object.keys(POSN):[fPos.value];
-  const total=poss.reduce((sum,pos)=>{const R=RANGE[pos];return sum+(R.oh[1]-R.oh[0]+1)*6*((R.ow[1]-R.ow[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;},0);
+  const poss=fPos.value==="ALL"?Object.keys(POSN):[fPos.value];
+  const total=poss.reduce((sum,pos)=>{const R=RANGE[pos];return sum+(R.h[1]-R.h[0]+1)*6*((R.w[1]-R.w[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;},0);
   searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
   out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
   const res=[];let n=0,nLim=0,sliceStart=performance.now();
-  for(const pos of poss)for(const b of allBuilds(pos,wide)){
+  for(const pos of poss)for(const b of allBuilds(pos)){
     if(performance.now()-sliceStart>SLICE_MS){
       title.textContent=`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`;
       await new Promise(resolve=>setTimeout(resolve));
@@ -3422,7 +3430,7 @@ async function runFinder(){
   show.forEach(r=>{
     const d=document.createElement("div");d.className="res";
     const chips=want.map(([bd,t])=>{const have=tierOf(r.v,bd),ha=tierOf(r.va,bd);const borderline=have>=t&&ha<t;
-      return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${bd.cat})">${bd.name} ${have}${have>=t?"":" (need "+t+")"}${borderline?" · borderline":""}</span>`;}).join("")
+      return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${bd.cat})">${esc(bd.name)} ${have}${have>=t?"":" (need "+t+")"}${borderline?" · borderline":""}</span>`;}).join("")
       +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]}${r.alt[k]!==undefined?" ±1":""}</span>`).join("");
     const others=BADGES.filter(bd=>!picks[bd.name]&&tierOf(r.v,bd)>0).length;
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
@@ -3464,12 +3472,6 @@ const planDunk=document.getElementById("planDunk");
 const planFloorAttr=document.getElementById("planFloorAttr");
 planFloorAttr.innerHTML=MODEL.attrs.map(k=>`<option value="${k}">${NAMES[k]}</option>`).join("");
 planFloorAttr.value="FT";
-function planTier(v,badge){
-  const value=k=>k!=="DUNK"?v[k]:dunkMode==="max"?Math.max(v.DD,v.SD):v[dunkMode];
-  let tier=0;
-  for(const rules of badge.tiers){if(!rules.some(path=>path.every(([k,n])=>value(k)>=n)))break;tier++;}
-  return tier;
-}
 function currentPlanCaps(){
   const res=compute(build),caps={...res.v};
   if(planSafe)for(const [k,n] of Object.entries(res.alt))caps[k]=Math.min(caps[k],n);
@@ -3489,9 +3491,9 @@ function renderPlanTargets(){
     group.innerHTML=`<h3 style="color:var(--${c})">${name}</h3>`;
     for(const [index,badge] of BADGES.entries()){
       if(badge.cat!==c)continue;
-      const maximum=planTier(limits,badge),chosen=planPicks[badge.name]||0;
+      const maximum=tierOf(limits,badge),chosen=planPicks[badge.name]||0;
       const row=document.createElement("div");row.className="plan-pick";row.dataset.badge=badge.name;
-      row.innerHTML=`<label for="plan-target-${index}">${badge.name}</label><select id="plan-target-${index}" data-badge="${badge.name}" aria-describedby="plan-note-${index}"><option value="0">No target</option>${[1,2,3,4,5].map(t=>`<option value="${t}" ${chosen===t?"selected":""} ${t>maximum&&chosen!==t?"disabled":""}>Tier ${t}${t>maximum?" (above limit)":""}</option>`).join("")}</select><small id="plan-note-${index}" data-plan-note="${index}">Limits allow tier ${maximum}.</small>`;
+      row.innerHTML=`<label for="plan-target-${index}">${esc(badge.name)}</label><select id="plan-target-${index}" data-badge="${esc(badge.name)}" aria-describedby="plan-note-${index}"><option value="0">No target</option>${[1,2,3,4,5].map(t=>`<option value="${t}" ${chosen===t?"selected":""} ${t>maximum&&chosen!==t?"disabled":""}>Tier ${t}${t>maximum?" (above limit)":""}</option>`).join("")}</select><small id="plan-note-${index}" data-plan-note="${index}">Limits allow tier ${maximum}.</small>`;
       group.appendChild(row);
     }
     el.appendChild(group);
@@ -3548,7 +3550,7 @@ function renderPlanResult(){
   const {res,caps,limits}=currentPlanCaps(),count=Object.values(planPicks).filter(Boolean).length;
   for(const [index,badge] of BADGES.entries()){
     const note=document.querySelector(`[data-plan-note="${index}"]`);
-    if(note)note.textContent=`Limits allow tier ${planTier(limits,badge)}.`;
+    if(note)note.textContent=`Limits allow tier ${tierOf(limits,badge)}.`;
   }
   output.hidden=false;
   document.getElementById("planJump").disabled=false;
@@ -3576,17 +3578,17 @@ function renderPlanResult(){
     }
     return;
   }
-  const badges=BADGES.map(b=>({badge:b,tier:planTier(plan.ratings,b)}));
+  const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)}));
   const extra=badges.filter(({badge,tier})=>tier>0&&!planPicks[badge.name]).length;
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Known 90+ cost: ${plan.knownCost} / 99</strong> · Below-90 costs unpriced</p><p class="status">${planImprove?`Minimum plan: ${plan.minimumKnownCost} known cost; improvement pass adds ${plan.knownCost-plan.minimumKnownCost}. Best plan found by a bounded search; not a proven maximum.`:"Minimums only; badge improvement is off."} This is an optimistic partial-cost estimate, not confirmed 99 OVR.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th><th scope="col">Your max</th><th scope="col">90+ cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=[...plan.support[k]];
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift("Your minimum");
-    return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td><td>${ceilings[k]??"—"}</td><td>${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}</td><td class="status">${reasons.join(", ")||"No chosen threshold"}</td></tr>`;
-  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${badge.name} ${tier}${planPicks[badge.name]?" · target "+planPicks[badge.name]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
+    return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td><td>${ceilings[k]??"—"}</td><td>${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
+  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tier}${planPicks[badge.name]?" · target "+planPicks[badge.name]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
   for(const [index,badge] of BADGES.entries()){
     const note=document.querySelector(`[data-plan-note="${index}"]`);
-    if(note)note.textContent=`Plan tier ${planTier(plan.ratings,badge)} · limits allow tier ${planTier(limits,badge)}.`;
+    if(note)note.textContent=`Plan tier ${tierOf(plan.ratings,badge)} · limits allow tier ${tierOf(limits,badge)}.`;
   }
   const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Dunk: ${planDunk.selectedOptions[0].textContent}; lower rounding-edge caps: ${planSafe?"yes":"no"}`,`Known 90+ cost: ${plan.knownCost}/99; user-reported +3 per step starting at 89->90. Below-90 costs unpriced.`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / known 90+ cost ${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: tier ${tier}${planPicks[badge.name]?" (minimum "+planPicks[badge.name]+"+)":" (extra)"}`),"","Partial-cost estimate; rating links, lower costs, community badge rules and 99 OVR feasibility are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
@@ -3614,7 +3616,7 @@ planDunk.onchange=()=>setDunk(planDunk.value);
 document.getElementById("planSafe").onchange=event=>{planSafe=event.target.checked;savePlan();refreshPlan();};
 document.getElementById("planImprove").onchange=event=>{planImprove=event.target.checked;savePlan();renderPlanResult();};
 document.getElementById("planImport").onclick=()=>{planPicks={...picks};savePlan();refreshPlan();};
-document.getElementById("planMax").onclick=()=>{const {limits}=currentPlanCaps();planPicks=Object.fromEntries(BADGES.map(b=>[b.name,planTier(limits,b)]).filter(([,t])=>t));savePlan();refreshPlan();};
+document.getElementById("planMax").onclick=()=>{const {limits}=currentPlanCaps();planPicks=Object.fromEntries(BADGES.map(b=>[b.name,tierOf(limits,b)]).filter(([,t])=>t));savePlan();refreshPlan();};
 document.getElementById("planClear").onclick=()=>{planPicks={};savePlan();refreshPlan();};
 document.getElementById("planAddFloor").onclick=()=>{const k=planFloorAttr.value;if(planFloors[k]===undefined)planFloors[k]=25;savePlan();renderPlanFloors();renderPlanResult();document.getElementById("plan-floor-"+k).focus();};
 document.getElementById("planFloors").addEventListener("input",event=>{

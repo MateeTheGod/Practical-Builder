@@ -41,7 +41,8 @@ The model was fitted to 5,110 recorded values below the cap. It reproduces 4,939
 | Path | What it is |
 |---|---|
 | `index.html` | The built calculator |
-| `src/template.html` | Page source; `/*MODEL*/` is replaced by the model |
+| `src/template.html` | Page source (markup, styles, UI); `build.py` fills in the model, optimizer and calculator |
+| `src/calculator.js` | Cap formula, badge table and tier rules |
 | `src/model.json` | Fitted coefficients |
 | `src/build.py` | Rebuilds `index.html` (`python src/build.py`) |
 | `research/data/` | Recorded attribute values (video reads and one-setting-at-a-time sweeps) |

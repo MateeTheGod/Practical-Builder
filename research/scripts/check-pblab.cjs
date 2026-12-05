@@ -5,13 +5,12 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { loadCalculator } = require('./load-calculator.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 const model = read('src/model.json');
 const data = read('research/data/pblab-validation.json');
-const template = fs.readFileSync(path.join(root, 'src/template.html'), 'utf8');
 const options = { summary: false, thresholds: {} };
 const THRESHOLDS = { '--min-exact': 'minExact', '--max-error': 'maxError', '--max-unflagged': 'maxUnflagged' };
 for (let i = 2; i < process.argv.length; i++) {
@@ -27,15 +26,8 @@ assert.equal(model.attrs.length, 22, 'Expected all 22 attributes');
 assert.equal(new Set(model.attrs).size, 22, 'Duplicate model attribute');
 assert(Array.isArray(data.profiles) && data.profiles.length, 'No observation profiles');
 
-// Execute the existing calculation section, not a second copy of its formula.
-// Fail explicitly if its source boundaries change during a future refactor.
-const start = template.indexOf('const NAMES=');
-const end = template.indexOf('// ---- badges', start);
-assert(start >= 0 && end > start, 'Calculator source boundaries changed');
-const logic = template.slice(start, end);
-assert(logic.includes('function compute(b)'), 'Calculator function changed');
-const context = vm.createContext({ MODEL: model });
-vm.runInContext(logic + '\nthis.computeProfile = compute;', context, { timeout: 1000 });
+// Run the page's own compute() from src/calculator.js, not a second copy of its formula.
+const { compute } = loadCalculator().fixture;
 
 let ratings = 0, exact = 0, maxError = 0, unflagged = 0;
 const mismatches = [], identities = new Set();
@@ -52,8 +44,7 @@ for (const test of data.profiles) {
   assert(!identities.has(identity), 'Duplicate exact profile');
   identities.add(identity);
 
-  context.input = p;
-  const predicted = vm.runInContext('computeProfile(input)', context, { timeout: 1000 });
+  const predicted = compute(p);
   model.attrs.forEach((key, i) => {
     const value = predicted.v[key];
     assert(Number.isInteger(value) && value >= 25 && value <= 99, `Invalid prediction: ${key}`);

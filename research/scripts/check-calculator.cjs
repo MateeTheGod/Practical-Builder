@@ -1,22 +1,20 @@
 // Run from any directory: node research/scripts/check-calculator.cjs
 // Checks the calculator's cap formula, rounding-edge flags, the badge table parser and tier evaluation.
-// Uses the built index.html, so run `python src/build.py` first after editing src/.
+// Loads src/calculator.js (with src/model.json and src/threshold-planner.js) the way src/build.py inlines them.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+const { loadCalculator } = require('./load-calculator.cjs');
 
-const root = path.resolve(__dirname, '../..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const end = source.indexOf('// ---- state ----');
-assert(end > 0, 'Calculator source boundary changed');
-const ctx = vm.createContext({});
-vm.runInContext(source.slice(0, end) +
-  ';globalThis.fixture={MODEL,BADGES,RAW,TOK,RANGE,BODY,ANOM_BY_POS,compute,tierOf,tierShort,nextNeed,parseBadges};', ctx);
-const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges } = ctx.fixture;
-const setDunk = mode => vm.runInContext(`dunkMode=${JSON.stringify(mode)}`, ctx);
+const { fixture, setDunk } = loadCalculator();
+const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges } = fixture;
 const values = r => [...MODEL.attrs].map(k => r.v[k]); // local-realm array for deepEqual
+
+// Every selectable height and weight was recorded, so the page shows no "outside the recorded data" warning.
+// If the game's ranges or the recordings change, this fails and the warning needs to come back.
+const span = ([lo, hi], step) => Array.from({ length: (hi - lo) / step + 1 }, (_, i) => lo + i * step);
+for (const [pos, P] of Object.entries(MODEL.positions)) {
+  assert.deepEqual(span(RANGE[pos].h, 1), [...P.heights], `${pos} selectable heights differ from the recorded ones`);
+  assert.deepEqual(span(RANGE[pos].w, 5), [...P.weights], `${pos} selectable weights differ from the recorded ones`);
+}
 
 // ---- cap formula ----
 // Every position's reference build reproduces its in-game default row exactly.
