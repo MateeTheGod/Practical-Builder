@@ -110,6 +110,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .plan-pick small{grid-column:1/-1;color:var(--muted)}
 .plan-floor{display:grid;grid-template-columns:minmax(0,1fr) 64px 36px;align-items:center;gap:6px}
 .plan-floor input{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--fg);font:inherit}
+.plan-floor input[aria-invalid="true"]{border-color:var(--bad);outline:1px solid var(--bad)}
 .plan-table-wrap{overflow:auto}
 .plan-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
 .plan-table th,.plan-table td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -3174,7 +3175,24 @@ const RAW=[
 ["Hustler","def",["65 Speed & 70 Stamina","72 Speed & 75 Stamina","80 Speed & 82 Stamina","88 Speed & 87 Stamina","94 Speed & 92 Stamina"]],
 ["Iron Screens","def",["63 Strength","71 Strength","80 Strength","88 Strength","95 Strength"]]];
 const TOK={"Close Shot":"CS","Layup":"DL","Dunk":"DUNK","Vertical":"VE","Three":"TP","Mid-Range":"MR","Moving Shot":"MS","Stamina":"STA","Free Throw":"FT","Pass Accuracy":"PA","Ball Handle":"BH","Post Control":"PC","Strength":"STR","Speed":"SP","Perimeter Defense":"PD","Lateral Quickness":"LS","Interior Defense":"ID","Block":"BL","Rebound":"RB","Steal":"ST"};
-const BADGES=RAW.map(([name,cat,tiers])=>({name,cat,tiers:tiers.map(s=>s.split(" / ").map(alt=>alt.split(" & ").map(t=>{const m=t.trim().match(/^(\d+)\s+(.+)$/);return [TOK[m[2]],+m[1]];})))}));
+// Parse RAW into [[attr, threshold], ...] alternatives per tier. Any mistake in the table fails here,
+// naming the badge, tier and text, instead of surfacing later as undefined attributes.
+function parseBadges(raw){
+  const seen=new Set();
+  return raw.map(([name,cat,tiers])=>{
+    const fail=(msg,tier)=>{throw new Error(`Badge table: "${name}"${tier?` tier ${tier}`:""}: ${msg}`);};
+    if(seen.has(name))fail("duplicate badge name");seen.add(name);
+    if(!CAT[cat])fail(`unknown category "${cat}"`);
+    if(!Array.isArray(tiers)||tiers.length!==5)fail(`expected 5 tiers, found ${Array.isArray(tiers)?tiers.length:"none"}`);
+    return {name,cat,tiers:tiers.map((s,i)=>String(s).split(" / ").map(alt=>alt.split(" & ").map(t=>{
+      const m=t.trim().match(/^(\d+)\s+(.+)$/);
+      if(!m)fail(`cannot read "${t.trim()}" in "${s}" (expected a number then an attribute)`,i+1);
+      if(!TOK[m[2]])fail(`unknown attribute "${m[2]}" in "${s}"`,i+1);
+      const n=+m[1];if(n<25||n>99)fail(`threshold ${n} is outside 25–99 in "${s}"`,i+1);
+      return [TOK[m[2]],n];})))};
+  });
+}
+const BADGES=parseBadges(RAW);
 let dunkMode="DD";
 const get=(v,k)=>k==="DUNK"?(dunkMode==="DD"?v.DD:dunkMode==="SD"?v.SD:Math.max(v.DD,v.SD)):v[k];
 const altShort=(v,alt)=>alt.reduce((s,[k,n])=>s+Math.max(0,n-get(v,k)),0);
@@ -3190,10 +3208,20 @@ function nextNeed(v,b,t){
 const lbl=k=>k==="DUNK"?"Dunk":NAMES[k];
 
 // ---- state ----
-const store={get(k,d){try{const s=localStorage.getItem("ppc-"+k);return s?JSON.parse(s):d}catch(e){return d}},set(k,v){try{localStorage.setItem("ppc-"+k,JSON.stringify(v))}catch(e){}}};
-let build=store.get("build",{pos:"PG",H:74,WS:76,W:180,A:"None",B:"Normal"});
-let picks=store.get("picks",{"Limitless Shooter":3,"Quick Handles":2});
-dunkMode=store.get("dunk","DD");
+// Saved settings may come from an older version of the page or be hand-edited, so each is checked on load.
+// clean(value) returns the usable part of a saved value, or undefined to fall back to the default.
+const store={get(k,d,clean=v=>v){try{const s=localStorage.getItem("ppc-"+k);const v=s===null?undefined:clean(JSON.parse(s));return v===undefined?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("ppc-"+k,JSON.stringify(v))}catch(e){}}};
+const validRating=n=>Number.isInteger(n)&&n>=25&&n<=99;
+const isObject=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const cleanBuild=b=>isObject(b)&&POSN[b.pos]&&[b.H,b.WS,b.W].every(Number.isInteger)&&ANOM_BY_POS[b.pos].includes(b.A)&&BODY.includes(b.B)
+  ?{pos:b.pos,H:b.H,WS:b.WS,W:b.W,A:b.A,B:b.B}:undefined;
+// Badge picks: keep entries for badges that still exist with a tier from 1 to 5.
+const cleanPicks=p=>isObject(p)?Object.fromEntries(Object.entries(p).filter(([name,t])=>BADGES.some(b=>b.name===name)&&Number.isInteger(t)&&t>=1&&t<=5)):undefined;
+const cleanDunk=m=>["DD","SD","max"].includes(m)?m:undefined;
+const cleanBool=v=>typeof v==="boolean"?v:undefined;
+let build=store.get("build",{pos:"PG",H:74,WS:76,W:180,A:"None",B:"Normal"},cleanBuild);
+let picks=store.get("picks",{"Limitless Shooter":3,"Quick Handles":2},cleanPicks);
+dunkMode=store.get("dunk","DD",cleanDunk);
 
 function clampBuild(){
   const R=RANGE[build.pos];
@@ -3288,8 +3316,9 @@ function renderPicker(){
 }
 document.getElementById("clear").onclick=()=>{picks={};store.set("picks",picks);renderPicker();markSearchChanged();};
 // ---- attribute limits: [attr, op, value]; op = min | max | hi | lo ----
-let lims=store.get("lims",[]);
 const OPS=[["min","At least"],["max","At most"],["hi","Highest"],["lo","Lowest"]];
+const cleanLims=l=>Array.isArray(l)?l.filter(x=>Array.isArray(x)&&MODEL.attrs.includes(x[0])&&OPS.some(([o])=>o===x[1])&&validRating(x[2])).map(([k,o,n])=>[k,o,n]):undefined;
+let lims=store.get("lims",[],cleanLims);
 function renderLims(){
   const el=document.getElementById("lims");el.innerHTML="";
   lims.forEach((l,i)=>{
@@ -3419,11 +3448,12 @@ document.querySelector(".tabs").addEventListener("keydown",event=>{
 });
 
 // ---- fixed-profile threshold optimizer ----
-let planPicks=store.get("plan-picks",{}), planFloors=store.get("plan-floors",{});
-let planCeilings=store.get("plan-ceilings",{});
-let planMode=store.get("plan-dunk",dunkMode), planSafe=store.get("plan-safe",true);
-let planImprove=store.get("plan-improve",true);
-if(!["DD","SD","max"].includes(planMode))planMode="DD";
+// Optimizer limits keep empty (null) and out-of-range numbers: planBounds() reports those by name.
+const cleanBounds=b=>isObject(b)?Object.fromEntries(Object.entries(b).filter(([k,n])=>MODEL.attrs.includes(k)&&(n===null||Number.isFinite(n)))):undefined;
+let planPicks=store.get("plan-picks",{},cleanPicks), planFloors=store.get("plan-floors",{},cleanBounds);
+let planCeilings=store.get("plan-ceilings",{},cleanBounds);
+let planMode=store.get("plan-dunk",dunkMode,cleanDunk), planSafe=store.get("plan-safe",true,cleanBool);
+let planImprove=store.get("plan-improve",true,cleanBool);
 const planDunk=document.getElementById("planDunk");
 const planFloorAttr=document.getElementById("planFloorAttr");
 planFloorAttr.innerHTML=MODEL.attrs.map(k=>`<option value="${k}">${NAMES[k]}</option>`).join("");
@@ -3488,6 +3518,25 @@ function renderPlanCeilings(){
     el.appendChild(row);
   }
 }
+// Minimum/maximum fields: a whole number 25–99 is a limit; an empty field is "not entered yet" and ignored;
+// anything else (100, 20, 70.5) is reported by name instead of reaching the planner.
+function planBounds(){
+  const floors={},ceilings={},problems=[],empty=[];
+  for(const [saved,out,kind] of [[planFloors,floors,"minimum"],[planCeilings,ceilings,"maximum"]])
+    for(const k of MODEL.attrs){
+      if(!(k in saved))continue;
+      const n=saved[k];
+      if(n===null||n===undefined)empty.push(`${NAMES[k]} ${kind}`);
+      else if(!validRating(n))problems.push(`${NAMES[k]} ${kind} must be a whole number from 25 to 99.`);
+      else out[k]=n;
+    }
+  document.querySelectorAll("[data-floor],[data-ceiling]").forEach(input=>{
+    const n=input.dataset.floor?planFloors[input.dataset.floor]:planCeilings[input.dataset.ceiling];
+    input.setAttribute("aria-invalid",String(n!==null&&n!==undefined&&!validRating(n)));
+  });
+  const note=empty.length?` ${empty.join(", ")} ${empty.length===1?"is":"are"} empty and ignored until you enter a value.`:"";
+  return {floors,ceilings,problems,note};
+}
 function renderPlanResult(){
   const output=document.getElementById("planOutput"),status=document.getElementById("planStatus");
   const {res,caps,limits}=currentPlanCaps(),count=Object.values(planPicks).filter(Boolean).length;
@@ -3498,14 +3547,21 @@ function renderPlanResult(){
   output.hidden=false;
   document.getElementById("planJump").disabled=false;
   if(!count&&!Object.keys(planFloors).length&&!Object.keys(planCeilings).length){status.textContent="Pick badge tiers below, or add an attribute minimum or maximum.";output.hidden=true;document.getElementById("planJump").disabled=true;return;}
+  const bounds=planBounds(),{floors,ceilings}=bounds;
+  if(bounds.problems.length){
+    status.textContent="Fix the highlighted attribute limits."+bounds.note;
+    output.innerHTML='<h3>Attribute limits to fix</h3>';
+    for(const problem of bounds.problems){const item=document.createElement("p");item.className="plan-error";item.textContent=problem;output.appendChild(item);}
+    return;
+  }
   let plan;
   try{
-    const input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors:planFloors,ceilings:planCeilings,dunkMode:planMode};
+    const input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode:planMode};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,knownBudget:99});
   }
-  catch(error){status.textContent="Check your badge targets and attribute limits.";output.textContent=error.message;return;}
+  catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
   if(!plan.ok){
-    status.textContent="Some requirements conflict with your attribute limits, profile caps or working cost ceiling.";
+    status.textContent="Some requirements conflict with your attribute limits, profile caps or working cost ceiling."+bounds.note;
     output.innerHTML='<h3>Targets that do not fit</h3>';
     for(const error of plan.errors){
       const item=document.createElement("p");item.className="plan-error";
@@ -3516,17 +3572,17 @@ function renderPlanResult(){
   }
   const badges=BADGES.map(b=>({badge:b,tier:planTier(plan.ratings,b)}));
   const extra=badges.filter(({badge,tier})=>tier>0&&!planPicks[badge.name]).length;
-  status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.`;
+  status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Known 90+ cost: ${plan.knownCost} / 99</strong> · Below-90 costs unpriced</p><p class="status">${planImprove?`Minimum plan: ${plan.minimumKnownCost} known cost; improvement pass adds ${plan.knownCost-plan.minimumKnownCost}. Best plan found by a bounded search; not a proven maximum.`:"Minimums only; badge improvement is off."} This is an optimistic partial-cost estimate, not confirmed 99 OVR.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th><th scope="col">Your max</th><th scope="col">90+ cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=[...plan.support[k]];
-    if(planFloors[k]!==undefined&&plan.ratings[k]===planFloors[k])reasons.unshift("Your minimum");
-    return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td><td>${planCeilings[k]??"—"}</td><td>${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}</td><td class="status">${reasons.join(", ")||"No chosen threshold"}</td></tr>`;
+    if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift("Your minimum");
+    return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td><td>${ceilings[k]??"—"}</td><td>${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}</td><td class="status">${reasons.join(", ")||"No chosen threshold"}</td></tr>`;
   }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${badge.name} ${tier}${planPicks[badge.name]?" · target "+planPicks[badge.name]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
   for(const [index,badge] of BADGES.entries()){
     const note=document.querySelector(`[data-plan-note="${index}"]`);
     if(note)note.textContent=`Plan tier ${planTier(plan.ratings,badge)} · limits allow tier ${planTier(limits,badge)}.`;
   }
-  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Dunk: ${planDunk.selectedOptions[0].textContent}; lower rounding-edge caps: ${planSafe?"yes":"no"}`,`Known 90+ cost: ${plan.knownCost}/99; user-reported +3 per step starting at 89->90. Below-90 costs unpriced.`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${planCeilings[k]??"none"} / known 90+ cost ${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: tier ${tier}${planPicks[badge.name]?" (minimum "+planPicks[badge.name]+"+)":" (extra)"}`),"","Partial-cost estimate; rating links, lower costs, community badge rules and 99 OVR feasibility are unverified."].join("\n");
+  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Dunk: ${planDunk.selectedOptions[0].textContent}; lower rounding-edge caps: ${planSafe?"yes":"no"}`,`Known 90+ cost: ${plan.knownCost}/99; user-reported +3 per step starting at 89->90. Below-90 costs unpriced.`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / known 90+ cost ${ThresholdPlanner.knownCost({[k]:plan.ratings[k]})}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: tier ${tier}${planPicks[badge.name]?" (minimum "+planPicks[badge.name]+"+)":" (extra)"}`),"","Partial-cost estimate; rating links, lower costs, community badge rules and 99 OVR feasibility are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
     try{await navigator.clipboard.writeText(text);status.textContent="Plan copied.";}
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
