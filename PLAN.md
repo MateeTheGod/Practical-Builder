@@ -6,14 +6,14 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 ## Progress
 
 - **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2.
-- **Found while testing:** E5 (wingspan offset lost on position change).
+- **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
 
 1. ~~**Quick fixes that change no behaviour:** A1, D1, D2, E3, V1 (all S).~~ Done.
 2. ~~**Safety net before any refactor:** T1, T2, V2, V3. These make later changes verifiable.~~ Done.
 3. **The visible performance problem:** P1, then P2 if needed.
-4. **Robustness and UX:** E5, E1, E2, A3.
+4. **Robustness and UX:** ~~E5~~ (done), E1, E2, A3.
 5. **Structural cleanup, now covered by tests:** A2, R1, R2, A4.
 6. **Docs:** O1, O2, O3 (can be done at any point, in parallel).
 
@@ -42,7 +42,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 | E2 | Clearing an Optimizer minimum or maximum field stores `null`, the planner throws "Invalid minimum/maximum", and the user sees the generic "Check your badge targets and attribute limits". Treat an empty field as "not set", or show which field is invalid. | M | S |
 | E3 | `export-model.py` (and `fit.py`, `fit-multi.py`, `predict.py`) open data files without an encoding and write output with platform newlines. On Windows this writes CRLF (every line of `model.json` changes on refit) and would misread any BOM or non-ASCII data. Use `encoding="utf-8"` and `newline="\n"` everywhere, as `build.py` already does. | M | S |
 | E4 | `store.get`/`store.set` swallow all errors, and saved settings are not validated (e.g. a stale `build` with a position that no longer exists). Validate saved values on load and fall back to defaults. | L | S |
-| E5 | Changing position keeps height and weight relative to the position's reference build, but not wingspan: `build.WS=build.H+(build.WS-build.H)` runs after `build.H` is updated, so it does nothing. PG 6'3 / WS 6'8 becomes SG 6'7 / WS 6'8 (+5 becomes +1). Capture the offset before changing height. Found by the browser smoke test, which currently checks only that wingspan stays legal; tighten that assertion with the fix. | M | S |
+| E5 | **Done.** Changing position keeps height and weight relative to the position's reference build, but not wingspan: `build.WS=build.H+(build.WS-build.H)` runs after `build.H` is updated, so it does nothing. PG 6'3 / WS 6'8 becomes SG 6'7 / WS 6'8 (+5 becomes +1). Capture the offset before changing height. Found by the browser smoke test, which now checks the offset across every position. | M | S |
 
 ## Security
 

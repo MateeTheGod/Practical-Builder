@@ -119,12 +119,16 @@ async function main() {
       for (let i = 0; i < 8; i++) click('#s2r');
       const wingspan = { disabled: $('#s2r').disabled, saved: JSON.parse(localStorage.getItem('ppc-build')) };
       click('#s0r');
-      return { before, height, wingspan, position: $('#s0v').textContent, caps: $$('#board .attr').length,
-        saved: JSON.parse(localStorage.getItem('ppc-build')) };`,
+      const result = { before, height, wingspan, position: $('#s0v').textContent, caps: $$('#board .attr').length,
+        saved: JSON.parse(localStorage.getItem('ppc-build')), offsets: [] };
+      // Cycle through every position (heights clamp at range ends) and back to Shooting Guard.
+      for (let i = 0; i < 5; i++) { click('#s0r'); const b = JSON.parse(localStorage.getItem('ppc-build')); result.offsets.push([b.pos, b.H, b.WS - b.H]); }
+      return result;`,
     v => { assert.notEqual(v.before, v.height); assert.equal(v.wingspan.disabled, true); assert.equal(v.wingspan.saved.WS - v.wingspan.saved.H, 5);
       assert.equal(v.position, 'Shooting Guard'); assert.equal(v.caps, 22); assert.equal(v.saved.pos, 'SG');
-      // Wingspan stays legal after a position change. (Its offset from height is not kept: PLAN.md E5.)
-      assert.ok(v.saved.WS >= v.saved.H && v.saved.WS <= v.saved.H + 5); });
+      // Changing position keeps the wingspan's offset from height (PLAN.md E5).
+      assert.equal(v.saved.WS - v.saved.H, 5);
+      assert.deepEqual(v.offsets.map(([pos, , offset]) => [pos, offset]), [['SF', 5], ['PF', 5], ['C', 5], ['PG', 5], ['SG', 5]]); });
 
     await step('tabs switch by click and by arrow keys', `
       click('#tab-plan'); const plan = !$('#view-plan').hidden && $('#view-calc').hidden;

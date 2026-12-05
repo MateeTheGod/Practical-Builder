@@ -336,7 +336,10 @@ function clampBuild(){
 // ---- calculator UI ----
 const STEPS=[
   ["Position",()=>POSN[build.pos],d=>{const ks=Object.keys(POSN);const i=(ks.indexOf(build.pos)+d+ks.length)%ks.length;const old=build.pos;build.pos=ks[i];
-     const Po=MODEL.positions[old],Pn=MODEL.positions[build.pos];build.H=Pn.href+(build.H-Po.href);build.W=Pn.wref+(build.W-Po.wref);build.WS=build.H+(build.WS-build.H);
+     // Keep height and weight relative to each position's reference build, and wingspan relative to height.
+     // Clamp height here so the wingspan offset survives clampBuild().
+     const Po=MODEL.positions[old],Pn=MODEL.positions[build.pos],R=RANGE[build.pos],dWS=build.WS-build.H;
+     build.H=Math.min(R.h[1],Math.max(R.h[0],Pn.href+(build.H-Po.href)));build.W=Pn.wref+(build.W-Po.wref);build.WS=build.H+dWS;
      if(!ANOM_BY_POS[build.pos].includes(build.A))build.A="None";},null],
   ["Height",()=>ft(build.H),d=>{build.H+=d;build.WS+=d;},()=>[build.H>RANGE[build.pos].h[0],build.H<RANGE[build.pos].h[1]]],
   ["Wing Span",()=>ft(build.WS),d=>{build.WS+=d;},()=>[build.WS>build.H,build.WS<build.H+5]],
