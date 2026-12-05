@@ -1,12 +1,27 @@
-# Player-builder attribute formulas (video 2026-11-10 22-08-11.mp4)
+# Player-builder attribute formulas
 
-## What the video shows
+## Current model (read this first)
+The calculator uses one formula for every position, fitted by `scripts/export-model.py` to all four observation files (`data/observations*.txt`) and written to `src/model.json`:
+```
+FINAL = min(cap, round( I_pos + h_pos·(H − Href_pos) + w_pos·(WS − H − 2) + c_pos·(W − Wref_pos) + Body + Anomaly_pos ))
+```
+- H and WS in inches, W in lb. Each position's reference build (Href, Wref, wingspan Href + 2) is listed under "All five positions" below; at that build every term but I is 0, and I reproduces the in-game base row.
+- Height, wingspan and weight slopes and anomaly offsets are per position. Body-type offsets are shared by all positions.
+- The cap is 99, except PG Interior Defense with the Defense anomaly, which stops at 70. Values never go below 25.
+- Where a position's data can't identify a coefficient, the cross-position mean is used and the value is marked "estimated" in `model.json`.
+- Fit: 4,939 of 5,110 values below the cap reproduced exactly (96.7%); every miss is off by 1 or, for 3 values, 2. Independent PBLab check: 94.75% exact, never off by more than 1 (see `pblab-validation.md`).
+
+The sections below are the research log in the order it happened. The first three describe an early **Point-Guard-only** fit with a different reference build (6'0 / 6'0 / 190) and `WS − H` instead of `WS − H − 2`; their numbers are superseded by the current model above.
+
+## History: first pass, Point Guard only (video 2026-11-10 22-08-11.mp4)
+
+### What the video shows
 A Roblox basketball game's **PLAYER PROFILE** builder screen (recorded with OBS). The left side has these selectors: Position, Height, Wing Span, Weight, Anomaly, Body Type and Handed. The right side lists 22 attributes, each with STARTING (always 25) and FINAL, plus a green or red number after FINAL.
 - Position stays **POINT GUARD** for the whole video, and Handed stays **RIGHT**. Neither changes.
 - Inputs that change: height from 5'9 to 6'4, wingspan from 5'9 to 6'8 (never below height), weight from 160 to 205, anomaly (None, Finishing, Post-Scoring, Defense) and body type (Normal, Slim, Built, Narrow).
 - The green/red number is exactly **FINAL − position base**. Base is the point-guard template value, which is constant: CS 84, DL 87, DD 70, SD 45, MR 91, 3PT 91, MS 92, FT 99, PA 99, BH 94, PC 59, ID 52, PD 80, LS 91, ST 99, BL 55, RB 52, SP 95, AC 94, STR 65, VE 91, STA 99.
 
-## The formula
+### The early formula (superseded)
 ```
 FINAL = min(99, round( R + a·(H − 72) + b·(WS − H) + c·(W − 190) + Body + Anomaly ))
 ```
@@ -50,7 +65,7 @@ FINAL = min(99, round( R + a·(H − 72) + b·(WS − H) + c·(W − 190) + Body
 - **Anomalies** are fixed integer bonuses and penalties, and they add independently of height, wingspan and weight. This holds wherever they could be checked: the anomaly-minus-None difference stays constant across builds, apart from ±1 rounding.
 - **Body types** are small constant offsets, mostly on post control, interior defense, lateral quickness, rebound and the physicals.
 
-## Body-type offsets (refit after in-game tests T4–T6; these replace the body columns above)
+### Body-type offsets (refit after in-game tests T4–T6; these replace the body columns above)
 Compared with Normal. Body type has **no effect** on finishing, shooting, Ball Handle, Pass or Steal: at 6'4 / 6'6 / 205, all four body types show identical values for those.
 
 | Attr | Slim | Built | Narrow |
@@ -71,7 +86,7 @@ The game always rounds once on the total (see Rounding below), so these fraction
 ## Shooting Guard (video 2026-11-10 22-41-06.mp4, 19 distinct states)
 - The SG weight slider goes up to **225** (PG maxes out at 205). Heights seen: 6'3–6'8. Wingspans seen: height to height+5.
 - SG base row (FINAL − delta): CS 85, DL 87, DD 75, SD 55, MR 96, 3PT 96, MS 96, FT 99, PA 88, BH 83, PC 63, ID 61, PD 87, LS 80, ST 81, BL 62, RB 65, SP 90, AC 90, STR 73, VE 88, STA 99.
-- **Same formula.** The fit reproduces every SG observation, with 7 of 380 values off by 1 (`python -I player-builder-fit.py player-builder-observations-SG.txt 99`).
+- **Same formula.** The fit reproduces every SG observation, with 7 of 380 values off by 1 (`python -I scripts/fit.py data/observations-SG.txt 99`).
 - **Effects that carry over from PG:** wingspan over height, weight, body-type offsets and Post-Scoring. These match PG to within about ±0.3. Examples: per inch of wingspan over height, Mid-Range −1.14 for both positions and Ball Handle −1.75 (SG) vs −1.80 (PG); Strength changes +0.24 per lb for both; Narrow gives Lateral Quickness about +9–10 for both.
 - **Effects that differ by position:**
   - Height slopes are larger for SG. Per inch, SG vs PG: Close Shot +1.75 vs +0.71, Driving Dunk +2.8 vs +1.7, Rebound +3.4 vs +1.0, Perimeter Defense +2.2 vs +1.0, shooting about −1.0 vs −0.6.
@@ -80,7 +95,7 @@ The game always rounds once on the total (see Rounding below), so these fraction
 - **Steal (finally measurable, SG):** −2.2 per inch of height, +2.7 per inch of wingspan over height, about 0 for weight, and +10.7 with the Defense anomaly. It fits all 19 SG states exactly.
 
 ## All five positions (video 2026-11-10 22-45-30.mp4 adds SF, PF, C)
-Data: `player-builder-observations-SF-PF-C.txt`. To fit any position file: `python -I player-builder-fit-multi.py <file>`.
+Data: `data/observations-SF-PF-C.txt`. To fit any position file: `python -I scripts/fit-multi.py <file>`.
 Fit quality on values below the 99 cap: **SF 226/227, PF 269/271, C 273/275 reproduced exactly**. Every miss is off by 1.
 
 **General formula (every position):**
@@ -134,25 +149,31 @@ Each position has a **reference build**: wingspan is height + 2", and every delt
 - **Caps:** 99 everywhere, except PG Interior Defense under Defense, which caps at 70 (SG reached 76). Several C attributes (CS, SD, PC, RB, STR) sit at 99 in every state, so their slopes are unknown.
 
 ## Live one-setting-at-a-time sweeps (computer use, 2026-11-10)
-- Data: `player-builder-sweeps.txt` holds FINAL values; `player-builder-observations-sweeps.txt` holds the same as deltas. There are 155 states across all five positions: every weight from minimum to maximum in 5 lb steps, every height (wingspan = height+2), every wingspan at base height, all five body types, and every anomaly the position offers.
+- Data: `data/sweeps.txt` holds FINAL values; `data/observations-sweeps.txt` holds the same as deltas (generated by `scripts/sweeps-to-obs.py`). There are 155 states across all five positions: every weight from minimum to maximum in 5 lb steps, every height (wingspan = height+2), every wingspan at base height, all five body types, and every anomaly the position offers.
 - **Real limits:** PG 5'9–6'6, 160–205 lb. SG 6'3–6'8, 180–225. SF 6'5–6'10, 200–260. PF 6'7–7'0, 230–290. C 6'9–7'3, 245–310. Wingspan runs from height to height+5". Base builds: PG 6'1/6'3/180, SG 6'5/6'7/200, SF 6'7/6'9/230, PF 6'9/6'11/260, C 7'0/7'2/275.
 - **Every position offers all five body types** (Normal, Built, Bulky, Narrow, Slim). Anomalies per position: PG and SG get Post-Scoring, Defense and Finishing. SF and PF get Shooting and Playmaking. C gets Shooting, Playmaking and Agility.
 - **The exact formula wasn't found.** A straight-line model fits 97% of all 5,110 values, and 5-fold cross-validation scores it 87.7% on held-out data. Adding interactions (height×weight, anomaly×inputs, body×inputs) did *worse*. Rounding each input's effect separately did much worse (62%). The leftover ±1 errors don't follow a simple pattern; they may come from a nonlinear curve the game uses, or from misreads in the older lower-zoom video data.
-- The calculator uses the full-data model (96.2% exact). It marks ±1 when the formula lands within 0.15 of .5, which catches 89% of the misses.
+- The calculator uses the full-data model: 4,939 of 5,110 values below the cap exact (96.7%). `scripts/eval-model.py` reports 96.2% because it also counts 26 values the game showed at the cap that the model puts just below it. It marks ±1 when the formula lands within 0.15 of .5, which catches 89% of the misses.
 
 ## Rounding
 The data fits a model where every term is a fractional value, the sum is rounded once, and then the cap applies. Rounding each term separately does not fit. For example, the Finishing bonus on Standing Dunk shows as +13 or +14 depending on the build. Round-half-up and floor cannot be told apart, because the intercept absorbs the 0.5 offset.
 
-## Still ambiguous or untested
+## Still ambiguous or untested (written during the Point Guard pass; see notes)
 - ~~Interior Defense + Defense anomaly~~ **Resolved:** Defense adds about +14.5 to Interior Defense, then caps it at 70. T8 (5'9 / 5'9 / 160 / Defense / Slim) showed 51, not 70.
-- **In-game checks so far:** T1 16/18, T7 17/17, T2 17/19, T8 16/18, T4 17/18, T5 16/17 and T6 16/18, so 115/125 predictions matched, counting ±1 where the prediction sat on a rounding edge. Each of the 10 misses was off by exactly 1. All test builds are now in `player-builder-observations.txt` and the fit.
+- **In-game checks so far:** T1 16/18, T7 17/17, T2 17/19, T8 16/18, T4 17/18, T5 16/17 and T6 16/18, so 115/125 predictions matched, counting ±1 where the prediction sat on a rounding edge. Each of the 10 misses was off by exactly 1. All test builds are now in `data/observations.txt` and the fit.
 - Free Throw, Stamina and, with no anomaly, Pass and Steal are always 99. Their formulas can't be seen in this recording.
 - The finishing bonus on Close Shot and Layup, the Defense bonus on Perimeter Defense, and Narrow on Lateral Quickness and Speed are hidden by the 99 cap.
 - Narrow has 2 observations and Slim has 3, so their offsets are rough (±1).
-- Only point guard and right-handed were shown. Other positions presumably change the base row, and the slopes may differ too.
-- The slopes come from narrow ranges (height 69–76 in, wingspan 69–80 in, weight 160–205 lb), so they're fitted to about ±0.1–0.2 per unit. Behaviour outside those ranges, and any lower cap (minimum 25?), is unknown.
+- ~~Only point guard and right-handed were shown.~~ **Resolved:** all five positions were recorded later (sections above); positions change both the base row and the height slopes. Handedness is still untested.
+- (PG pass) The slopes come from narrow ranges (height 69–76 in, wingspan 69–80 in, weight 160–205 lb); the later sweeps cover every legal height, wingspan and weight, so they're fitted to about ±0.1–0.2 per unit. Behaviour outside those ranges, and any lower cap (minimum 25?), is unknown.
 - A few frames had Roblox player-list or quick-chat overlays on the panel. A small number of 1-off misses may be misreads rather than model error.
 
-## Files (this folder)
-- `player-builder-observations.txt`: every distinct state read (inputs plus 22 deltas), which is the evidence table.
-- `player-builder-fit.py`: least-squares fit plus an exact-match check (`python -I player-builder-fit.py player-builder-observations.txt`).
+## Files
+Paths are relative to `research/`.
+- `data/observations.txt`: every distinct PG state read from the first video and test builds (inputs plus 22 deltas).
+- `data/observations-SG.txt`, `data/observations-SF-PF-C.txt`: the other positions' video reads.
+- `data/sweeps.txt` / `data/observations-sweeps.txt`: live one-setting sweeps, as FINAL values and as deltas.
+- `scripts/export-model.py`: the fit used by the calculator (writes `src/model.json`).
+- `scripts/eval-model.py`, `scripts/cv.py`, `scripts/exact-fit.py`, `scripts/curve-test.py`, `scripts/table-model.py`, `scripts/sweep-snap.py`: evaluation and alternative-model experiments.
+- `scripts/fit.py`, `scripts/predict.py`: the original PG-only fit and test-build predictions (historical; early feature reference 6'0 / 190).
+- `scripts/common.py`: constants and file readers shared by the scripts.

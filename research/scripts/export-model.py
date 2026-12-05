@@ -1,29 +1,16 @@
-﻿"""Joint fit over all positions -> model.json for the calculator.
+"""Joint fit over all positions -> model.json for the calculator.
 Per attribute: FINAL = min(cap, round(I_p + h_p*(H-Href_p) + w_p*(WS-H-2) + c_p*(W-Wref_p) + body_b + anom_{p,a}))
 Body offsets are shared across positions; everything else is per position, with a cross-position mean as
 fallback where a position's data can't identify a coefficient (flagged in the output).
-Usage: python -I player-builder-export-model.py OUT.json OBSFILE...
+Usage: python -I research/scripts/export-model.py OUT.json OBSFILE...
 """
-import sys, json, math
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-PG_BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
-POS = ["PG", "SG", "SF", "PF", "C"]
-HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84)
-WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
+import sys, json, math, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, POS, HREF, WREF, cap, read_observations
 BODIES = ["Slim", "Built", "Narrow", "Bulky"]
 ANOMS = ["Fin", "Post", "Def", "Play", "Shoot", "Agility"]
-rows, base = [], {}
-for fn in sys.argv[2:]:
-    pos, b = ("SG" if "-SG" in fn else "PG"), PG_BASE
-    for line in open(fn, encoding="utf-8-sig"):
-        if line.startswith('#POS'): pos = line.split()[1]; continue
-        if line.startswith('#BASE'): b = [int(v) for v in line.split()[1:]]; continue
-        if line.startswith('#') or not line.strip(): continue
-        p = line.split(); base[pos] = b
-        rows.append(dict(pos=pos, id=p[0], H=int(p[1]), WS=int(p[2]), W=int(p[3]), A=p[4], B=p[5],
-                         d=[int(x) for x in p[6:28]]))
-def cap(pos, at, A):
-    return 70 if (pos == "PG" and at == "ID" and A == "Def") else 99
+rows = read_observations(sys.argv[2:])
+base = {r['pos']: r['base'] for r in rows}
 # feature layout
 cols = []
 for p in POS: cols += [("I", p), ("h", p), ("w", p), ("c", p)]

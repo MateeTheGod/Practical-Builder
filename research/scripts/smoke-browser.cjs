@@ -261,7 +261,10 @@ async function main() {
   } finally {
     browser.kill();
     await new Promise(resolve => browser.exitCode !== null ? resolve() : browser.once('exit', resolve));
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // Helper processes can still be writing to the profile for a moment after the browser exits.
+    // Removing a temporary folder is housekeeping: a failure here is reported but does not fail the test.
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
+    catch (error) { console.warn(`Could not remove the temporary profile ${profile}: ${error.message}`); }
   }
   if (problems.length) console.error(problems.join('\n'));
 }

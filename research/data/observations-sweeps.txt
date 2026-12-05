@@ -1,4 +1,4 @@
-# Converted from player-builder-sweeps.txt (live game sweeps). Deltas vs each position's base.
+# Converted from research/data/sweeps.txt (live game sweeps). Deltas vs each position's base.
 #POS PG
 #BASE 84 87 70 45 91 91 92 99 99 94 59 52 80 91 99 55 52 95 94 65 91 99
 W-PG-180 73 75 180 None Normal 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

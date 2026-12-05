@@ -1,24 +1,14 @@
 """Fit FINAL = min(99, round(c0 + a*(H-Href) + b*(WS-H) + c*(W-Wref) + body + anomaly)) per position block.
-Usage: python -I player-builder-fit-multi.py FILE [FILE...]   (files with '#POS name' / '#BASE ...' headers,
+Usage: python -I research/scripts/fit-multi.py FILE [FILE...]   (files with '#POS name' / '#BASE ...' headers,
 or a single-position file with only '#BASE' or the PG default)."""
-import sys, math
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-PG_BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
+import sys, math, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, read_observations
 blocks = {}
-for fn in sys.argv[1:]:
-    pos, base = fn.split('-')[-1].split('.')[0] if '-SG' in fn else 'PG', PG_BASE
-    if '-SG' in fn: pos = 'SG'
-    for line in open(fn, encoding="utf-8-sig"):
-        if line.startswith('#POS'):
-            pos = line.split()[1]; continue
-        if line.startswith('#BASE'):
-            base = [int(v) for v in line.split()[1:]]; continue
-        if line.startswith('#') or not line.strip():
-            continue
-        p = line.split()
-        b = blocks.setdefault(pos, dict(base=base, rows=[]))
-        b['base'] = base
-        b['rows'].append(dict(id=p[0], H=int(p[1]), WS=int(p[2]), W=int(p[3]), A=p[4], B=p[5], d=[int(x) for x in p[6:28]]))
+for r in read_observations(sys.argv[1:]):
+    b = blocks.setdefault(r['pos'], dict(base=r['base'], rows=[]))
+    b['base'] = r['base']
+    b['rows'].append(r)
 def solve(X, y, lam=1e-6):
     n = len(X[0])
     A = [[sum(x[i] * x[j] for x in X) + (lam if i == j else 0) for j in range(n)] for i in range(n)]

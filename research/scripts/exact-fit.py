@@ -2,23 +2,13 @@
 For each position and attribute: find theta with  fin-0.5 <= x.theta <= fin+0.5-eps  for uncapped rows and
 x.theta >= cap-0.5 for capped rows. Solved by cyclic projections (Agmon-Motzkin relaxation) starting from the
 least-squares answer; reports feasible / the rows that stay violated.
-Usage: python -I player-builder-exact-fit.py OUT.json OBSFILES...
+Usage: python -I research/scripts/exact-fit.py OUT.json OBSFILES...
 """
-import sys, json, math
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-PG_BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
-HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84); WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
-rows, base = [], {}
-for fn in sys.argv[2:]:
-    pos, b = ("SG" if "-SG" in fn else "PG"), PG_BASE
-    for line in open(fn, encoding="utf-8-sig"):
-        if line.startswith('#POS'): pos = line.split()[1]; continue
-        if line.startswith('#BASE'): b = [int(v) for v in line.split()[1:]]; continue
-        if line.startswith('#') or not line.strip(): continue
-        p = line.split(); base[pos] = b
-        rows.append(dict(pos=pos, id=p[0], H=int(p[1]), WS=int(p[2]), W=int(p[3]), A=p[4], B=p[5], d=[int(x) for x in p[6:28]]))
-def cap(pos, at, A): return 70 if (pos == "PG" and at == "ID" and A == "Def") else 99
-import os
+import sys, json, math, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, HREF, WREF, cap, read_observations
+rows = read_observations(sys.argv[2:])
+base = {r['pos']: r['base'] for r in rows}
 HOLD = []
 if os.environ.get("HOLDOUT"):  # e.g. HOLDOUT=T -> rows whose id starts with T are left out of the fit
     HOLD = [r for r in rows if r['id'].startswith(os.environ["HOLDOUT"])]

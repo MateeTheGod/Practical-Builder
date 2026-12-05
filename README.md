@@ -34,7 +34,7 @@ Each position has its own base row, slopes and anomaly values. The cap is 99, ex
 | PF | 6'9, WS 6'11, 260 lb | 6'7–7'0 | 230–290 |
 | C | 7'0, WS 7'2, 275 lb | 6'9–7'3 | 245–310 |
 
-The model was fitted to 5,110 recorded values. It matches 96–97% of them exactly, and nearly all the rest are off by 1. Height, wingspan and weight each change attributes in a straight line on their own. The leftover ±1 errors only appear when several settings change at once. Details are in [`research/formulas.md`](research/formulas.md).
+The model was fitted to 5,110 recorded values below the cap. It reproduces 4,939 of them exactly (96.7%), and nearly all the rest are off by 1. Height, wingspan and weight each change attributes in a straight line on their own. The leftover ±1 errors only appear when several settings change at once. Details are in [`research/formulas.md`](research/formulas.md).
 
 ## Repo layout
 

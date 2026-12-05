@@ -1,19 +1,10 @@
 """Compare model structures by 5-fold cross-validation (exact-match rate on held-out uncapped values).
 Variants: linear | +HxW etc. interactions | +anomaly x inputs | +body x inputs | all.
-Usage: python -I player-builder-cv.py OBSFILE..."""
-import sys, math, random
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-PG_BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
-HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84); WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
-rows = []
-for fn in sys.argv[1:]:
-    pos, base = ("SG" if "-SG" in fn else "PG"), PG_BASE
-    for line in open(fn, encoding="utf-8-sig"):
-        if line.startswith('#POS'): pos = line.split()[1]; continue
-        if line.startswith('#BASE'): base = [int(v) for v in line.split()[1:]]; continue
-        if line.startswith('#') or not line.strip(): continue
-        q = line.split()
-        rows.append(dict(pos=pos, H=int(q[1]), WS=int(q[2]), W=int(q[3]), A=q[4], B=q[5], fin=[b + int(x) for b, x in zip(base, q[6:28])]))
+Usage: python -I research/scripts/cv.py OBSFILE..."""
+import sys, math, random, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, HREF, WREF, read_observations
+rows = [dict(r, fin=[b + x for b, x in zip(r['base'], r['d'])]) for r in read_observations(sys.argv[1:])]
 def solve(X, y, lam=1e-3):
     n = len(X[0])
     A = [[sum(x[i] * x[j] for x in X) + (lam if i == j else 0) for j in range(n)] for i in range(n)]

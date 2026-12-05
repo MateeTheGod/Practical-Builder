@@ -1,15 +1,11 @@
 """For every one-setting-at-a-time sweep (weight / height / wingspan, per position, per attribute),
 test whether ANY straight line round(a + b*x) reproduces every displayed value exactly.
 If not, test a quadratic and a two-piece line (kink). Prints which sweeps need curvature.
-Usage: python -I player-builder-curve-test.py SWEEPFILE"""
-import sys
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84); WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
-rows = []
-for line in open(sys.argv[1], encoding="utf-8-sig"):
-    if line.startswith('#') or not line.strip(): continue
-    q = line.split()
-    rows.append(dict(pos=q[1], H=int(q[2]), WS=int(q[3]), W=int(q[4]), A=q[5], B=q[6], v=[int(x) for x in q[7:29]]))
+Usage: python -I research/scripts/curve-test.py SWEEPFILE"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, HREF, WREF, read_sweeps
+rows = read_sweeps(sys.argv[1])
 
 def series(pos, kind):
     out = {}
