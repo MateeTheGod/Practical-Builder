@@ -5,7 +5,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8; A2, R2, R3, S1, S2 in PR #9.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8; A2, R2, R3, S1, S2 in PR #9; A4, P2 in PR #10.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
@@ -24,7 +24,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 | A1 | `src/template.html` has no `<!DOCTYPE html>`/`<html>`/`<head>`/`<body>`, so browsers render it in quirks mode (affects box sizing, table and line-height behaviour). There is also a leftover `<meta name="claude:viewport-fit-sides">`. Add a standard document shell; check the layout afterwards. | M | S |
 | A2 | **Done:** The template is a 670-line monolith: CSS, markup, model maths, badge data and three tabs' UI in one `<script>`. The checks reach into it by slicing text between markers (`const NAMES=`, `// ---- badges`, `// ---- state ----`), which breaks on harmless edits. Move `compute()` and the badge table/parser into `src/*.js` files that are inlined by `build.py` like the planner, and export them for Node. | H | M |
 | A3 | **Done:** one shared setting, saved as `ppc-dunk`, defaulting to "Either: whichever is higher"; the Calculator shows which is in use. Original finding: Two independent "Dunk means" settings (Finder `dunkMode`, Optimizer `planMode`), each saved separately, can drift apart. Decide whether they should be one setting; if kept separate, label them distinctly. | L | S |
-| A4 | State is module-level globals mutated from many handlers, and `update()` re-renders every tab (including a full optimizer run) on every stepper click. A small render-on-change split per tab would make the UI easier to reason about. Do only after T2. | M | L |
+| A4 | **Done (render part):** the optimizer re-plans only while its tab is visible, and a calculator change marks it stale for the next visit. State is still module-level globals. Original note: State is module-level globals mutated from many handlers, and `update()` re-renders every tab (including a full optimizer run) on every stepper click. A small render-on-change split per tab would make the UI easier to reason about. Do only after T2. | M | L |
 
 ## Duplicated code
 
@@ -58,7 +58,7 @@ No secrets, credentials or tokens were found in tracked files. There are no pack
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
 | P1 | **Done:** the search now runs only when the Finder is first opened or Find builds is pressed, in 25 ms slices with progress, and cancels if requirements change mid-search. Page load went from about 906 ms to 85 ms in the desktop browser used for testing. Original finding: `runFinder()` runs on every page load, with "Any position" and two default picks, so it evaluates all 45,000 builds × 40 badges on the main thread. The same loop takes about 3.7 s in Node on this machine; in a browser this freezes the page at startup (to measure there). Don't run the search on load, or run it in a Web Worker / in chunks with progress. | H | S–M |
-| P2 | The search loop itself: `compute()` recomputes coverage flags with `Array.includes` for every attribute, `tierShort` allocates arrays via `Math.min(...map)`, and every build computes tiers for all 40 badges even when only the top 15 are shown. Precomputing per-position constants and computing "extra" badges only for the shown results should give a several-fold speedup. | M | M |
+| P2 | **Done:** `compute()` prepares each position's data once, and the costly tie-break keys (all-badge tiers, estimated count) are worked out only for builds still tied at the top-15 cut, with a test that the ranking equals a full sort. A full 45,000-build search went from about 500 ms to about 190 ms in Node (about 2.5×). Original note: The search loop itself: `compute()` recomputes coverage flags with `Array.includes` for every attribute, `tierShort` allocates arrays via `Math.min(...map)`, and every build computes tiers for all 40 badges even when only the top 15 are shown. Precomputing per-position constants and computing "extra" badges only for the shown results should give a several-fold speedup. | M | M |
 | P3 | Every stepper click rebuilds all controls and the badge list, then reruns `maximize` (about 30 ms on the test profile) even when the Optimizer tab is hidden. Fine today; fold into A4. | L | — |
 
 ## Test coverage gaps

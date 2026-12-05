@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const { loadCalculator } = require('./load-calculator.cjs');
 
 const { fixture, setDunk } = loadCalculator();
-const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges } = fixture;
+const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges,
+  allBuilds, buildCount, scoreBuild, rankBuilds, esc } = fixture;
 const values = r => [...MODEL.attrs].map(k => r.v[k]); // local-realm array for deepEqual
 
 // Every selectable height and weight was recorded, so the page shows no "outside the recorded data" warning.
@@ -145,3 +146,29 @@ const sf = compute(samples[0][0]).v;
 assert.equal(tierOf(sf, find('Intimidator')), 5);
 assert.equal(tierOf(sf, find('Limitless Shooter')), 2);
 console.log('Tier evaluation: inclusive thresholds, prefix tiers, next-tier hints and dunk modes: PASS');
+
+// Badge Finder ranking: rankBuilds works out the costly tie-breakers only at the cut, so check that it
+// returns exactly what sorting every build by all six keys returns.
+setDunk('max');
+const positions = Object.keys(RANGE);
+const everyBuild = positions.flatMap(pos => [...allBuilds(pos)]);
+assert.equal(everyBuild.length, positions.reduce((sum, pos) => sum + buildCount(pos), 0));
+const fullSort = scored => scored.map(r => ({ ...r,
+  extra: BADGES.reduce((sum, bd) => sum + tierOf(r.v, bd), 0), estN: Object.values(r.est).filter(Boolean).length }))
+  .sort((a, b) => a.short - b.short || b.ls - a.ls || a.bord - b.bord || b.got - a.got || b.extra - a.extra || a.estN - b.estN);
+const scenarios = [
+  [{ 'Limitless Shooter': 3, 'Quick Handles': 2 }, []],
+  [{}, [['SP', 'hi', 0]]],
+  [{ 'Intimidator': 5, 'Rim Saver': 5, 'Dimer': 5 }, []],
+  [{ 'Glove': 2 }, [['STR', 'min', 80], ['VE', 'lo', 0]]],
+  [{}, [['TP', 'min', 90], ['PA', 'max', 70]]],
+];
+for (const [picks, lims] of scenarios) {
+  const want = Object.entries(picks).map(([name, t]) => [find(name), t]);
+  const scored = everyBuild.map(b => scoreBuild(b, want, lims)).filter(Boolean);
+  const key = r => JSON.stringify(r.b);
+  assert.deepEqual(rankBuilds([...scored], 15).map(key), fullSort(scored).slice(0, 15).map(key), JSON.stringify([picks, lims]));
+}
+assert.deepEqual(rankBuilds([], 15), []);
+console.log(`Badge Finder ranking matches a full sort over all ${everyBuild.length.toLocaleString()} builds (${scenarios.length} searches): PASS`);
+assert.equal(esc(`Catch & Pop <b>"x"</b> 'y'`), 'Catch &amp; Pop &lt;b&gt;&quot;x&quot;&lt;/b&gt; &#39;y&#39;');

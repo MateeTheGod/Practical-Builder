@@ -15,22 +15,33 @@ const ANOM_BY_POS={PG:["None","Post","Def","Fin"],SG:["None","Post","Def","Fin"]
 const ft=i=>`${Math.floor(i/12)}'${i%12}`;
 let EDGE=0.15; // how close to .5 counts as a rounding edge
 
+// Per position, the data compute() needs for each attribute, worked out once (the Finder calls compute 45,000 times).
+// est* say which effects were never isolated in the recordings for that attribute (P.estimated).
+const PREP={};
+function prepared(pos){
+  if(PREP[pos])return PREP[pos];
+  const P=MODEL.positions[pos];
+  return PREP[pos]=MODEL.attrs.map(k=>{const e=P.estimated[k]||[];return {k,c:P.coef[k],body:MODEL.bodyOffsets[k],
+    estI:e.includes("I"),estH:e.includes("h"),estW:e.includes("w"),estC:e.includes("c"),estA:new Set(e.filter(x=>x.startsWith("anom:")).map(x=>x.slice(5))),
+    cap:pos==="PG"&&k==="ID"?{Def:70}:{}};});
+}
 function compute(b){
   const P=MODEL.positions[b.pos], v={}, est={}, alt={};
-  for(const k of MODEL.attrs){
-    const c=P.coef[k]; let x=c.I+c.h*(b.H-P.href)+c.w*(b.WS-b.H-2)+c.c*(b.W-P.wref);
-    if(b.B!=="Normal") x+=MODEL.bodyOffsets[k][b.B]||0;
-    if(b.A!=="None") x+=c.anom[b.A]||0;
-    const cap=(b.pos==="PG"&&k==="ID"&&b.A==="Def")?70:99;
-    v[k]=Math.max(25,Math.min(cap,Math.floor(x+0.5)));
+  const dh=b.H-P.href, ds=b.WS-b.H-2, dw=b.W-P.wref, body=b.B!=="Normal", anom=b.A!=="None";
+  // estimated for every attribute: a body type or anomaly never recorded for this position
+  const unseen=(body&&!P.seenBodies.includes(b.B))||(anom&&!P.seenAnomalies.includes(b.A));
+  for(const a of prepared(b.pos)){
+    const k=a.k, c=a.c; let x=c.I+c.h*dh+c.w*ds+c.c*dw;
+    if(body) x+=a.body[b.B]||0;
+    if(anom) x+=c.anom[b.A]||0;
+    const cap=a.cap[b.A]||99; // PG Interior Defense with the Defense anomaly stops at 70
+    const n=Math.max(25,Math.min(cap,Math.floor(x+0.5)));v[k]=n;
     // rounding edge: the formula lands within 0.15 of .5, so the game may show the neighbouring value
     const fr=x-Math.floor(x);
-    if(v[k]<cap&&v[k]>25&&Math.abs(fr-0.5)<EDGE) alt[k]=fr<0.5?v[k]+1:v[k]-1;
-    else if(v[k]===cap&&x<cap+EDGE-0.5) alt[k]=cap-1;
+    if(n<cap&&n>25&&Math.abs(fr-0.5)<EDGE) alt[k]=fr<0.5?n+1:n-1;
+    else if(n===cap&&x<cap+EDGE-0.5) alt[k]=cap-1;
     // estimated: this cap leans on an effect the recordings never isolated for this position
-    const e=P.estimated[k]||[];
-    est[k]=!e.includes("I")&&((e.includes("h")&&b.H!==P.href)||(e.includes("w")&&b.WS-b.H!==2)||(e.includes("c")&&b.W!==P.wref)
-      ||(b.A!=="None"&&e.includes("anom:"+b.A))||(b.B!=="Normal"&&!P.seenBodies.includes(b.B))||(b.A!=="None"&&!P.seenAnomalies.includes(b.A)));
+    est[k]=!a.estI&&((a.estH&&dh!==0)||(a.estW&&ds!==0)||(a.estC&&dw!==0)||(anom&&a.estA.has(b.A))||unseen);
   }
   return {v,est,alt};
 }
@@ -115,6 +126,44 @@ function nextNeed(v,b,t){
   return `Tier ${t+1} needs ${parts.join(", ")}`;
 }
 const lbl=k=>k==="DUNK"?"Dunk":NAMES[k];
+
+// ---- badge finder ----
+// Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
+const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
+const limScore=(lims,v)=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
+const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
+const buildCount=pos=>{const R=RANGE[pos];return (R.h[1]-R.h[0]+1)*6*((R.w[1]-R.w[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;};
+function* allBuilds(pos){
+  const R=RANGE[pos], anoms=ANOM_BY_POS[pos];
+  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=R.w[0];W<=R.w[1];W+=5)for(const B of BODY)for(const A of anoms)yield {pos,H,WS,W,A,B};
+}
+// Score one build against the wanted [badge, tier] pairs and the limits; null if it fails a hard limit.
+// short = rating points missing from the wanted tiers, got = tiers held of the wanted badges,
+// bord = wanted tiers or hard limits that a ±1 value could lose, ls = limit score.
+function scoreBuild(b,want,lims){
+  const {v,est,alt}=compute(b);
+  if(!limPass(lims,v))return null;
+  const va={...v,...alt};
+  let short=0,got=0,bord=limBord(lims,v,alt);
+  for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
+  return {b,v,va,alt,est,short,got,bord,ls:limScore(lims,v)};
+}
+// Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
+// of all badges (extra) and fewest estimated caps (estN). extra and estN are the costly keys, so they are
+// worked out only for the builds still tied at the cut; the result is the same as sorting every build by all
+// six keys. The page runs the three steps with pauses between slices of tieBreaks; rankBuilds runs them at once.
+const rankMain=(a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got;
+// Sorts `scored` in place by the four cheap keys and returns the builds that can still make the best `count`.
+function rankCandidates(scored,count){
+  scored.sort(rankMain);
+  let end=Math.min(count,scored.length);
+  while(end>0&&end<scored.length&&rankMain(scored[end-1],scored[end])===0)end++;
+  return scored.slice(0,end);
+}
+function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
+const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
+function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
+
 // Escape text for innerHTML and attribute values (badge names contain "&").
 const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>ESC[c]);
