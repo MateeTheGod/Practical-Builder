@@ -2,22 +2,14 @@
 intercept, slopes, body and anomaly offsets inside the ranges where the one-setting sweeps are
 reproduced exactly, choosing the value closest to the least-squares one (mode=clamp) or the middle
 of the range (mode=mid). Writes a model.json in the same format.
-Usage: python -I player-builder-sweep-snap.py SWEEPFILE LSMODEL.json OUT.json [clamp|mid]"""
-import sys, json, copy
+Usage: python -I research/scripts/sweep-snap.py SWEEPFILE LSMODEL.json OUT.json [clamp|mid]"""
+import sys, json, copy, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import HREF, WREF, BASE, read_sweeps
 sweepf, lsf, outf = sys.argv[1:4]; mode = sys.argv[4] if len(sys.argv) > 4 else "clamp"
 m = json.load(open(lsf, encoding="utf-8")); out = copy.deepcopy(m); ATTR = m['attrs']
-HREF = dict(PG=73, SG=77, SF=79, PF=81, C=84); WREF = dict(PG=180, SG=200, SF=230, PF=260, C=275)
-rows = []
-for line in open(sweepf, encoding="utf-8-sig"):
-    if line.startswith('#') or not line.strip(): continue
-    q = line.split()
-    rows.append(dict(pos=q[1], H=int(q[2]), WS=int(q[3]), W=int(q[4]), A=q[5], B=q[6], v=[int(x) for x in q[7:29]]))
-BASES = dict(PG=[84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99],
-             SG=[85,87,75,55,96,96,96,99,88,83,63,61,87,80,81,62,65,90,90,73,88,99],
-             SF=[95,97,95,79,88,83,81,99,84,77,75,88,95,79,77,84,85,85,84,81,96,99],
-             PF=[97,99,97,87,83,82,74,99,92,72,86,91,88,77,72,87,99,81,80,85,88,99],
-             C=[99,97,88,99,82,81,71,99,91,61,99,95,82,71,66,96,99,69,69,95,71,99])
-for p, b in BASES.items():
+rows = read_sweeps(sweepf)
+for p, b in BASE.items():
     rows.append(dict(pos=p, H=HREF[p], WS=HREF[p] + 2, W=WREF[p], A='None', B='Normal', v=b))
 INF = 1e9
 def bounds(y, cap): return (y - 0.5, INF) if y >= cap else (y - 0.5, y + 0.5)

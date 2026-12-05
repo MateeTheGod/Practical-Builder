@@ -5,7 +5,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
@@ -30,7 +30,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
-| R1 | `ATTR`, `PG_BASE`/`BASE` rows, `HREF`, `WREF` are pasted into about 10 Python scripts and again in the template, and the observation-file parser is re-implemented in each script. Move them into one `research/scripts/common.py`. A wrong copy would silently skew a fit. | M | M |
+| R1 | **Done:** `research/scripts/common.py`; every script's output is unchanged. Original finding: `ATTR`, `PG_BASE`/`BASE` rows, `HREF`, `WREF` are pasted into about 10 Python scripts and again in the template, and the observation-file parser is re-implemented in each script. Move them into one `research/scripts/common.py`. A wrong copy would silently skew a fit. | M | M |
 | R2 | Tier evaluation exists three times: `tierOf`/`tierShort` in the template, `planTier` in the template and `tier` inside `ThresholdPlanner.maximize`, each with its own dunk handling. Keep one implementation (after A2). | M | S |
 | R3 | Dead or unreachable code: `RANGE.oh/ow` equal `h/w`, so the "outside the recorded range" warnings and `allBuilds(…, wide)` never do anything; `ta>t?"might be "+ta:"might be "+ta` has identical branches. Either fill in the real recorded ranges (`model.json` already has `heights`/`weights`) or remove them. | L | S |
 
@@ -80,12 +80,12 @@ No secrets, credentials or tokens were found in tracked files. There are no pack
 | D3 | No single entry point for commands. A `package.json` with `scripts` (no dependencies), or a `Makefile`, for `build`, `check`, `refit`. | L | S |
 | D4 | No linter or formatter. The template's compact one-line style would make Prettier churn every line; an ESLint config with correctness rules only (no style rules) is the low-noise option. | L | S |
 | D5 | Docs say Node 18+; Node 18 has been end-of-life since April 2025. Test on and document Node 20/22. | L | S |
-| D6 | Several Python files start with a UTF-8 BOM (`export-model.py`, `fit.py`, `predict.py`). Harmless but inconsistent; strip it. | L | S |
+| D6 | **Done.** Several Python files start with a UTF-8 BOM (`export-model.py`, `fit.py`, `predict.py`). Harmless but inconsistent; strip it. | L | S |
 
 ## Documentation
 
 | ID | Issue | Impact | Effort |
 |---|---|---|---|
-| O1 | Script docstrings, `formulas.md` and `test-builds.md` refer to `player-builder-*.py` / `player-builder-observations.txt`, which don't exist under those names. Update the names. | M | S |
-| O2 | `formulas.md` opens with the early point-guard-only formula (reference 6'0/190 lb, `WS − H`), which differs from the shipped model (per-position reference, `WS − H − 2`), and its "Still ambiguous" section says only PG was recorded. Add a short "current model" summary at the top and mark the older sections as history. | M | S |
-| O3 | Accuracy figures disagree slightly: README says 96–97%, the page footer says 97%, the refit gives 96.65%. Use one figure. Also document which research scripts are current versus historical (see CLAUDE.md "To confirm"). | L | S |
+| O1 | **Done.** Script docstrings, `formulas.md` and `test-builds.md` refer to `player-builder-*.py` / `player-builder-observations.txt`, which don't exist under those names. Update the names. | M | S |
+| O2 | **Done:** a "Current model" section opens `formulas.md`; the PG-only sections are marked history. Original finding: `formulas.md` opens with the early point-guard-only formula (reference 6'0/190 lb, `WS − H`), which differs from the shipped model (per-position reference, `WS − H − 2`), and its "Still ambiguous" section says only PG was recorded. Add a short "current model" summary at the top and mark the older sections as history. | M | S |
+| O3 | **Done:** README, `formulas.md` and the page footer say 4,939 of 5,110 (96.7%); `formulas.md` explains `eval-model.py`'s 96.2%. Original finding: Accuracy figures disagree slightly: README says 96–97%, the page footer says 97%, the refit gives 96.65%. Use one figure. Also document which research scripts are current versus historical (see CLAUDE.md "To confirm"). | L | S |

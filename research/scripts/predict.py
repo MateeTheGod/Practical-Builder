@@ -1,11 +1,12 @@
-﻿"""Predict FINAL values for test builds using the model fitted in player-builder-fit.py.
-Usage: python -I player-builder-predict.py player-builder-observations.txt
+"""Historical: predict FINAL values for the PG test builds using the early PG-only model of fit.py.
+Usage: python -I research/scripts/predict.py research/data/observations.txt
 Marks: * = would exceed 99 (shows 99), ? = within 0.15 of a .5 rounding edge (could be +/-1),
        c = cap-affected / unidentifiable coefficient (prediction not meaningful).
 """
-import sys, math
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
+import sys, math, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, PG_BASE
+BASE = PG_BASE
 rows = []
 for line in open(sys.argv[1], encoding="utf-8-sig"):
     if line.startswith('#') or not line.strip():

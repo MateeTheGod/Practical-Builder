@@ -1,6 +1,6 @@
-# Test builds to confirm the player-builder formula
+# Test builds to confirm the player-builder formula (Point Guard pass, historical)
 Game limits: weight ≤ 205 lb; wingspan must be from your height up to height + 5".
-All builds are Point Guard and right-handed. Predictions come from `player-builder-predict.py`, refit with T1 included.
+All builds are Point Guard and right-handed. Predictions come from `scripts/predict.py` (the early PG-only fit), refit with T1 included. The current model is described at the top of `formulas.md`.
 Key: `~` = rounding knife-edge, so ±1 still counts as a match. `–` = can't be predicted (capped at 99, or the effect has never been seen without the cap).
 
 **T1 (6'2 / 6'4 / 180 / None / Normal): done.** 17/18 matched, exactly or within the expected ±1. Standing Dunk (47 vs 46) and Vertical (91 vs 90) were each off by 1. Steal read 98.

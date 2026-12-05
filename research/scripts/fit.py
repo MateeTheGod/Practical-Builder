@@ -1,6 +1,10 @@
-﻿import sys, math
-ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".split()
-BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
+"""Original Point-Guard-only fit (historical): least squares per attribute with an exact-match check.
+Feature reference 6'0 / 190 lb and WS - H, as in the first section of research/formulas.md.
+Usage: python -I research/scripts/fit.py OBSFILE [ID_CAP]   (one position per file; honours #BASE)"""
+import sys, math, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves this folder off sys.path
+from common import ATTR, PG_BASE
+BASE = PG_BASE
 rows = []
 IDCAP = int(sys.argv[2]) if len(sys.argv) > 2 else 70
 for line in open(sys.argv[1], encoding="utf-8-sig"):
