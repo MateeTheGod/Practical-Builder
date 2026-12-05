@@ -101,4 +101,4 @@ if HOLD:
                 tot += 1; hit += (fin == pr)
                 if fin != pr: print("  held-out miss", pos, rid, at, "shown", fin, "predicted", pr)
     print(f"held-out: {hit}/{tot} exact")
-json.dump(result, open(sys.argv[1], "w"), indent=1)
+json.dump(result, open(sys.argv[1], "w", encoding="utf-8", newline="\n"), indent=1)

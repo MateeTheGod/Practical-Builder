@@ -15,7 +15,7 @@ ANOMS = ["Fin", "Post", "Def", "Play", "Shoot", "Agility"]
 rows, base = [], {}
 for fn in sys.argv[2:]:
     pos, b = ("SG" if "-SG" in fn else "PG"), PG_BASE
-    for line in open(fn):
+    for line in open(fn, encoding="utf-8-sig"):
         if line.startswith('#POS'): pos = line.split()[1]; continue
         if line.startswith('#BASE'): b = [int(v) for v in line.split()[1:]]; continue
         if line.startswith('#') or not line.strip(): continue
@@ -153,6 +153,6 @@ for p in POS:
 for at in ATTR:
     coef, est, ident = coef_by_attr[at]
     model['bodyOffsets'][at] = {b: round(coef[idx[("body", b)]], 4) for b in BODIES}
-json.dump(model, open(sys.argv[1], "w"), indent=1)
+json.dump(model, open(sys.argv[1], "w", encoding="utf-8", newline="\n"), indent=1)
 print("wrote", sys.argv[1])
 

@@ -3,7 +3,7 @@ ATTR = "CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA".spl
 BASE = [84,87,70,45,91,91,92,99,99,94,59,52,80,91,99,55,52,95,94,65,91,99]
 rows = []
 IDCAP = int(sys.argv[2]) if len(sys.argv) > 2 else 70
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8-sig"):
     if line.startswith('#BASE'):
         BASE = [int(v) for v in line.split()[1:]]
         continue

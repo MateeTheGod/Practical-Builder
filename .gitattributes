@@ -1,0 +1,8 @@
+# Keep every text file LF in the repo and the working tree, whatever core.autocrlf says.
+# build.py and export-model.py write LF, so CRLF checkouts would show spurious diffs.
+* text=auto eol=lf
+*.png binary
+
+# Generated files: collapsed in GitHub diffs. Regenerate rather than edit.
+index.html linguist-generated
+src/model.json linguist-generated

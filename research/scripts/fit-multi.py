@@ -8,7 +8,7 @@ blocks = {}
 for fn in sys.argv[1:]:
     pos, base = fn.split('-')[-1].split('.')[0] if '-SG' in fn else 'PG', PG_BASE
     if '-SG' in fn: pos = 'SG'
-    for line in open(fn):
+    for line in open(fn, encoding="utf-8-sig"):
         if line.startswith('#POS'):
             pos = line.split()[1]; continue
         if line.startswith('#BASE'):
