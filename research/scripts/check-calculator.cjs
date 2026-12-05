@@ -13,8 +13,8 @@ const end = source.indexOf('// ---- state ----');
 assert(end > 0, 'Calculator source boundary changed');
 const ctx = vm.createContext({});
 vm.runInContext(source.slice(0, end) +
-  ';globalThis.fixture={MODEL,BADGES,RAW,TOK,RANGE,BODY,ANOM_BY_POS,compute,tierOf,tierShort,nextNeed};', ctx);
-const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed } = ctx.fixture;
+  ';globalThis.fixture={MODEL,BADGES,RAW,TOK,RANGE,BODY,ANOM_BY_POS,compute,tierOf,tierShort,nextNeed,parseBadges};', ctx);
+const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges } = ctx.fixture;
 const setDunk = mode => vm.runInContext(`dunkMode=${JSON.stringify(mode)}`, ctx);
 const values = r => [...MODEL.attrs].map(k => r.v[k]); // local-realm array for deepEqual
 
@@ -107,6 +107,18 @@ assert.deepEqual(JSON.parse(JSON.stringify(find('Lurker').tiers[0])), [[['BL', 6
 assert.deepEqual(JSON.parse(JSON.stringify(find('Glove').tiers[4])), [[['BH', 96]]]);
 assert.deepEqual(JSON.parse(JSON.stringify(find('Traffic Finisher').tiers[0])), [[['DUNK', 67], ['VE', 66]], [['DUNK', 67], ['STR', 62]]]);
 console.log(`Badge table: ${BADGES.length} badges parsed, attributes and thresholds valid: PASS`);
+// Mistakes in the table fail at parse time with the badge, tier and text named.
+const good = ['63 Strength', '71 Strength', '80 Strength', '88 Strength', '95 Strength'];
+const bad = (tiers, extra = {}) => () => parseBadges([[extra.name || 'Test Badge', extra.cat || 'phy', tiers]]);
+assert.doesNotThrow(bad(good));
+assert.throws(bad(['63 Strength', '71 Strenght', ...good.slice(2)]), /"Test Badge" tier 2: unknown attribute "Strenght" in "71 Strenght"/);
+assert.throws(bad(['63 Strength', 'Strength 71', ...good.slice(2)]), /"Test Badge" tier 2: cannot read "Strength 71"/);
+assert.throws(bad(['63 Strength & ', ...good.slice(1)]), /"Test Badge" tier 1: cannot read ""/);
+assert.throws(bad(['63 Strength', '120 Strength', ...good.slice(2)]), /tier 2: threshold 120 is outside 25–99/);
+assert.throws(bad(good.slice(1)), /"Test Badge": expected 5 tiers, found 4/);
+assert.throws(bad(good, { cat: 'xyz' }), /unknown category "xyz"/);
+assert.throws(() => parseBadges([['Twice', 'phy', good], ['Twice', 'phy', good]]), /"Twice": duplicate badge name/);
+console.log('Badge table errors name the badge, tier and text: PASS');
 
 // ---- tier evaluation ----
 const base = Object.fromEntries(MODEL.attrs.map(k => [k, 25]));

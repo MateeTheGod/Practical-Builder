@@ -189,6 +189,21 @@ async function main() {
     v => { assert.ok(v.errors.some(t => /Free Throw minimum 99 exceeds your maximum 80/.test(t))); assert.match(v.status, /conflict/);
       assert.match(v.after, /Pick badge tiers/); });
 
+    await step('optimizer ignores an empty limit field and names an invalid one', `
+      click('#planMax'); $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
+      const input = $('#plan-floor-FT');
+      const type = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
+        return { status: $('#planStatus').textContent, errors: $$('.plan-error').map(e => e.textContent),
+          rows: $$('#planOutput tbody tr').length, invalid: $('#plan-floor-FT').getAttribute('aria-invalid') }; };
+      const result = { empty: type(''), tooHigh: type('100'), fraction: type('70.5'), fixed: type('75') };
+      click('[data-remove-floor="FT"]'); click('#planClear');
+      return result;`,
+    v => { assert.match(v.empty.status, /Free Throw minimum is empty and ignored/); assert.equal(v.empty.rows, 22); assert.equal(v.empty.invalid, 'false');
+      for (const bad of [v.tooHigh, v.fraction]) {
+        assert.match(bad.status, /Fix the highlighted attribute limits/); assert.equal(bad.invalid, 'true');
+        assert.deepEqual(bad.errors, ['Free Throw minimum must be a whole number from 25 to 99.']); }
+      assert.equal(v.fixed.invalid, 'false'); assert.equal(v.fixed.rows, 22); assert.match(v.fixed.status, /met/); });
+
     await step('badge finder searches one position and marks results stale on change', `
       click('#tab-find'); click('#clear');
       $('#fPos').value = 'PG'; $('#fPos').dispatchEvent(new Event('change'));
@@ -206,6 +221,26 @@ async function main() {
       const label = $('#results .res .b').textContent; click('#results button');
       return { label, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent };`,
     v => { assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position)); });
+
+    // Saved settings from an older page version, or hand-edited, must not break the page.
+    await evaluate(`(() => { const set = (k, v) => localStorage.setItem('ppc-' + k, typeof v === 'string' ? v : JSON.stringify(v));
+      set('build', { pos: 'XX', H: 74, WS: 76, W: 180, A: 'None', B: 'Normal' });
+      set('picks', { 'Retired Badge': 3, Glove: 9, Dimer: 2 });
+      set('dunk', 'weird'); set('plan-dunk', 7); set('plan-safe', 'yes');
+      set('lims', [['ZZ', 'min', 80], ['SP', 'min', 80], 'bad', ['SP', 'sideways', 80]]);
+      set('plan-floors', { FT: 'abc', XX: 50, PA: null }); set('plan-ceilings', []);
+      set('plan-picks', '{not json'); })()`);
+    const reloaded = new Promise(resolve => cdp.on(m => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') resolve(); }));
+    await call('Page.reload');
+    await withTimeout(reloaded, 60000, 'page reload');
+    await step('corrupted saved settings fall back to defaults instead of breaking the page', `
+      click('#tab-plan');
+      return { position: $('#s0v').textContent, caps: $$('#board .attr').length, picks: $('#pickSummary').textContent,
+        lims: $$('#lims .lim').length, dunk: $('#dunkMode').value, planDunk: $('#planDunk').value, safe: $('#planSafe').checked,
+        floors: $$('#planFloors input').map(i => i.id), ceilings: $$('#planCeilings input').length, status: $('#planStatus').textContent };`,
+    v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer 2+');
+      assert.equal(v.lims, 1); assert.equal(v.dunk, 'DD'); assert.equal(v.planDunk, 'DD'); assert.equal(v.safe, true);
+      assert.deepEqual(v.floors, ['plan-floor-PA']); assert.equal(v.ceilings, 0); assert.match(v.status, /Pass Accuracy minimum is empty/); });
 
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
