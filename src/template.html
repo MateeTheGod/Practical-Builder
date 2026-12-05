@@ -308,7 +308,7 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderDunk();renderControls();renderBadges(renderBoard());refreshPlan();}
+function update(){store.set("build",build);renderDunk();renderControls();renderBadges(renderBoard());planChanged();}
 function renderDunk(){dm.value=dunkMode;planDunk.value=dunkMode;document.getElementById("dunkSummary").textContent=`"Dunk" requirements use ${DUNK_LABEL[dunkMode]}. Change this in the Optimizer or Badge Finder.`;}
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
@@ -380,13 +380,6 @@ function markSearchChanged(){
   document.querySelectorAll("#results button").forEach(button=>{button.disabled=stale;});
 }
 document.getElementById("addLim").onclick=()=>{lims.push(["SP","min",80]);saveLims();renderLims();};
-const limPass=v=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
-const limScore=v=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
-const limBord=(v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
-function* allBuilds(pos){
-  const R=RANGE[pos], anoms=ANOM_BY_POS[pos];
-  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=R.w[0];W<=R.w[1];W+=5)for(const B of BODY)for(const A of anoms)yield {pos,H,WS,W,A,B};
-}
 // The search covers up to 45,000 builds, so it runs in short slices that keep the page responsive,
 // and only when the Finder is used (first opened, or Find builds pressed), not on page load.
 let searchRun=0, searchActive=false;
@@ -405,10 +398,10 @@ async function runFinder(){
   const out=document.getElementById("results"),title=document.getElementById("resTitle");
   if(!want.length&&!lims.length){endSearch();out.innerHTML=`<p class="status">Pick at least one badge tier or add an attribute limit, then press Find builds.</p>`;title.textContent="Results";return;}
   const poss=fPos.value==="ALL"?Object.keys(POSN):[fPos.value];
-  const total=poss.reduce((sum,pos)=>{const R=RANGE[pos];return sum+(R.h[1]-R.h[0]+1)*6*((R.w[1]-R.w[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;},0);
+  const total=poss.reduce((sum,pos)=>sum+buildCount(pos),0);
   searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
   out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
-  const res=[];let n=0,nLim=0,sliceStart=performance.now();
+  const res=[];let n=0,nLim=0,nOk=0,sliceStart=performance.now();
   for(const pos of poss)for(const b of allBuilds(pos)){
     if(performance.now()-sliceStart>SLICE_MS){
       title.textContent=`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`;
@@ -416,22 +409,16 @@ async function runFinder(){
       if(run!==searchRun)return; // a newer search started, or this one was cancelled
       sliceStart=performance.now();
     }
-    n++;const {v,est,alt}=compute(b);
-    if(!limPass(v))continue;
-    nLim++;const va={...v,...alt};
-    let short=0,got=0,bord=limBord(v,alt);for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
-    let extra=0;for(const bd of BADGES)extra+=tierOf(v,bd);
-    res.push({b,v,va,alt,short,got,extra,bord,ls:limScore(v),estN:Object.values(est).filter(Boolean).length});
+    n++;const r=scoreBuild(b,want,lims);
+    if(r){nLim++;if(!r.short)nOk++;res.push(r);}
   }
   endSearch();
-  res.sort((a,b)=>a.short-b.short||b.ls-a.ls||a.bord-b.bord||b.got-a.got||b.extra-a.extra||a.estN-b.estN);
-  const ok=res.filter(r=>r.short===0);
-  const show=(ok.length?ok:res).slice(0,15);
+  const best=rankBuilds(res,15), show=nOk?best.filter(r=>!r.short):best;
   const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
   const limTxt=hard?` ${nLim.toLocaleString()} of ${n.toLocaleString()} builds pass your attribute limits.`:"";
   title.textContent=!nLim?`No build passes your attribute limits (${n.toLocaleString()} checked). Loosen a limit.`
     :!want.length?`${limTxt||n.toLocaleString()+" builds checked."} Best 15`
-    :ok.length?`${ok.length.toLocaleString()} of ${(hard?nLim:n).toLocaleString()} builds${hard?" within your limits":""} reach every pick. Best 15`
+    :nOk?`${nOk.toLocaleString()} of ${(hard?nLim:n).toLocaleString()} builds${hard?" within your limits":""} reach every pick. Best 15`
     :`No build${hard?" within your limits":""} reaches every pick (${n.toLocaleString()} checked). Closest 15`;
   out.innerHTML="";
   show.forEach(r=>{
@@ -455,6 +442,7 @@ function selectTab(t){
     document.getElementById("view-"+name).hidden=!active;
   }
   if(t==="find"&&searchedRequirements===null)runFinder(); // first visit: search with the saved picks
+  if(t==="plan"&&planStale)refreshPlan(); // the optimizer re-plans only while it is visible
 }
 document.getElementById("tab-calc").onclick=()=>selectTab("calc");
 document.getElementById("tab-find").onclick=()=>{selectTab("find");};
@@ -603,7 +591,11 @@ function renderPlanResult(){
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
   };
 }
+// Planning is the slowest render, so changes made on other tabs only mark the plan stale.
+let planStale=true;
+function planChanged(){planStale=true;if(!document.getElementById("view-plan").hidden)refreshPlan();}
 function refreshPlan(){
+  planStale=false;
   document.getElementById("planProfile").textContent=`${POSN[build.pos]} · ${ft(build.H)} · WS ${ft(build.WS)} · ${build.W} lb · ${ANOM.find(a=>a[0]===build.A)[1]} · ${build.B}`;
   document.getElementById("planSafe").checked=planSafe;
   document.getElementById("planImprove").checked=planImprove;
