@@ -3114,6 +3114,8 @@ const RANGE={PG:{h:[69,78],w:[160,205]},SG:{h:[75,80],w:[180,225]},SF:{h:[77,82]
 // anomalies each position can pick, in the game's order
 const ANOM_BY_POS={PG:["None","Post","Def","Fin"],SG:["None","Post","Def","Fin"],SF:["None","Shoot","Play"],PF:["None","Shoot","Play"],C:["None","Shoot","Play","Agility"]};
 const ft=i=>`${Math.floor(i/12)}'${i%12}`;
+// 45000 -> "45,000". Not toLocaleString: the page is in English, and the first locale call can stall it for 100+ ms.
+const num=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,",");
 let EDGE=0.15; // how close to .5 counts as a rounding edge
 
 // Per position, the data compute() needs for each attribute, worked out once (the Finder calls compute 45,000 times).
@@ -3405,7 +3407,7 @@ function saveLims(){store.set("lims",lims);markSearchChanged();}
 
 // Store the requirements alongside results; stale cards must never open as current matches.
 let searchedRequirements=null;
-function requirementsKey(){return JSON.stringify({pos:fPos.value,dunkMode,picks:Object.entries(picks).sort(([a],[b])=>a.localeCompare(b)),lims});}
+function requirementsKey(){return JSON.stringify({pos:fPos.value,dunkMode,picks:Object.entries(picks).sort(([a],[b])=>a<b?-1:a>b?1:0),lims});}
 function requirementsSummary(){
   const parts=[fPos.value==="ALL"?"Any position":POSN[fPos.value],`Dunk: ${dm.selectedOptions[0].textContent}`];
   parts.push(Object.keys(picks).length?Object.entries(picks).map(([name,tier])=>`${name} tier ${tier}+`).join(", "):"No badge requirements");
@@ -3443,29 +3445,29 @@ async function runFinder(){
   const poss=fPos.value==="ALL"?Object.keys(POSN):[fPos.value];
   const total=poss.reduce((sum,pos)=>sum+buildCount(pos),0);
   searchActive=true;document.getElementById("resultCard").setAttribute("aria-busy","true");
-  out.innerHTML="";title.textContent=`Searching ${total.toLocaleString()} builds…`;
+  out.innerHTML="";title.textContent=`Searching ${num(total)} builds…`;
   const res=[];let n=0,nLim=0,nOk=0,sliceStart=performance.now();
   // Yield to the page between slices; false if a newer search started or this one was cancelled meanwhile.
   const pause=async text=>{title.textContent=text;await new Promise(resolve=>setTimeout(resolve));sliceStart=performance.now();return run===searchRun;};
   for(const pos of poss)for(const b of allBuilds(pos)){
-    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ${Math.floor(100*n/total)}%`))return;
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${num(total)} builds… ${Math.floor(100*n/total)}%`))return;
     n++;const r=scoreBuild(b,want,lims);
     if(r){nLim++;if(!r.short)nOk++;res.push(r);}
   }
   // The costly tie-breaks run only for the builds still in reach of the best 15, also in slices.
   const top=rankCandidates(res,15);
   for(const r of top){
-    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${total.toLocaleString()} builds… ranking the best`))return;
+    if(performance.now()-sliceStart>SLICE_MS&&!await pause(`Searching ${num(total)} builds… ranking the best`))return;
     tieBreaks(r);
   }
   endSearch();
   const best=rankFinal(top,15), show=nOk?best.filter(r=>!r.short):best;
   const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
-  const limTxt=hard?` ${nLim.toLocaleString()} of ${n.toLocaleString()} builds pass your attribute limits.`:"";
-  title.textContent=!nLim?`No build passes your attribute limits (${n.toLocaleString()} checked). Loosen a limit.`
-    :!want.length?`${limTxt||n.toLocaleString()+" builds checked."} Best 15`
-    :nOk?`${nOk.toLocaleString()} of ${(hard?nLim:n).toLocaleString()} builds${hard?" within your limits":""} reach every pick. Best 15`
-    :`No build${hard?" within your limits":""} reaches every pick (${n.toLocaleString()} checked). Closest 15`;
+  const limTxt=hard?` ${num(nLim)} of ${num(n)} builds pass your attribute limits.`:"";
+  title.textContent=!nLim?`No build passes your attribute limits (${num(n)} checked). Loosen a limit.`
+    :!want.length?`${limTxt||num(n)+" builds checked."} Best 15`
+    :nOk?`${num(nOk)} of ${num(hard?nLim:n)} builds${hard?" within your limits":""} reach every pick. Best 15`
+    :`No build${hard?" within your limits":""} reaches every pick (${num(n)} checked). Closest 15`;
   out.innerHTML="";
   show.forEach(r=>{
     const d=document.createElement("div");d.className="res";

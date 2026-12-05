@@ -172,3 +172,5 @@ for (const [picks, lims] of scenarios) {
 assert.deepEqual(rankBuilds([], 15), []);
 console.log(`Badge Finder ranking matches a full sort over all ${everyBuild.length.toLocaleString()} builds (${scenarios.length} searches): PASS`);
 assert.equal(esc(`Catch & Pop <b>"x"</b> 'y'`), 'Catch &amp; Pop &lt;b&gt;&quot;x&quot;&lt;/b&gt; &#39;y&#39;');
+const { num } = fixture;
+assert.deepEqual([0, 15, 999, 1000, 45000, 1234567].map(num), ['0', '15', '999', '1,000', '45,000', '1,234,567']);
