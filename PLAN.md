@@ -5,7 +5,7 @@ Ratings: **Impact** H/M/L (benefit to users or maintainers), **Effort** S (< 1 h
 
 ## Progress
 
-- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8; A2, R2, R3, S1, S2 in PR #9; A4, P2 in PR #10.
+- **Done:** batch 1 (A1, D1, D2, E3, V1, plus V2) in PR #1; batch 2 (T1, T2, V3) in PR #2; E5 in PR #3; P1 in PR #4; E1, E2, E4 in PR #6; A3 in PR #7; R1, D6, O1–O3 in PR #8; A2, R2, R3, S1, S2 in PR #9; A4, P2 in PR #10; D3, D4, D5 in PR #11.
 - **Found while testing:** E5 (wingspan offset lost on position change), fixed in its own PR.
 
 ## Recommended order
@@ -77,9 +77,9 @@ No secrets, credentials or tokens were found in tracked files. There are no pack
 |---|---|---|---|
 | D1 | No CI. A GitHub Actions workflow that runs `build.py` and fails on a diff, both Node checks, and the refit comparison (V2) needs no dependencies. | H | S |
 | D2 | No `.gitattributes`/`.gitignore`. Add `* text=auto eol=lf` (the repo is LF; `core.autocrlf=true` locally) and move the `observations/` exclusion into `.gitignore` if it should apply to every clone (to confirm). | M | S |
-| D3 | No single entry point for commands. A `package.json` with `scripts` (no dependencies), or a `Makefile`, for `build`, `check`, `refit`. | L | S |
-| D4 | No linter or formatter. The template's compact one-line style would make Prettier churn every line; an ESLint config with correctness rules only (no style rules) is the low-noise option. | L | S |
-| D5 | Docs say Node 18+; Node 18 has been end-of-life since April 2025. Test on and document Node 20/22. | L | S |
+| D3 | **Done:** `package.json` with `build`, `check`, `smoke`, `lint` and `refit` scripts, no dependencies. Original note: No single entry point for commands. A `package.json` with `scripts` (no dependencies), or a `Makefile`, for `build`, `check`, `refit`. | L | S |
+| D4 | **Done:** `eslint.config.cjs` with correctness rules only, run by `npm run lint` and in CI through a pinned `npx eslint`, so nothing is installed. Original note: No linter or formatter. The template's compact one-line style would make Prettier churn every line; an ESLint config with correctness rules only (no style rules) is the low-noise option. | L | S |
+| D5 | **Done:** CI runs on Node 20 and 22; docs say Node 20+. Original note: Docs say Node 18+; Node 18 has been end-of-life since April 2025. Test on and document Node 20/22. | L | S |
 | D6 | **Done.** Several Python files start with a UTF-8 BOM (`export-model.py`, `fit.py`, `predict.py`). Harmless but inconsistent; strip it. | L | S |
 
 ## Documentation
