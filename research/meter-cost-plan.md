@@ -55,7 +55,7 @@ Same profile. Every attribute at 60 except Vertical 79 (so the Driving Dunk link
 - Setup readings: all skills except Driving Dunk at 60 with physicals at 25 → 56; all at 60 except Driving Dunk and Vertical at 25 → 68; all at 60 except Driving Dunk → 72; Vertical 79 → 73.
 - Driving Dunk single steps 99 → 90: 83, 82, 82, 82, 82, 81, 81, 81, 80, 80. The up path (93 → 99) read the same at every value.
 - Driving Dunk 85 → 25 in steps of 5: 79, 79, 78, 78, 77, 77, 76, 76, 75, 75, 74, 74, 73. Back at 25 the meter read 73 again, so the path doesn't change the result.
-- More links: raising Stamina pulled Speed up (Stamina 73 → Speed 30), and raising Speed pulled Acceleration up (Speed 66 → Acceleration 36).
+- More links: raising Speed pulled Acceleration up (Speed 66 → Acceleration 36). The Speed 30 seen here was Lateral Speed 60 pulling Speed, not Stamina; see [rating-links.md](rating-links.md).
 
 **Exploratory fit** (scratch, not yet `meter-cost-fit.py`), across all 53 rows:
 
@@ -74,7 +74,7 @@ Same profile, starting from all 25s. One attribute at a time was held up to its 
 - **The ceiling blocks upgrades.** The Lateral Speed hold stopped at 82 (cap 84) once the meter reached 99. The fit puts that configuration at 98.4, so the game counts it as 99 a little early (or rounds up there).
 - **The 3× rule holds on another attribute.** Free Throw 99 → 89 freed 30 cost and dropped the meter 3, as predicted.
 - **Physicals weigh the same as skills.** A separate physicals weight fits best at 1.0 (0.9 gives 62/75 exact, 1.1 gives 55/75).
-- **Links depend on context.** Lateral Speed pulled Speed up to 52 (Lateral Speed − 30). Stamina 99 did *not* pull Speed this time, though Stamina 73 pulled it to 30 in Stage 1b. The planner will need the link rules before it can promise a build is reachable.
+- **Links.** Lateral Speed pulled Speed up to 52 (Lateral Speed − 30). Stamina 99 did not pull Speed; the Stage 1b "Stamina pull" was Lateral Speed. The full set of link rules is in [rating-links.md](rating-links.md).
 - The game resets to the PG default profile and all 25s after about 20 minutes idle.
 
 **Current fit (all 75 rows, `research/scripts/meter-cost-fit.py`):**

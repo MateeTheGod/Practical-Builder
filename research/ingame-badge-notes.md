@@ -16,7 +16,7 @@ With Driving Dunk at 25, the Dunk requirement for Traffic Finisher was met by St
 
 ## Attribute link
 
-On the same build, Moving Shot could not be lowered below **51** (cap 71) while Mid-Range Shot and Three-Point Shot were both 81. Raising Mid-Range or Three-Point raises Moving Shot, so lowering Moving Shot alone does not free points. On 2026-11-03 the default Small Forward showed the same kind of link: raising Three-Point Shot raised Mid-Range, and raising Mid-Range raised Three-Point and Moving Shot. The exact rule is not measured.
+On the same build, Moving Shot could not be lowered below **51** (cap 71) while Mid-Range Shot and Three-Point Shot were both 81. Raising Mid-Range or Three-Point raises Moving Shot, so lowering Moving Shot alone does not free points. On 2026-11-03 the default Small Forward showed the same kind of link: raising Three-Point Shot raised Mid-Range, and raising Mid-Range raised Three-Point and Moving Shot. The rule was measured on 2026-12-05: Moving Shot and Three-Point Shot can't go below Mid-Range − 30, and Mid-Range can't go below either of them − 30. See [rating-links.md](rating-links.md).
 
 ## Cost note
 
