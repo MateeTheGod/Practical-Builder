@@ -211,6 +211,22 @@ async function main() {
     v => { assert.ok(v.errors.some(t => /Free Throw minimum 99 exceeds your maximum 80/.test(t))); assert.match(v.status, /conflict/);
       assert.match(v.after, /Pick badge tiers/); });
 
+    await step('optimizer counts and explains linked ratings', `
+      const improve = $('#planImprove'); if (improve.checked) click('#planImprove');
+      $('#planFloorAttr').value = 'DD'; click('#planAddFloor');
+      const input = $('#plan-floor-DD'); input.value = '60'; input.dispatchEvent(new Event('input', { bubbles: true }));
+      const row = [...$$('#planOutput tbody tr')].find(tr => tr.querySelector('th').textContent === 'Vertical');
+      const pulled = row && [...row.cells].map(c => c.textContent);
+      $('#planFloorAttr').value = 'VE'; click('#planAddCeiling');
+      const max = $('#plan-ceiling-VE'); max.value = '30'; max.dispatchEvent(new Event('input', { bubbles: true }));
+      const errors = $$('.plan-error').map(e => e.textContent);
+      click('[data-remove-floor="DD"]'); click('[data-remove-ceiling="VE"]'); click('#planClear');
+      if (!improve.checked) click('#planImprove');
+      return { pulled, errors, improve: improve.checked };`,
+    v => { assert.ok(v.pulled, 'Vertical row missing'); assert.equal(v.pulled[1], '40'); assert.match(v.pulled[5], /Pulled up by Driving Dunk/);
+      assert.ok(v.errors.some(t => /pulls Vertical up to 40; its allowed maximum is 30/.test(t)), v.errors.join(' | '));
+      assert.equal(v.improve, true); });
+
     await step('optimizer ignores an empty limit field and names an invalid one', `
       $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
       const input = $('#plan-floor-FT');

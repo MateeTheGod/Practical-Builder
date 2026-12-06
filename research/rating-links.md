@@ -1,0 +1,61 @@
+# Rating links
+
+Some ratings in the Player Upgrade screen are linked: raising one raises another to keep it within a fixed gap. Measured 2026-12-05 on one profile (PF 6'7, wingspan 7'0, 230 lb, no anomaly, Bulky, right-handed), starting from all 25s and raising one rating at a time.
+
+## Rules
+
+Each rule is a floor: the target can't go below the source minus the gap. Raising the source pulls the target up to that floor. The game also refuses to lower the target below it (Three-Point Shot stayed at 40 with Mid-Range Shot at 70).
+
+| Source | Target | Floor |
+|---|---|---|
+| Mid-Range Shot | Three-Point Shot | MR − 30 |
+| Mid-Range Shot | Moving Shot | MR − 30 |
+| Mid-Range Shot | Free Throw | MR − 45 |
+| Three-Point Shot | Mid-Range Shot | TP − 30 |
+| Moving Shot | Mid-Range Shot | MS − 30 |
+| Driving Dunk | Vertical | DD − 20 |
+| Ball Handle | Stamina | BH − 23 |
+| Speed | Acceleration | SP − 30 |
+| Speed | Lateral Speed | SP − 30 |
+| Acceleration | Speed | AC − 30 |
+| Lateral Speed | Speed | LS − 30 |
+
+The links are one-way where the table says so: Three-Point Shot does not pull Moving Shot or Free Throw, and Lateral Speed does not pull Acceleration.
+
+These ratings pulled nothing when raised alone to their caps: Close Shot, Driving Layup, Standing Dunk, Free Throw, Pass Accuracy, Post Control, Interior Defense, Perimeter Defense, Steal, Block, Rebound, Strength, Vertical, Stamina.
+
+## Readings
+
+Each line is one rating raised from 25, with every other rating at 25 unless listed.
+
+| Raised | Pulled |
+|---|---|
+| MR 83 | TP 53, MS 53, FT 38 |
+| MR 75 | TP 45, MS 45, FT 30 |
+| MR 70 | TP 40, MS 40, FT 25 |
+| TP 81 | MR 51 |
+| MS 76 | MR 46 |
+| DD 99 | VE 79 |
+| DD 60 | VE 40 |
+| BH 72 | STA 49 |
+| BH 60 | STA 37 |
+| SP 81 | AC 51, LS 51 |
+| SP 60 | AC 30, LS 30 |
+| AC 78 | SP 48 |
+| LS 84 | SP 54 |
+
+Earlier sessions agree: DD 97 → VE 77, LS 82 → SP 52, SP 66 → AC 36 (`meter-cost-plan.md`), and on 2026-11-03 Moving Shot could not go below 51 with Mid-Range and Three-Point at 81 (`ingame-badge-notes.md`).
+
+## Corrections to earlier notes
+
+- The Stage 1b note "Stamina 73 pulled Speed to 30" was Lateral Speed 60 pulling Speed to LS − 30 = 30. Stamina pulls nothing.
+- `meter-cost-data.csv` row 17 (the second `stage1b-setup` row) records Ball Handle 60 and Lateral Speed 60 with Stamina and Speed at 25. The links make that state impossible: Stamina must have been at least 37 and Speed at least 30. With those values the meter model predicts that row's reading (56) exactly; as recorded it is the model's largest miss (predicted 54.5). The row is left unchanged because the screen values were not re-read; correct it only if the source screenshot confirms.
+
+## Use
+
+The Optimizer applies these rules (`LINKS` and `applyLinks` in `src/threshold-planner.js`): every plan is raised to satisfy them before it is costed, a route whose pulled ratings exceed a cap or your maximum is skipped, and pulled ratings are marked in the plan table. A link that would push a rating past its cap is treated as not allowed, because the game's behaviour there is untested.
+
+## Open
+
+- Other profiles and positions: the gaps may depend on caps or position.
+- Whether a link can push a target past its own cap (none of these readings came close).
