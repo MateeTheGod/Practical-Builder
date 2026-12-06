@@ -64,17 +64,31 @@ Vertical 89, Standing Dunk 25, Driving Dunk raised one point at a time from 60: 
 
 ## Game descriptions compared with the badge table
 
-On 2026-12-06 the requirement lines in all 35 description screenshots listed above were compared with `RAW` in `src/calculator.js`. A screenshot shows only some tiers (those up to the player's next one), and only one path where the sheet lists alternatives (Catch & Pop shows Mid-Range only, Perfect Lays and Glove one path each). Every in-game test so far agreed with the game's text where the sheet did not, so these were changed to the game's values:
+On 2026-12-06 the requirement lines in all 35 description screenshots listed above were compared with `RAW` in `src/calculator.js`. A screenshot shows only some tiers (those up to the player's next one), and only one path where the sheet lists alternatives (Catch & Pop shows Mid-Range only, Perfect Lays and Glove one path each). The dunk tests above agreed with the game's text where the sheet did not, so these were changed to the game's values. A later test showed the text can be wrong too: Dish Out follows the sheet, not its own description (see the tier checks below), so its rule went back to the sheet.
 
 | Badge | Game text | Sheet before |
 | --- | --- | --- |
 | Relentless Finisher | Layup 65 / 72 / 79 (Diamond 84) with Stamina 74 / 78 / 85 / 91 | Layup 60 / 67 / 75 |
 | Tunnel Vision | 66 Three & 59 Mid-Range, 72 & 65, 83 & 72 | Three only: 66, 75, 83 |
-| Dish Out | 63 Pass & 40 Vertical, 71 Pass & 45 Vertical | 68, 77 Pass only |
+| Dish Out | 63 Pass & 40 Vertical, 71 Pass & 45 Vertical | 68, 77 Pass only (kept: the game follows the sheet) |
 | Intimidator | 62 Perim D & 40 Speed, 73 & 48, 80 & 57, 90 & 63 | Perim D only: 64, 73, 80, 90 |
 | Trampoline | Gold 79 Block & 76 Vertical | Gold 74 Block |
 
 Tiers the screenshots don't show keep the sheet's values (for example Tunnel Vision Diamond and Amethyst have no Mid-Range requirement, which may be too lenient). Every other requirement line shown matched the table. Gymnast's Bronze line is hidden behind a leaf.
+
+### Tier checks in the game (PF 6'7 Bulky test build, 2026-12-06)
+
+One rating raised or lowered a point at a time, all others at 25, reading the badge icon colours on the Player Upgrade screen.
+
+| Badge | Checked | Result |
+| --- | --- | --- |
+| Rebound Chaser | Rebound, every tier | 59 / 71 / 82 / 90 / 97, as in the sheet |
+| Thief | Steal, Bronze to Gold | 61 / 72 / 84, as in the sheet |
+| Dish Out | Pass Accuracy, all tiers, Vertical 25 | Lit from **68**, Silver from **77**, Gold 86, Diamond 91: the sheet's values. Vertical is not needed (Gold at Vertical 25), so the description's 63 / 71 and its Vertical lines are wrong |
+| Relentless Finisher | Diamond and Amethyst | Diamond needs both 84 Layup and 91 Stamina (Gold at 83 or 90); Amethyst both 93 and 95 (Diamond at 92 or 94). Bronze to Gold (65 / 72 / 79, from the description) are not tested |
+| Gymnast | Bronze | 75 Layup & 62 Vertical: not at Vertical 61 or Layup 74 |
+
+Because the Dish Out description was wrong, the other description-only changes (Relentless Finisher Bronze to Gold, Tunnel Vision, Intimidator, Trampoline Gold) stay unverified until tested.
 
 
 ## Attribute link

@@ -71,4 +71,4 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 
 ## To confirm
 - Whether to keep the historical PG-only scripts (`fit.py`, `predict.py`); they still run and are marked historical.
-- Badge tiers the game's descriptions didn't show (higher tiers of Tunnel Vision, Dish Out, Intimidator and others) still use the community sheet; Putback's Standing Dunk Amethyst is unmeasured. See `research/ingame-badge-notes.md`.
+- Badge tiers the game's descriptions didn't show (higher tiers of Tunnel Vision, Intimidator and others) still use the community sheet; Putback's Standing Dunk Amethyst is unmeasured. Description-only corrections (Relentless Finisher Bronze to Gold, Tunnel Vision, Intimidator, Trampoline Gold) are untested; Dish Out's description proved wrong in game. See `research/ingame-badge-notes.md`.
