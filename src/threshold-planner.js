@@ -1,15 +1,25 @@
 // Exact minimum planning plus a bounded badge improvement search under the fitted meter model and the game's rating links.
 const ThresholdPlanner = (() => {
-  // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md, research/scripts/meter-cost-fit.py):
-  // each point costs 1 from 25 to 89 and 3 from 90 up, the same for all 22 attributes, and the meter shows
-  // round(offset + cost / divisor) between 25 and 99. The game blocks upgrades once the meter shows 99: the PF
-  // 6'7/7'0/230/Bulky build accepted a total of 1009, the C 6'9/7'2/245/Bulky build stopped at 1006, so the budget
-  // is 1006, which both allowed. Measured on those two profiles.
-  const METER = Object.freeze({ tripleFrom: 90, offset: -0.4, divisor: 10.2, floor: 25, ceiling: 99, maxCost: 1006,
-    status: 'fitted to 101 readings on two profiles, all within ±1; 26 readings on the second profile predicted within ±1 before fitting' });
+  // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md): each point costs 1 from 25 to 89 and
+  // 3 from 90 up, the same for all 22 attributes, and the meter shows round(offset + cost / d) between 25 and 99. Each
+  // build has its own d, set by the sum of its 22 caps: d = capSlope × Σ caps + capIntercept, plus pgExtra for a PG
+  // (a 6'5 SG fills at about 9.3 per meter point, a 6'7 Bulky PF at 10.2). This fits all 270 recorded readings on six
+  // builds and twelve SG profile variants within ±1, 240 exactly. The game blocks upgrades between about 98.3 × d and
+  // 99.1 × d (914 on the SG, 994 to 1009 on the PG 5'9, SF, PF and C, 1055 on a PG 6'6 Bulky); plans stay within
+  // limit × d, which every tested build allowed.
+  const METER = Object.freeze({ tripleFrom: 90, offset: -0.3, capSlope: 0.0074, capIntercept: -4.02, pgExtra: 1.14, limit: 98.3,
+    floor: 25, ceiling: 99, attributes: 22,
+    status: 'fitted to 270 readings on six builds and twelve SG profile variants, all within ±1; one build per position except PG' });
   const stepCost = n => Math.min(n, METER.tripleFrom - 1) - 25 + 3 * Math.max(0, n - METER.tripleFrom + 1);
   const meterCost = ratings => Object.values(ratings).reduce((sum, n) => sum + stepCost(n), 0);
-  const meterReading = ratings => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / METER.divisor)));
+  // A build's meter line from its predicted caps (all 22) and position. Null for partial cap sets.
+  function meterFor(caps, position) {
+    const values = Object.values(caps || {});
+    if (values.length !== METER.attributes) return null;
+    const divisor = METER.capSlope * values.reduce((sum, n) => sum + n, 0) + METER.capIntercept + (position === 'PG' ? METER.pgExtra : 0);
+    return Object.freeze({ divisor, maxCost: Math.floor(METER.limit * divisor) });
+  }
+  const meterReading = (ratings, meter) => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / meter.divisor)));
   // Rating links measured in the game (research/rating-links.md), one profile: [source, target, gap] means the
   // target can't be below source − gap. Raising the source pulls the target up, and the game won't lower it further.
   const LINKS = Object.freeze([['MR', 'TP', 30], ['MR', 'MS', 30], ['MR', 'FT', 45], ['TP', 'MR', 30], ['MS', 'MR', 30],
@@ -47,7 +57,8 @@ const ThresholdPlanner = (() => {
     return t;
   }
 
-  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', budget = null, links = LINKS }) {
+  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', budget = null, links = LINKS, position, meter }) {
+    const line = meter || meterFor(caps, position);
     if (budget !== null && (!Number.isFinite(budget) || budget < 0)) throw new Error('Invalid meter budget');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
     const base = Object.fromEntries(attrs.map(k => [k, floors[k] === undefined ? 25 : floors[k]]));
@@ -129,11 +140,14 @@ const ThresholdPlanner = (() => {
     for (const [source, target, gap] of activeLinks) {
       if (ratings[target] > 25 && ratings[target] === ratings[source] - gap && ratings[target] > base[target]) linkedFrom[target] = source;
     }
-    return { ok: true, ratings, support, linkedFrom, ratingIncreases: increases(ratings), meterCost: cost(ratings), meter: meterReading(ratings) };
+    return { ok: true, ratings, support, linkedFrom, ratingIncreases: increases(ratings), meterCost: cost(ratings),
+      meter: line ? meterReading(ratings, line) : null, meterLimit: line ? line.maxCost : null };
   }
 
   function maximize(input) {
-    const budget = input.budget ?? METER.maxCost;
+    const line = input.meter || meterFor(input.caps, input.position);
+    const budget = input.budget ?? line?.maxCost;
+    if (!Number.isFinite(budget)) throw new Error('Meter budget needed: pass all 22 caps or a budget');
     const required = solve({ ...input, budget });
     if (!required.ok) return required;
     const { attrs, badges, dunkMode = 'max', links = LINKS } = input;
@@ -177,8 +191,8 @@ const ThresholdPlanner = (() => {
     const plan = solve({ ...input, targets: achieved, budget });
     if (!plan.ok) throw new Error('Could not retain achieved badge tiers');
     return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
-      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER };
+      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
   }
-  return { solve, maximize, stepCost, meterCost, meterReading, applyLinks, tierOf, METER, LINKS };
+  return { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;

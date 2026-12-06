@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { solve, maximize, stepCost, meterCost, meterReading, applyLinks, METER, LINKS } = require('../../src/threshold-planner.js');
+const { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, LINKS } = require('../../src/threshold-planner.js');
 const { loadCalculator } = require('./load-calculator.cjs');
 const root = path.resolve(__dirname, '../..');
 const badge = (name, tiers) => ({ name, tiers });
@@ -61,19 +61,36 @@ assert.equal(stepCost(90),67);
 assert.equal(stepCost(91),70);
 assert.equal(stepCost(99),94);
 assert.equal(meterCost({A:99,B:90}),161);
-// Every recorded meter reading (research/meter-cost-data.csv) must stay within ±1 of the model.
-const [header,...lines]=fs.readFileSync(path.join(root,'research/meter-cost-data.csv'),'utf8').trim().split('\n').map(l=>l.split(','));
-const col=Object.fromEntries(header.map((h,i)=>[h,i]));
+// Every recorded meter reading (research/meter-cost-data.csv and meter-other-builds.csv) must stay within ±1 of
+// the model, each row priced on its own build's line from the calculator's predicted caps.
 const ATTRS=['CS','DL','DD','SD','MR','TP','MS','FT','PA','BH','PC','ID','PD','LS','ST','BL','RB','SP','AC','STR','VE','STA'];
-let exact=0;
-for(const line of lines){
-  const v=Object.fromEntries(ATTRS.map(k=>[k,+line[col[k]]])),read=+line[col.meter];
-  assert.ok(Math.abs(meterReading(v)-read)<=1,`meter reading ${read} vs model ${meterReading(v)} (${line[col.stage]})`);
-  if(meterReading(v)===read)exact++;
+const {compute:capsOf}=loadCalculator().fixture;
+let exact=0,readings=0;
+const builds=new Set();
+for(const file of ['research/meter-cost-data.csv','research/meter-other-builds.csv']){
+  const [header,...lines]=fs.readFileSync(path.join(root,file),'utf8').trim().split('\n').map(l=>l.split(','));
+  const col=Object.fromEntries(header.map((h,i)=>[h,i]));
+  for(const line of lines){
+    const profile={pos:line[col.position],H:+line[col.height_in],WS:+line[col.wingspan_in],W:+line[col.weight_lb],A:line[col.anomaly],B:line[col.body]};
+    const meter=meterFor(capsOf(profile).v,profile.pos);
+    const v=Object.fromEntries(ATTRS.map(k=>[k,+line[col[k]]])),read=+line[col.meter],model=meterReading(v,meter);
+    assert.ok(Math.abs(model-read)<=1,`meter reading ${read} vs model ${model} (${line[col.stage]}, ${file})`);
+    if(model===read)exact++;
+    readings++;builds.add(JSON.stringify(profile));
+  }
 }
-assert.ok(exact>=70,`only ${exact} exact meter readings`);
-assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25]))),25);
-console.log(`Meter model: ${exact}/${lines.length} recorded readings exact, all within ±1: PASS`);
+assert.ok(exact>=235,`only ${exact} exact meter readings`);
+const pfLine=meterFor(capsOf({pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'}).v,'PF');
+assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25])),pfLine),25);
+// Limits stay at or under every total the game allowed: SG 914, PG 5'9 994, SF 996, C 1006, PF 1009, PG 6'6 Bulky 1055.
+for(const [profile,allowed] of [[{pos:'SG',H:77,WS:79,W:200,A:'None',B:'Normal'},914],[{pos:'PG',H:69,WS:71,W:160,A:'None',B:'Normal'},994],
+  [{pos:'SF',H:79,WS:81,W:230,A:'None',B:'Normal'},996],[{pos:'C',H:81,WS:86,W:245,A:'None',B:'Bulky'},1006],
+  [{pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'},1009],[{pos:'PG',H:78,WS:83,W:205,A:'None',B:'Bulky'},1055]]){
+  const limit=meterFor(capsOf(profile).v,profile.pos).maxCost;
+  assert.ok(limit<=allowed&&limit>=allowed-12,`${profile.pos} ${profile.H} limit ${limit} vs game ${allowed}`);
+}
+assert.equal(meterFor({A:99},'PG'),null);
+console.log(`Meter model: ${exact}/${readings} recorded readings exact on ${builds.size} profiles, all within ±1; limits under every tested ceiling: PASS`);
 
 const expensiveAttrs=['A','B','C','D'];
 const expensiveBadges=expensiveAttrs.map(k=>badge(k,[90,93,96,99].map(n=>[[[k,n]]])));
@@ -107,6 +124,8 @@ const raised=(k,n)=>applyLinks({...all25(),[k]:n});
 const pulled=(k,n)=>Object.fromEntries(Object.entries(raised(k,n)).filter(([a,v])=>a!==k&&v!==25));
 for(const [k,n,want] of [['MR',83,{TP:53,MS:53,FT:38}],['MR',75,{TP:45,MS:45,FT:30}],['MR',70,{TP:40,MS:40}],['TP',81,{MR:51}],['MS',76,{MR:46}],
   ['DD',99,{VE:79}],['DD',60,{VE:40}],['BH',72,{STA:49}],['BH',60,{STA:37}],['SP',81,{AC:51,LS:51}],['SP',60,{AC:30,LS:30}],['AC',78,{SP:48}],['LS',84,{SP:54}],
+  // Guard build: links chain (Acceleration → Speed → Lateral Speed, Three-Point → Mid-Range → Moving Shot).
+  ['AC',99,{SP:69,LS:39}],['TP',93,{MR:63,MS:33}],['BH',99,{STA:76}],['DD',65,{VE:45}],['SP',99,{AC:69,LS:69}],['MR',93,{TP:63,MS:63,FT:48}],
   ...['CS','DL','SD','FT','PA','PC','ID','PD','ST','BL','RB','STR','VE','STA'].map(k=>[k,99,{}])])assert.deepEqual(pulled(k,n),want,`${k} ${n}`);
 const linkAttrs=['CS','MR','TP','MS','FT','DD','VE'],linkCaps=Object.fromEntries(linkAttrs.map(k=>[k,99]));
 const mid={name:'Mid',tiers:[[[['MR',83]]]]};
@@ -147,9 +166,9 @@ const screenshotProfile=profiles[profiles.length-1];
 const screenshotTargets={'Perfect Lays':3,'Relentless Finisher':2,'Traffic Finisher':2,'Limitless Shooter':2,'Relentless Shooter':3,'Tunnel Vision':3,'Quick Draw':3,'Dimer':2,'Glove':1,'Quick Pass':2,'Intimidator':5,'Locks':5,'Thief':2,'Hustler':4};
 const beforeMax=performance.now();
 const fullPlan=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70}});
-assert.equal(fullPlan.ok,true);assert.ok(fullPlan.meterCost<=METER.maxCost);assert.ok(fullPlan.meter<=99);assert.ok(fullPlan.addedTiers>0);assert.ok(fullPlan.ratings.FT>=70);
+assert.equal(fullPlan.ok,true);assert.ok(fullPlan.meterCost<=fullPlan.meterLimit);assert.ok(fullPlan.meter<=99);assert.ok(fullPlan.addedTiers>0);assert.ok(fullPlan.ratings.FT>=70);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(fullPlan.ratings,BADGES.find(b=>b.name===name))>=t);
-console.log(`Screenshot targets: minimum cost ${fullPlan.minimumMeterCost}, final cost ${fullPlan.meterCost}/${METER.maxCost} (meter ${fullPlan.meter}), +${fullPlan.addedTiers} badge tiers (${Math.round(performance.now()-beforeMax)} ms)`);
+console.log(`Screenshot targets: minimum cost ${fullPlan.minimumMeterCost}, final cost ${fullPlan.meterCost}/${fullPlan.meterLimit} (meter ${fullPlan.meter}), +${fullPlan.addedTiers} badge tiers (${Math.round(performance.now()-beforeMax)} ms)`);
 const freeThrowLimited=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70},ceilings:{FT:70,DD:80}});
 assert.equal(freeThrowLimited.ok,true);assert.equal(freeThrowLimited.ratings.FT,70);assert.ok(freeThrowLimited.ratings.DD<=80);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(freeThrowLimited.ratings,BADGES.find(b=>b.name===name))>=t);

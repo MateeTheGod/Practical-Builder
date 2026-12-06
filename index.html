@@ -169,7 +169,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="row"><label for="planDunk" class="label">"Dunk" in badge rules means</label><select id="planDunk"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder.</span></div>
         <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
         <label class="status"><input type="checkbox" id="planImprove" checked> Improve badges after meeting minimums</label>
-        <p class="status">Meter model (fitted to in-game readings on two profiles): each point costs 1 up to 89 and 3 from 90. The Player Upgrade meter reaches 99 at a total of about 1006 to 1009 depending on the profile, and the game blocks upgrades there, so plans stay within 1006.</p>
+        <p class="status">Meter model (fitted to in-game readings on six builds, two of them PGs, and twelve variants of an SG): each point costs 1 up to 89 and 3 from 90. How fast the Player Upgrade meter fills depends on the build: the higher its caps add up, the slower it fills, so the total that reaches 99 differs (914 on a 6'5 SG, 1055 on a 6'6 Bulky PG). The plan uses a limit predicted for this profile, a little under where the tested builds stopped. Check the meter in the game before relying on a plan near the limit.</p>
         <div class="opts"><button class="btn ghost" id="planImport">Use Finder badge picks</button><button class="btn ghost" id="planMax">Highest available tiers</button><button class="btn ghost" id="planClear">Clear targets</button></div>
         <div class="label">Attribute minimums and maximums</div>
         <p class="status">Set a minimum you need or a maximum you do not want to exceed. Set both to the same number to lock a rating.</p>
@@ -178,7 +178,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div id="planCeilings" class="ctl"></div>
         <p class="status" id="planStatus" role="status" aria-live="polite"></p>
         <button class="btn" id="planJump" disabled>View attribute plan</button>
-        <p class="status">Predicted, within ±1 of the meter on the readings so far. The plan includes the game's rating links: raising some ratings pulls others up (Driving Dunk keeps Vertical within 20, Mid-Range Shot keeps Three-Point and Moving Shot within 30), and those pulled ratings are counted in the cost. Links were measured on one profile.</p>
+        <p class="status">Predicted: within ±1 of the meter on every tested build, but untested on most profiles. The plan includes the game's rating links: raising some ratings pulls others up (Driving Dunk keeps Vertical within 20, Mid-Range Shot keeps Three-Point and Moving Shot within 30), and those pulled ratings are counted in the cost. Links were measured on one profile.</p>
       </div>
       <div class="card">
         <div class="row" style="margin-bottom:12px"><label for="planFilter" class="label">Find a badge</label><input id="planFilter" type="search" placeholder="Badge name" style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--fg)"></div>
@@ -2958,16 +2958,26 @@ const MODEL = {
 };
 // Exact minimum planning plus a bounded badge improvement search under the fitted meter model and the game's rating links.
 const ThresholdPlanner = (() => {
-  // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md, research/scripts/meter-cost-fit.py):
-  // each point costs 1 from 25 to 89 and 3 from 90 up, the same for all 22 attributes, and the meter shows
-  // round(offset + cost / divisor) between 25 and 99. The game blocks upgrades once the meter shows 99: the PF
-  // 6'7/7'0/230/Bulky build accepted a total of 1009, the C 6'9/7'2/245/Bulky build stopped at 1006, so the budget
-  // is 1006, which both allowed. Measured on those two profiles.
-  const METER = Object.freeze({ tripleFrom: 90, offset: -0.4, divisor: 10.2, floor: 25, ceiling: 99, maxCost: 1006,
-    status: 'fitted to 101 readings on two profiles, all within ±1; 26 readings on the second profile predicted within ±1 before fitting' });
+  // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md): each point costs 1 from 25 to 89 and
+  // 3 from 90 up, the same for all 22 attributes, and the meter shows round(offset + cost / d) between 25 and 99. Each
+  // build has its own d, set by the sum of its 22 caps: d = capSlope × Σ caps + capIntercept, plus pgExtra for a PG
+  // (a 6'5 SG fills at about 9.3 per meter point, a 6'7 Bulky PF at 10.2). This fits all 270 recorded readings on six
+  // builds and twelve SG profile variants within ±1, 240 exactly. The game blocks upgrades between about 98.3 × d and
+  // 99.1 × d (914 on the SG, 994 to 1009 on the PG 5'9, SF, PF and C, 1055 on a PG 6'6 Bulky); plans stay within
+  // limit × d, which every tested build allowed.
+  const METER = Object.freeze({ tripleFrom: 90, offset: -0.3, capSlope: 0.0074, capIntercept: -4.02, pgExtra: 1.14, limit: 98.3,
+    floor: 25, ceiling: 99, attributes: 22,
+    status: 'fitted to 270 readings on six builds and twelve SG profile variants, all within ±1; one build per position except PG' });
   const stepCost = n => Math.min(n, METER.tripleFrom - 1) - 25 + 3 * Math.max(0, n - METER.tripleFrom + 1);
   const meterCost = ratings => Object.values(ratings).reduce((sum, n) => sum + stepCost(n), 0);
-  const meterReading = ratings => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / METER.divisor)));
+  // A build's meter line from its predicted caps (all 22) and position. Null for partial cap sets.
+  function meterFor(caps, position) {
+    const values = Object.values(caps || {});
+    if (values.length !== METER.attributes) return null;
+    const divisor = METER.capSlope * values.reduce((sum, n) => sum + n, 0) + METER.capIntercept + (position === 'PG' ? METER.pgExtra : 0);
+    return Object.freeze({ divisor, maxCost: Math.floor(METER.limit * divisor) });
+  }
+  const meterReading = (ratings, meter) => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / meter.divisor)));
   // Rating links measured in the game (research/rating-links.md), one profile: [source, target, gap] means the
   // target can't be below source − gap. Raising the source pulls the target up, and the game won't lower it further.
   const LINKS = Object.freeze([['MR', 'TP', 30], ['MR', 'MS', 30], ['MR', 'FT', 45], ['TP', 'MR', 30], ['MS', 'MR', 30],
@@ -3005,7 +3015,8 @@ const ThresholdPlanner = (() => {
     return t;
   }
 
-  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', budget = null, links = LINKS }) {
+  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', budget = null, links = LINKS, position, meter }) {
+    const line = meter || meterFor(caps, position);
     if (budget !== null && (!Number.isFinite(budget) || budget < 0)) throw new Error('Invalid meter budget');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
     const base = Object.fromEntries(attrs.map(k => [k, floors[k] === undefined ? 25 : floors[k]]));
@@ -3087,11 +3098,14 @@ const ThresholdPlanner = (() => {
     for (const [source, target, gap] of activeLinks) {
       if (ratings[target] > 25 && ratings[target] === ratings[source] - gap && ratings[target] > base[target]) linkedFrom[target] = source;
     }
-    return { ok: true, ratings, support, linkedFrom, ratingIncreases: increases(ratings), meterCost: cost(ratings), meter: meterReading(ratings) };
+    return { ok: true, ratings, support, linkedFrom, ratingIncreases: increases(ratings), meterCost: cost(ratings),
+      meter: line ? meterReading(ratings, line) : null, meterLimit: line ? line.maxCost : null };
   }
 
   function maximize(input) {
-    const budget = input.budget ?? METER.maxCost;
+    const line = input.meter || meterFor(input.caps, input.position);
+    const budget = input.budget ?? line?.maxCost;
+    if (!Number.isFinite(budget)) throw new Error('Meter budget needed: pass all 22 caps or a budget');
     const required = solve({ ...input, budget });
     if (!required.ok) return required;
     const { attrs, badges, dunkMode = 'max', links = LINKS } = input;
@@ -3135,9 +3149,9 @@ const ThresholdPlanner = (() => {
     const plan = solve({ ...input, targets: achieved, budget });
     if (!plan.ok) throw new Error('Could not retain achieved badge tiers');
     return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
-      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER };
+      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
   }
-  return { solve, maximize, stepCost, meterCost, meterReading, applyLinks, tierOf, METER, LINKS };
+  return { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;
 
@@ -3649,8 +3663,8 @@ function renderPlanResult(){
   }
   let plan;
   try{
-    const input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode};
-    plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:ThresholdPlanner.METER.maxCost});
+    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode,meter};
+    plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:meter.maxCost});
   }
   catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
   if(!plan.ok){
@@ -3666,7 +3680,7 @@ function renderPlanResult(){
   const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)}));
   const extra=badges.filter(({badge,tier})=>tier>0&&!planPicks[badge.name]).length;
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
-  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${ThresholdPlanner.METER.maxCost}</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement pass adds ${plan.meterCost-plan.minimumMeterCost}. Best plan found by a bounded search; not a proven maximum.`:"Minimums only; badge improvement is off."} The meter model and the rating links it counts were measured on one profile.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th><th scope="col">Your max</th><th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
+  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement pass adds ${plan.meterCost-plan.minimumMeterCost}. Best plan found by a bounded search; not a proven maximum.`:"Minimums only; badge improvement is off."} The meter model fits every tested build within ±1, but only six builds were read; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th><th scope="col">Your max</th><th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=[...plan.support[k]];
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift("Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
@@ -3676,7 +3690,7 @@ function renderPlanResult(){
     const note=document.querySelector(`[data-plan-note="${index}"]`);
     if(note)note.textContent=`Plan tier ${tierOf(plan.ratings,badge)} · limits allow tier ${tierOf(limits,badge)}.`;
   }
-  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Dunk: ${planDunk.selectedOptions[0].textContent}; lower rounding-edge caps: ${planSafe?"yes":"no"}`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${ThresholdPlanner.METER.maxCost}; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: tier ${tier}${planPicks[badge.name]?" (minimum "+planPicks[badge.name]+"+)":" (extra)"}`),"","Predicted meter and rating links measured on one profile; community badge rules are unverified."].join("\n");
+  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Dunk: ${planDunk.selectedOptions[0].textContent}; lower rounding-edge caps: ${planSafe?"yes":"no"}`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: tier ${tier}${planPicks[badge.name]?" (minimum "+planPicks[badge.name]+"+)":" (extra)"}`),"","Predicted meter fitted on six builds, within ±1 on each; rating links checked on three builds; community badge rules are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
     try{await navigator.clipboard.writeText(text);status.textContent="Plan copied.";}
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
