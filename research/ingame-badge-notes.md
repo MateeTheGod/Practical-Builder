@@ -40,7 +40,23 @@ Standing Dunk was then lowered one point at a time (Driving Dunk 25):
 
 - **High Flyer uses Driving Dunk only**, as its description says ("dunk range on driving dunk attempts"). Its rule now names Driving Dunk, and the dunk setting does not apply to it.
 - **Alley-Oop and Traffic Finisher accept Standing Dunk**, and every tier change above falls exactly on the sheet's Dunk threshold. Driving Dunk also met them. That fits the default (*whichever is higher*); whether the game uses the higher of the two or each separately was not tested with both raised.
-- **Putback Finisher accepts Standing Dunk but changed tier 4 to 7 points below the sheet's thresholds**: Diamond from 85 (sheet 89), Gold from 77 (sheet 84), Silver from 73 (sheet 78). The game's own description lists Gold as 84 Dunk and 80 Vertical, the same as the sheet. Not explained; Vertical 89 or another rating may count toward it. The calculator keeps the sheet's values, so it may under-predict Putback tiers.
+- **Putback Finisher accepts Standing Dunk, with its own lower thresholds** (follow-up below).
+
+### Dunk thresholds measured one point at a time
+
+Same build, same day. Each value is the lowest that lit the tier, with the other requirement met; one point less dropped a tier.
+
+| Badge, path | Bronze | Silver | Gold | Diamond | Sheet (Dunk & Vertical) |
+| --- | --- | --- | --- | --- | --- |
+| Putback, Driving Dunk (Vertical 80) | – | DD 78 | DD 84 | – | 70&70, 78&75, 84&80, 89&88 |
+| Putback, Standing Dunk | SD 68 & VE 70 | SD 73 & VE 75 | SD 77 & VE 80 | SD 85 & VE 85 | same |
+| Alley-Oop, Standing Dunk | SD 61 (VE 70) | SD 67 (VE 70) | SD 76 | SD 84 | 64&60, 71&67, 76&75, 84&82 |
+| Traffic, Standing Dunk | SD 70 (VE 70) | SD 76 | SD 81 | SD 87 | 67&66, 76&73, 81&85, 87&89 |
+
+- Putback's Driving Dunk path follows the sheet and the game's description (Silver 78, Gold 84). Its Standing Dunk path is lower at every tier tested, and Diamond needs only Vertical 85 there. The Standing Dunk path's Amethyst is unknown (Vertical caps at 89 on this build). Rebound 99 did not change Putback.
+- The game's own descriptions (screenshots above) give Alley-Oop Silver as **67** Dunk and Traffic Bronze as **70** Dunk. The sheet has 71 and 67; the measured values agree with the game, so the rules now use 67 and 70.
+- Alley-Oop Bronze lit at Standing Dunk 61, below the game's stated 64. The rule keeps 64 until Driving Dunk is checked.
+- Rules now: High Flyer names Driving Dunk; Putback lists a Driving Dunk and a Standing Dunk alternative per tier (Amethyst uses the sheet's 96 & 92 for both); Alley-Oop and Traffic keep "Dunk", read through the dunk setting.
 
 ## Attribute link
 

@@ -104,7 +104,7 @@ const find = name => BADGES.find(b => b.name === name);
 assert.deepEqual(JSON.parse(JSON.stringify(find('Perfect Lays').tiers[0])), [[['DL', 70]], [['DL', 60], ['CS', 70]]]);
 assert.deepEqual(JSON.parse(JSON.stringify(find('Lurker').tiers[0])), [[['BL', 65], ['VE', 60], ['SP', 57]]]);
 assert.deepEqual(JSON.parse(JSON.stringify(find('Glove').tiers[4])), [[['BH', 96]]]);
-assert.deepEqual(JSON.parse(JSON.stringify(find('Traffic Finisher').tiers[0])), [[['DUNK', 67], ['VE', 66]], [['DUNK', 67], ['STR', 62]]]);
+assert.deepEqual(JSON.parse(JSON.stringify(find('Traffic Finisher').tiers[0])), [[['DUNK', 70], ['VE', 66]], [['DUNK', 70], ['STR', 62]]]);
 console.log(`Badge table: ${BADGES.length} badges parsed, attributes and thresholds valid: PASS`);
 // Mistakes in the table fail at parse time with the badge, tier and text named.
 const good = ['63 Strength', '71 Strength', '80 Strength', '88 Strength', '95 Strength'];
