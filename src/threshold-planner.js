@@ -1,8 +1,14 @@
-// Exact minimum planning plus a bounded badge improvement search under a partial cost rule.
+// Exact minimum planning plus a bounded badge improvement search under the fitted meter model.
 const ThresholdPlanner = (() => {
-  // User-reported working rule. 89->90 is the first priced step; lower ratings are unpriced.
-  const COST_RULE = Object.freeze({ firstRating: 90, perStep: 3, ceiling: 99, status: 'user-reported' });
-  const knownCost = ratings => Object.values(ratings).reduce((sum, n) => sum + Math.max(0, n - COST_RULE.firstRating + 1) * COST_RULE.perStep, 0);
+  // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md, research/scripts/meter-cost-fit.py):
+  // each point costs 1 from 25 to 89 and 3 from 90 up, the same for all 22 attributes, and the meter shows
+  // round(offset + cost / divisor) between 25 and 99. The game blocked upgrades once the meter reached 99; the
+  // highest total it accepted was 1009, used here as the budget. Measured on one profile (PF 6'7/7'0/230/Bulky).
+  const METER = Object.freeze({ tripleFrom: 90, offset: -0.4, divisor: 10.2, floor: 25, ceiling: 99, maxCost: 1009,
+    status: 'fitted to 75 readings on one profile, all within ±1; 22 held-out readings within ±1' });
+  const stepCost = n => Math.min(n, METER.tripleFrom - 1) - 25 + 3 * Math.max(0, n - METER.tripleFrom + 1);
+  const meterCost = ratings => Object.values(ratings).reduce((sum, n) => sum + stepCost(n), 0);
+  const meterReading = ratings => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / METER.divisor)));
   function alternatives(rule, mode) {
     let out = [{}];
     for (const [key, value] of rule) {
@@ -25,8 +31,8 @@ const ThresholdPlanner = (() => {
     return t;
   }
 
-  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', knownBudget = null }) {
-    if (knownBudget !== null && (!Number.isFinite(knownBudget) || knownBudget < 0)) throw new Error('Invalid known-cost ceiling');
+  function solve({ attrs, caps, badges, targets = {}, floors = {}, ceilings = {}, dunkMode = 'max', budget = null }) {
+    if (budget !== null && (!Number.isFinite(budget) || budget < 0)) throw new Error('Invalid meter budget');
     if (!['DD', 'SD', 'max'].includes(dunkMode)) throw new Error('Invalid dunk interpretation');
     const base = Object.fromEntries(attrs.map(k => [k, floors[k] === undefined ? 25 : floors[k]]));
     const errors = [];
@@ -59,7 +65,8 @@ const ThresholdPlanner = (() => {
     }
     if (errors.length) return { ok: false, errors };
 
-    const cost = v => attrs.reduce((sum, k) => sum + v[k] - 25, 0);
+    const increases = v => attrs.reduce((sum, k) => sum + v[k] - 25, 0);
+    const cost = v => attrs.reduce((sum, k) => sum + stepCost(v[k]), 0);
     const dominates = (a, b) => attrs.every(k => a[k] <= b[k]);
     let frontier = [base];
     // Combining alternatives jointly avoids the greedy error of paying twice for shared stats.
@@ -76,12 +83,12 @@ const ThresholdPlanner = (() => {
       }
       frontier = next;
     }
-    if (knownBudget !== null) {
-      const minimum = Math.min(...frontier.map(knownCost));
-      frontier = frontier.filter(v => knownCost(v) <= knownBudget);
-      if (!frontier.length) return { ok: false, errors: [{ type: 'budget', needed: minimum, ceiling: knownBudget }] };
+    if (budget !== null) {
+      const minimum = Math.min(...frontier.map(cost));
+      frontier = frontier.filter(v => cost(v) <= budget);
+      if (!frontier.length) return { ok: false, errors: [{ type: 'budget', needed: minimum, ceiling: budget }] };
     }
-    const compare = (a, b) => (knownBudget === null ? 0 : knownCost(a) - knownCost(b)) || cost(a) - cost(b);
+    const compare = (a, b) => cost(a) - cost(b) || increases(a) - increases(b);
     const ratings = frontier.reduce((best, v) => compare(v, best) < 0 ? v : best);
     const support = Object.fromEntries(attrs.map(k => [k, []]));
     for (const { name, options } of constraints) {
@@ -90,26 +97,26 @@ const ThresholdPlanner = (() => {
         if (n === ratings[k] && !support[k].includes(name)) support[k].push(name);
       }
     }
-    return { ok: true, ratings, support, ratingIncreases: cost(ratings), knownCost: knownCost(ratings) };
+    return { ok: true, ratings, support, ratingIncreases: increases(ratings), meterCost: cost(ratings), meter: meterReading(ratings) };
   }
 
   function maximize(input) {
-    const budget = COST_RULE.ceiling;
-    const required = solve({ ...input, knownBudget: budget });
+    const budget = input.budget ?? METER.maxCost;
+    const required = solve({ ...input, budget });
     if (!required.ok) return required;
     const { attrs, badges, dunkMode = 'max' } = input;
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
-    // Below-90 costs are unknown: this is an optimistic partial-cost search, not a full budget.
-    const seed = Object.fromEntries(attrs.map(k => [k, Math.max(required.ratings[k], Math.min(89, caps[k]))]));
+    const cost = v => attrs.reduce((sum, k) => sum + stepCost(v[k]), 0);
+    const seed = required.ratings;
     const rank = (a, b) => b.score - a.score || a.cost - b.cost;
-    const state = v => ({ v, score: score(v), cost: knownCost(v) });
+    const state = v => ({ v, score: score(v), cost: cost(v) });
     let best = state(seed), beam = [best];
     const visited = new Set([attrs.map(k => seed[k]).join(',')]);
-    // Keep several paths at each cost level so a cheap shared upgrade can beat a greedy choice.
-    // Bounded heuristic: feasible under the working rule, not a global-optimum claim.
-    for (let round = 0; round < 34 && beam.length; round++) {
+    // Keep several paths per band of 30 cost (about 3 meter points) so a cheap shared upgrade can beat a
+    // greedy choice. Each round raises one badge by one tier. Bounded heuristic, not a global-optimum claim.
+    for (let round = 0; round < 120 && beam.length; round++) {
       const next = new Map();
       for (const current of beam) for (const badge of badges) {
         const t = tier(current.v, badge);
@@ -117,26 +124,27 @@ const ThresholdPlanner = (() => {
         for (const rule of badge.tiers[t]) for (const option of alternatives(rule, dunkMode)) {
           const v = { ...current.v };
           for (const [k, n] of Object.entries(option)) v[k] = Math.max(v[k], n);
-          if (attrs.some(k => v[k] > caps[k]) || knownCost(v) > budget) continue;
+          if (attrs.some(k => v[k] > caps[k]) || cost(v) > budget) continue;
           const key = attrs.map(k => v[k]).join(',');
           if (visited.has(key)) continue;
           visited.add(key);
           const candidate = state(v);
           if (rank(candidate, best) < 0) best = candidate;
-          const bucket = next.get(candidate.cost) || [];
+          const band = Math.floor(candidate.cost / 30);
+          const bucket = next.get(band) || [];
           bucket.push(candidate); bucket.sort(rank);
-          next.set(candidate.cost, bucket.slice(0, 3));
+          next.set(band, bucket.slice(0, 3));
         }
       }
       beam = [...next.values()].flat();
     }
     const achieved = Object.fromEntries(badges.map(b => [b.name, tier(best.v, b)]).filter(([, t]) => t));
     // Trim all unneeded ratings after the search, preserving every achieved badge and user floor.
-    const plan = solve({ ...input, targets: achieved, knownBudget: budget });
+    const plan = solve({ ...input, targets: achieved, budget });
     if (!plan.ok) throw new Error('Could not retain achieved badge tiers');
-    return { ...plan, minimumRatings: required.ratings, minimumKnownCost: required.knownCost,
-      addedTiers: score(plan.ratings) - score(required.ratings), method: 'partial-cost heuristic', costRule: COST_RULE };
+    return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
+      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER };
   }
-  return { solve, maximize, knownCost, tierOf, COST_RULE };
+  return { solve, maximize, stepCost, meterCost, meterReading, tierOf, METER };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;

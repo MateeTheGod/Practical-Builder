@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { solve, maximize, knownCost } = require('../../src/threshold-planner.js');
+const { solve, maximize, stepCost, meterCost, meterReading, METER } = require('../../src/threshold-planner.js');
 const { loadCalculator } = require('./load-calculator.cjs');
 const root = path.resolve(__dirname, '../..');
 const badge = (name, tiers) => ({ name, tiers });
@@ -55,20 +55,35 @@ for(let test=0;test<80;test++){
 }
 console.log('80 independent exhaustive comparisons: PASS');
 
-assert.equal(knownCost({A:89}),0);
-assert.equal(knownCost({A:90}),3);
-assert.equal(knownCost({A:91}),6);
-assert.equal(knownCost({A:97}),24);
-assert.equal(knownCost({A:99,B:90}),33);
+assert.equal(stepCost(25),0);
+assert.equal(stepCost(89),64);
+assert.equal(stepCost(90),67);
+assert.equal(stepCost(91),70);
+assert.equal(stepCost(99),94);
+assert.equal(meterCost({A:99,B:90}),161);
+// Every recorded meter reading (research/meter-cost-data.csv) must stay within ±1 of the model.
+const [header,...lines]=fs.readFileSync(path.join(root,'research/meter-cost-data.csv'),'utf8').trim().split('\n').map(l=>l.split(','));
+const col=Object.fromEntries(header.map((h,i)=>[h,i]));
+const ATTRS=['CS','DL','DD','SD','MR','TP','MS','FT','PA','BH','PC','ID','PD','LS','ST','BL','RB','SP','AC','STR','VE','STA'];
+let exact=0;
+for(const line of lines){
+  const v=Object.fromEntries(ATTRS.map(k=>[k,+line[col[k]]])),read=+line[col.meter];
+  assert.ok(Math.abs(meterReading(v)-read)<=1,`meter reading ${read} vs model ${meterReading(v)} (${line[col.stage]})`);
+  if(meterReading(v)===read)exact++;
+}
+assert.ok(exact>=70,`only ${exact} exact meter readings`);
+assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25]))),25);
+console.log(`Meter model: ${exact}/${lines.length} recorded readings exact, all within ±1: PASS`);
+
 const expensiveAttrs=['A','B','C','D'];
 const expensiveBadges=expensiveAttrs.map(k=>badge(k,[90,93,96,99].map(n=>[[[k,n]]])));
-const costInput={attrs:expensiveAttrs,caps:{A:99,B:99,C:99,D:99},badges:expensiveBadges,targets:{A:4}};
+const costInput={attrs:expensiveAttrs,caps:{A:99,B:99,C:99,D:99},badges:expensiveBadges,targets:{A:4},budget:300};
 const improved=maximize(costInput);
-assert.equal(improved.ok,true);assert.equal(improved.ratings.A,99);assert.ok(improved.knownCost<=99);
+assert.equal(improved.ok,true);assert.equal(improved.ratings.A,99);assert.ok(improved.meterCost<=300);
 const scoreHigh=v=>expensiveAttrs.reduce((sum,k)=>sum+[90,93,96,99].filter(n=>v[k]>=n).length,0);
 let bestScore=0;
-for(const A of [99])for(const B of [89,90,93,96,99])for(const C of [89,90,93,96,99])for(const D of [89,90,93,96,99]){
-  const v={A,B,C,D};if(knownCost(v)<=99)bestScore=Math.max(bestScore,scoreHigh(v));
+for(const A of [99])for(const B of [25,90,93,96,99])for(const C of [25,90,93,96,99])for(const D of [25,90,93,96,99]){
+  const v={A,B,C,D};if(meterCost(v)<=300)bestScore=Math.max(bestScore,scoreHigh(v));
 }
 assert.equal(scoreHigh(improved.ratings),bestScore);
 assert.equal(maximize({...costInput,targets:{A:4,B:4,C:4,D:4}}).errors[0].type,'budget');
@@ -78,10 +93,13 @@ assert.ok(limited.ratings.B<=89);assert.ok(limited.ratings.C<=93);assert.equal(l
 const maximumOnly=maximize({...costInput,targets:{},ceilings:{A:25,B:25,C:25,D:25}});
 assert.equal(maximumOnly.ok,true);assert.deepEqual(maximumOnly.ratings,{A:25,B:25,C:25,D:25});
 console.log('Maximums, fixed ratings, invalid bounds, alternate badge routes and improvement limits: PASS');
+// Below-90 points cost too: one rating at 90 (67) beats two at 80 (110).
 const routes=badge('Routes',[[[['A',90]],[['B',80],['C',80]]]]);
-const lowCost=solve({attrs:['A','B','C'],caps:{A:99,B:99,C:99},badges:[routes],targets:{Routes:1},knownBudget:99});
-assert.equal(lowCost.knownCost,0);assert.equal(lowCost.ratings.B,80);assert.equal(lowCost.ratings.C,80);
-console.log('Inclusive 90 boundary, locked minimums, known-cost ceiling, alternative routes and improvement score: PASS');
+const cheapest=solve({attrs:['A','B','C'],caps:{A:99,B:99,C:99},badges:[routes],targets:{Routes:1},budget:1009});
+assert.equal(cheapest.meterCost,67);assert.equal(cheapest.ratings.A,90);assert.equal(cheapest.ratings.B,25);
+const capped=solve({attrs:['A','B','C'],caps:{A:89,B:99,C:99},badges:[routes],targets:{Routes:1},budget:1009});
+assert.equal(capped.meterCost,110);assert.equal(capped.ratings.B,80);
+console.log('Inclusive 90 boundary, locked minimums, meter budget, alternative routes and improvement score: PASS');
 
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -102,9 +120,9 @@ const screenshotProfile=profiles[profiles.length-1];
 const screenshotTargets={'Perfect Lays':3,'Relentless Finisher':2,'Traffic Finisher':2,'Limitless Shooter':2,'Relentless Shooter':3,'Tunnel Vision':3,'Quick Draw':3,'Dimer':2,'Glove':1,'Quick Pass':2,'Intimidator':5,'Locks':5,'Thief':2,'Hustler':4};
 const beforeMax=performance.now();
 const fullPlan=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70}});
-assert.equal(fullPlan.ok,true);assert.ok(fullPlan.knownCost<=99);assert.ok(fullPlan.addedTiers>0);assert.ok(fullPlan.ratings.FT>=70);
+assert.equal(fullPlan.ok,true);assert.ok(fullPlan.meterCost<=METER.maxCost);assert.ok(fullPlan.meter<=99);assert.ok(fullPlan.addedTiers>0);assert.ok(fullPlan.ratings.FT>=70);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(fullPlan.ratings,BADGES.find(b=>b.name===name))>=t);
-console.log(`Screenshot targets: minimum cost ${fullPlan.minimumKnownCost}, final known cost ${fullPlan.knownCost}/99, +${fullPlan.addedTiers} badge tiers (${Math.round(performance.now()-beforeMax)} ms)`);
+console.log(`Screenshot targets: minimum cost ${fullPlan.minimumMeterCost}, final cost ${fullPlan.meterCost}/${METER.maxCost} (meter ${fullPlan.meter}), +${fullPlan.addedTiers} badge tiers (${Math.round(performance.now()-beforeMax)} ms)`);
 const freeThrowLimited=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70},ceilings:{FT:70,DD:80}});
 assert.equal(freeThrowLimited.ok,true);assert.equal(freeThrowLimited.ratings.FT,70);assert.ok(freeThrowLimited.ratings.DD<=80);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(freeThrowLimited.ratings,BADGES.find(b=>b.name===name))>=t);
