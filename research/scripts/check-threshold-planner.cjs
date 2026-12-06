@@ -82,10 +82,12 @@ for(const file of ['research/meter-cost-data.csv','research/meter-other-builds.c
 assert.ok(exact>=235,`only ${exact} exact meter readings`);
 const pfLine=meterFor(capsOf({pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'}).v,'PF');
 assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25])),pfLine),25);
-// Limits stay at or under every total the game allowed: SG 914, PG 5'9 994, SF 996, C 1006, PF 1009, PG 6'6 Bulky 1055.
+// Limits stay at or under every total the game allowed: SG 914, PG 5'9 994, SF 996, C 1006, PF 1009, PG 6'6 Bulky 1055,
+// and C 7'3 Normal 929 (a build left out of the fit).
 for(const [profile,allowed] of [[{pos:'SG',H:77,WS:79,W:200,A:'None',B:'Normal'},914],[{pos:'PG',H:69,WS:71,W:160,A:'None',B:'Normal'},994],
   [{pos:'SF',H:79,WS:81,W:230,A:'None',B:'Normal'},996],[{pos:'C',H:81,WS:86,W:245,A:'None',B:'Bulky'},1006],
-  [{pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'},1009],[{pos:'PG',H:78,WS:83,W:205,A:'None',B:'Bulky'},1055]]){
+  [{pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'},1009],[{pos:'PG',H:78,WS:83,W:205,A:'None',B:'Bulky'},1055],
+  [{pos:'C',H:87,WS:92,W:310,A:'None',B:'Normal'},929]]){
   const limit=meterFor(capsOf(profile).v,profile.pos).maxCost;
   assert.ok(limit<=allowed&&limit>=allowed-12,`${profile.pos} ${profile.H} limit ${limit} vs game ${allowed}`);
 }
