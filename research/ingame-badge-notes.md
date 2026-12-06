@@ -55,8 +55,27 @@ Same build, same day. Each value is the lowest that lit the tier, with the other
 
 - Putback's Driving Dunk path follows the sheet and the game's description (Silver 78, Gold 84). Its Standing Dunk path is lower at every tier tested, and Diamond needs only Vertical 85 there. The Standing Dunk path's Amethyst is unknown (Vertical caps at 89 on this build). Rebound 99 did not change Putback.
 - The game's own descriptions (screenshots above) give Alley-Oop Silver as **67** Dunk and Traffic Bronze as **70** Dunk. The sheet has 71 and 67; the measured values agree with the game, so the rules now use 67 and 70.
-- Alley-Oop Bronze lit at Standing Dunk 61, below the game's stated 64. The rule keeps 64 until Driving Dunk is checked.
-- Rules now: High Flyer names Driving Dunk; Putback lists a Driving Dunk and a Standing Dunk alternative per tier (Amethyst uses the sheet's 96 & 92 for both); Alley-Oop and Traffic keep "Dunk", read through the dunk setting.
+- Alley-Oop Bronze lit at Standing Dunk 61, below the game's stated 64. A later check (below) found Driving Dunk needs 64, so Bronze has a separate Standing Dunk value like Putback.
+- Rules now: High Flyer names Driving Dunk; Putback lists a Driving Dunk and a Standing Dunk alternative per tier (Amethyst uses the sheet's 96 & 92 for both); Alley-Oop Bronze lists both dunks (64 Driving, 61 Standing); the rest of Alley-Oop and all of Traffic keep "Dunk", read through the dunk setting.
+
+### Driving Dunk check (same build, 2026-12-06)
+
+Vertical 89, Standing Dunk 25, Driving Dunk raised one point at a time from 60: Alley-Oop Bronze at **64**, High Flyer Bronze at 65, Alley-Oop Silver at **67**, Putback and Traffic Bronze at **70**. All five match the game's own descriptions.
+
+## Game descriptions compared with the badge table
+
+On 2026-12-06 the requirement lines in all 35 description screenshots listed above were compared with `RAW` in `src/calculator.js`. A screenshot shows only some tiers (those up to the player's next one), and only one path where the sheet lists alternatives (Catch & Pop shows Mid-Range only, Perfect Lays and Glove one path each). Every in-game test so far agreed with the game's text where the sheet did not, so these were changed to the game's values:
+
+| Badge | Game text | Sheet before |
+| --- | --- | --- |
+| Relentless Finisher | Layup 65 / 72 / 79 (Diamond 84) with Stamina 74 / 78 / 85 / 91 | Layup 60 / 67 / 75 |
+| Tunnel Vision | 66 Three & 59 Mid-Range, 72 & 65, 83 & 72 | Three only: 66, 75, 83 |
+| Dish Out | 63 Pass & 40 Vertical, 71 Pass & 45 Vertical | 68, 77 Pass only |
+| Intimidator | 62 Perim D & 40 Speed, 73 & 48, 80 & 57, 90 & 63 | Perim D only: 64, 73, 80, 90 |
+| Trampoline | Gold 79 Block & 76 Vertical | Gold 74 Block |
+
+Tiers the screenshots don't show keep the sheet's values (for example Tunnel Vision Diamond and Amethyst have no Mid-Range requirement, which may be too lenient). Every other requirement line shown matched the table. Gymnast's Bronze line is hidden behind a leaf.
+
 
 ## Attribute link
 

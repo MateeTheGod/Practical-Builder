@@ -48,16 +48,17 @@ function compute(b){
   return {v,est,alt};
 }
 
-// ---- badges (from the linked sheet) ----
+// ---- badges (from the linked sheet, corrected where the game's own badge text or in-game tests differ;
+// see research/ingame-badge-notes.md) ----
 const CAT={fin:["Finishing","fin"],sho:["Shooting","sho"],ply:["Playmaking","ply"],def:["Defense / Rebounding","def"],pst:["Post-Scoring","pst"],phy:["Physical","phy"]};
 const RAW=[
 ["Aerial Assault","fin",["59 Close Shot & 67 Layup","64 Close Shot & 75 Layup","72 Close Shot & 80 Layup","77 Close Shot & 86 Layup","83 Close Shot & 94 Layup"]],
-["Alley-Oop Finisher","fin",["64 Dunk & 60 Vertical","67 Dunk & 67 Vertical","76 Dunk & 75 Vertical","84 Dunk & 82 Vertical","97 Dunk & 88 Vertical"]],
+["Alley-Oop Finisher","fin",["64 Driving Dunk & 60 Vertical / 61 Standing Dunk & 60 Vertical","67 Dunk & 67 Vertical","76 Dunk & 75 Vertical","84 Dunk & 82 Vertical","97 Dunk & 88 Vertical"]],
 ["Gymnast","fin",["75 Layup & 62 Vertical","81 Layup & 68 Vertical","86 Layup & 74 Vertical","91 Layup & 79 Vertical","95 Layup & 85 Vertical"]],
 ["High Flyer","fin",["65 Driving Dunk & 60 Vertical","74 Driving Dunk & 71 Vertical","83 Driving Dunk & 82 Vertical","89 Driving Dunk & 88 Vertical","95 Driving Dunk & 95 Vertical"]],
 ["Perfect Lays","fin",["70 Layup / 60 Layup & 70 Close Shot","76 Layup / 66 Layup & 76 Close Shot","81 Layup / 72 Layup & 81 Close Shot","86 Layup / 79 Layup & 87 Close Shot","96 Layup / 85 Layup & 96 Close Shot"]],
 ["Putback Finisher","fin",["70 Driving Dunk & 70 Vertical / 68 Standing Dunk & 70 Vertical","78 Driving Dunk & 75 Vertical / 73 Standing Dunk & 75 Vertical","84 Driving Dunk & 80 Vertical / 77 Standing Dunk & 80 Vertical","89 Driving Dunk & 88 Vertical / 85 Standing Dunk & 85 Vertical","96 Driving Dunk & 92 Vertical / 96 Standing Dunk & 92 Vertical"]],
-["Relentless Finisher","fin",["60 Layup & 74 Stamina","67 Layup & 78 Stamina","75 Layup & 85 Stamina","84 Layup & 91 Stamina","93 Layup & 95 Stamina"]],
+["Relentless Finisher","fin",["65 Layup & 74 Stamina","72 Layup & 78 Stamina","79 Layup & 85 Stamina","84 Layup & 91 Stamina","93 Layup & 95 Stamina"]],
 ["Traffic Finisher","fin",["70 Dunk & 66 Vertical / 70 Dunk & 62 Strength","76 Dunk & 73 Vertical / 76 Dunk & 73 Strength","81 Dunk & 85 Vertical / 81 Dunk & 76 Strength","87 Dunk & 89 Vertical / 87 Dunk & 83 Strength","95 Dunk & 94 Vertical / 95 Dunk & 94 Strength"]],
 ["Catch & Pop","sho",["63 Three / 68 Mid-Range","71 Three / 76 Mid-Range","83 Three / 80 Mid-Range","91 Three & 86 Mid-Range","96 Three & 90 Mid-Range"]],
 ["Corner Spot-Up","sho",["68 Three","75 Three","83 Three","88 Three","93 Three"]],
@@ -66,18 +67,18 @@ const RAW=[
 ["Limitless Shooter","sho",["76 Three","82 Three","88 Three","93 Three","96 Three"]],
 ["Mid-Range Maestro","sho",["67 Mid-Range","74 Mid-Range","81 Mid-Range","87 Mid-Range","95 Mid-Range"]],
 ["Relentless Shooter","sho",["64 Three & 65 Stamina","73 Three & 70 Stamina","81 Three & 78 Stamina","90 Three & 86 Stamina","96 Three & 92 Stamina"]],
-["Tunnel Vision","sho",["66 Three","75 Three","83 Three","90 Three","97 Three"]],
+["Tunnel Vision","sho",["66 Three & 59 Mid-Range","72 Three & 65 Mid-Range","83 Three & 72 Mid-Range","90 Three","97 Three"]],
 ["Quick Draw","sho",["68 Mid-Range","75 Mid-Range","84 Mid-Range","91 Mid-Range","96 Mid-Range"]],
 ["Whistle Wizard","sho",["70 Free Throw","80 Free Throw","85 Free Throw","90 Free Throw","97 Free Throw"]],
 ["Dimer","ply",["63 Pass Accuracy","71 Pass Accuracy","81 Pass Accuracy","88 Pass Accuracy","96 Pass Accuracy"]],
-["Dish Out","ply",["68 Pass Accuracy","77 Pass Accuracy","86 Pass Accuracy","91 Pass Accuracy","98 Pass Accuracy"]],
+["Dish Out","ply",["63 Pass Accuracy & 40 Vertical","71 Pass Accuracy & 45 Vertical","86 Pass Accuracy","91 Pass Accuracy","98 Pass Accuracy"]],
 ["Glove","ply",["65 Ball Handle / 65 Post Control & 65 Strength","73 Ball Handle / 72 Post Control & 71 Strength","82 Ball Handle / 82 Post Control & 81 Strength","90 Ball Handle / 90 Post Control & 90 Strength","96 Ball Handle"]],
 ["Quick Handles","ply",["67 Ball Handle & 59 Speed","73 Ball Handle & 65 Speed","81 Ball Handle & 70 Speed","88 Ball Handle & 83 Speed","96 Ball Handle & 88 Speed"]],
 ["Quick Pass","ply",["63 Pass Accuracy","71 Pass Accuracy","81 Pass Accuracy","88 Pass Accuracy","96 Pass Accuracy"]],
 ["Soul Snatcher","ply",["67 Ball Handle","74 Ball Handle","81 Ball Handle","89 Ball Handle","96 Ball Handle"]],
 ["Space Maker","ply",["58 Ball Handle & 66 Speed","64 Ball Handle & 73 Speed","70 Ball Handle & 80 Speed","81 Ball Handle & 87 Speed","88 Ball Handle & 96 Speed"]],
 ["Tireless Handles","ply",["64 Ball Handle & 59 Stamina","70 Ball Handle & 67 Stamina","79 Ball Handle & 75 Stamina","88 Ball Handle & 82 Stamina","96 Ball Handle & 90 Stamina"]],
-["Intimidator","def",["64 Perimeter Defense","73 Perimeter Defense","80 Perimeter Defense","90 Perimeter Defense","97 Perimeter Defense"]],
+["Intimidator","def",["62 Perimeter Defense & 40 Speed","73 Perimeter Defense & 48 Speed","80 Perimeter Defense & 57 Speed","90 Perimeter Defense & 63 Speed","97 Perimeter Defense"]],
 ["Locks","def",["64 Perimeter Defense & 62 Lateral Quickness","72 Perimeter Defense & 68 Lateral Quickness","81 Perimeter Defense & 74 Lateral Quickness","89 Perimeter Defense & 81 Lateral Quickness","95 Perimeter Defense & 85 Lateral Quickness"]],
 ["Lurker","def",["65 Block & 60 Vertical & 57 Speed","75 Block & 73 Vertical & 67 Speed","83 Block & 79 Vertical & 73 Speed","89 Block & 85 Vertical & 78 Speed","94 Block & 92 Vertical & 82 Speed"]],
 ["Navigator","def",["63 Lateral Quickness & 32 Strength","72 Lateral Quickness & 43 Strength","83 Lateral Quickness & 55 Strength","87 Lateral Quickness & 66 Strength","91 Lateral Quickness & 70 Strength"]],
@@ -86,7 +87,7 @@ const RAW=[
 ["Rim Saver","def",["60 Block & 64 Interior Defense","70 Block & 72 Interior Defense","81 Block & 78 Interior Defense","89 Block & 84 Interior Defense","96 Block & 88 Interior Defense"]],
 ["Thief","def",["61 Steal","72 Steal","84 Steal","90 Steal","97 Steal"]],
 ["Tough Ankles","def",["64 Perimeter Defense & 62 Stamina","69 Perimeter Defense & 67 Stamina","76 Perimeter Defense & 74 Stamina","81 Perimeter Defense & 78 Stamina","93 Perimeter Defense & 84 Stamina"]],
-["Trampoline","def",["58 Block & 61 Vertical","64 Block & 68 Vertical","74 Block & 76 Vertical","85 Block & 81 Vertical","95 Block & 91 Vertical"]],
+["Trampoline","def",["58 Block & 61 Vertical","64 Block & 68 Vertical","79 Block & 76 Vertical","85 Block & 81 Vertical","95 Block & 91 Vertical"]],
 ["Deep Post Bag","pst",["67 Post Control","77 Post Control","83 Post Control","88 Post Control","94 Post Control"]],
 ["Paint King","pst",["65 Post Control & 70 Strength","75 Post Control & 80 Strength","85 Post Control & 86 Strength","90 Post Control & 91 Strength","95 Post Control & 95 Strength"]],
 ["Post Footwork","pst",["68 Post Control & 46 Speed","78 Post Control & 50 Speed","83 Post Control & 53 Speed","88 Post Control & 56 Speed","94 Post Control & 65 Speed"]],

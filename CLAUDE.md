@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## What this is
-Practical Builder: a single static page (`index.html`) for a Roblox basketball game's player builder. From a physical profile (position, height, wingspan, weight, anomaly, body type) it predicts the 22 maximum attribute values (caps), shows badge eligibility, searches all ~45,000 legal profiles for badge tiers (Badge Finder) and plans attribute values for chosen badge tiers (Optimizer). Predictions come from a linear model fitted to values recorded from the game. Badge thresholds come from an unverified community sheet.
+Practical Builder: a single static page (`index.html`) for a Roblox basketball game's player builder. From a physical profile (position, height, wingspan, weight, anomaly, body type) it predicts the 22 maximum attribute values (caps), shows badge eligibility, searches all ~45,000 legal profiles for badge tiers (Badge Finder) and plans attribute values for chosen badge tiers (Optimizer). Predictions come from a linear model fitted to values recorded from the game. Badge thresholds come from a community sheet, corrected where the game's own badge descriptions or in-game tests differ.
 
 ## Run, build, test
 No dependencies to install. Python 3 (stdlib only; 3.11 used) and Node 20+ (CI tests 20 and 22; Node 18 is end-of-life, though the checks still run on it). `package.json` only holds script shortcuts: `npm run build`, `check`, `smoke`, `lint`, `refit`.
@@ -71,4 +71,4 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 
 ## To confirm
 - Whether to keep the historical PG-only scripts (`fit.py`, `predict.py`); they still run and are marked historical.
-- Whether Driving Dunk meets Alley-Oop Bronze at 61 as Standing Dunk did (the game's text says 64), and Putback's Standing Dunk Amethyst threshold. Dunk measurements are in `research/ingame-badge-notes.md`.
+- Badge tiers the game's descriptions didn't show (higher tiers of Tunnel Vision, Dish Out, Intimidator and others) still use the community sheet; Putback's Standing Dunk Amethyst is unmeasured. See `research/ingame-badge-notes.md`.
