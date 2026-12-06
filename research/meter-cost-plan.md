@@ -185,6 +185,13 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **Ceiling:** Strength stopped at 82 with BUILD MAXED OUT at **969**; one more Ball Handle point was refused. The plan limit is 965.
 - The first Stamina hold did not register, so Stamina was raised sixth; the rows record the ratings as they were.
 
+**End-to-end plan check: PF 6'7, wingspan 7'0, 230 lb, Bulky (2026-12-06).** The Optimizer's plan for this build with every badge allowed and no minimums (`maximize` over all badges, dunk mode `max`) was entered in the game in full. Row `stage7-plan-check`.
+
+- **Plan:** CS 83, DL 96, DD 89, MR 81, TP 81, MS 70, FT 36 (pulled by MR), PA 91, BH 70, PC 83, PD 81, LS 83, BL 83, SP 80, AC 50 (pulled by SP), STR 81, VE 89, STA 95, the rest 25. Cost 1002 of a limit of 1004; predicted meter 98; 38 badges, 116 tiers.
+- **Game:** every rating was accepted at the planned value, the links pulled Free Throw and Acceleration as planned, and the meter read **98**. The badge panel showed 38 badges (Finishing 8, Shooting 9, Playmaking 12, Defense 9). By icon colour the tiers match the plan in each category: Finishing four at 5 and four at 4, Shooting three at 3, five at 2 and one at 1, Playmaking and Defense together four at 4, twelve at 3, three at 2 and two at 1. Tier colours were read as purple 5, cyan 4, gold 3, silver 2, bronze 1, which is the only assignment consistent with the counts.
+- Six game caps on this build differ from the calculator by 1 (Close Shot 96, Driving Layup 97, Mid-Range 83 above; Pass Accuracy 92, Acceleration 78, Vertical 89 below). Vertical 89 is the plan's value, so the plan still fit; a plan that needs a predicted cap the game doesn't have would not.
+- This checks one plan on one build, and only badge counts and tier colours, not each badge by name.
+
 The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.
