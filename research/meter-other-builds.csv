@@ -114,3 +114,13 @@ date,stage,position,height_in,wingspan_in,weight_lb,anomaly,body,handed,CS,DL,DD
 2026-12-05,stage5-SG-profile,SG,77,77,200,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,76,one setting changed: wingspan
 2026-12-05,stage5-SG-profile,SG,77,79,180,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,75,one setting changed: weight
 2026-12-05,stage5-SG-profile,SG,77,79,225,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,75,one setting changed: weight
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,25,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,25,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,30,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,40,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,50,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,25,25,25,25,25,25,25,25,25,25,99,60,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,99,25,25,25,25,25,25,25,25,25,99,70,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,99,25,25,25,99,25,25,25,25,25,99,80,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,99,25,25,25,99,99,25,25,25,25,99,90,
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,99,25,25,25,99,99,25,25,95,25,99,98,Strength stopped at 95; game caps STA 99 (predicted 97)
+2026-12-05,stage5-C-holdout,C,87,92,310,None,Normal,Right,99,99,25,99,25,25,25,99,25,25,99,99,25,25,26,99,99,25,25,95,25,99,99,ceiling total 929: Steal 27 and Strength 96 refused

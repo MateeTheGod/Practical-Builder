@@ -154,6 +154,13 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
   **Model.** `meter = round(−0.3 + Σ cost / d)`, with `d = 0.0074 × Σ caps − 4.02`, plus 1.14 for PG (between 25 and 99, Σ caps from the calculator). It fits all 270 readings in `meter-cost-data.csv` and `meter-other-builds.csv` within ±1, 240 exactly, including the SG (36 of 44) and the PG 6'6 Bulky (59 of 60) that the shared line missed by up to 9. The ceilings follow too: 98.8 × d gives PF 1008 (seen 1009), C 1003 (1006), SF 996 (996), PG 5'9 999 (994), PG 6'6 1055 (1055) and SG 918 (914, where the game stopped at 98). Caveats: one build per position except PG, the PG term rests on two builds, Σ caps uses predicted caps (a ±1 cap error moves d by 0.007), and the search was a plain grid (`a`, `b`, the PG term and the offset), not a held-out test.
 - **Next.** The planner now prices plans this way (Stage 6). Check the prediction on a build not used here (an SF or C of a different size, or an SG with an anomaly).
 
+**Holdout check: C 7'3, wingspan 7'8, 310 lb, Normal (2026-12-05).** Chosen because the formula, fitted without it, predicted it fills much faster than the C 6'9 Bulky (d 9.37 vs 10.15) and stops near 921 to 929 instead of 1006. Rows `stage5-C-holdout`.
+
+- **Caps:** 21 of 22 match the calculator (4 through the ±1 flag). Stamina reads **99** where the calculator predicts 97, unflagged. Not added to the cap data.
+- **Meter:** ten ratings raised to their caps one at a time, read after each. With the calculator's caps (as the page uses them) 9 of 10 readings are exact and all are within ±1: 282→30, 376→40, 470→50, 564→60, 658→70, 752→80, 846→90 (each predicted 0.1 to 0.3 below the reading, so all rounded right), 928→98 (predicted 98.7, the one miss). The old shared line would have read 3 to 8 low (83 at 846).
+- **Ceiling:** Strength stopped at 95 (total 928, meter 98). Steal 26 was then accepted (929, meter 99) and Steal 27 and Strength 96 refused, so the ceiling is **929**. The planner's limit for this build is 921 (924 on the game's caps), under the ceiling.
+- With the game's caps (Σ 1814, d 9.40) the readings sit 0.3 lower and 929 rounds to 98 instead of 99; on either set of caps the formula is within ±1.
+
 The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.
