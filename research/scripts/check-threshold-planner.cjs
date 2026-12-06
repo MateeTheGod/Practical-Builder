@@ -153,6 +153,14 @@ console.log(`Screenshot targets: minimum cost ${fullPlan.minimumMeterCost}, fina
 const freeThrowLimited=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70},ceilings:{FT:70,DD:80}});
 assert.equal(freeThrowLimited.ok,true);assert.equal(freeThrowLimited.ratings.FT,70);assert.ok(freeThrowLimited.ratings.DD<=80);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(freeThrowLimited.ratings,BADGES.find(b=>b.name===name))>=t);
+// C 6'9/7'2/245/Bulky: Vertical caps at 73, and the game stopped Driving Dunk at 73 + 20 = 93.
+const centerCaps=compute({pos:'C',H:81,WS:86,W:245,A:'None',B:'Bulky'}).v;
+assert.equal(centerCaps.VE,73);assert.equal(centerCaps.DD,99);
+const dunkBadge=d=>({name:'Dunk '+d,tiers:[[[['DD',d]]]]});
+assert.equal(solve({attrs:Array.from(MODEL.attrs),caps:centerCaps,badges:[dunkBadge(93)],targets:{'Dunk 93':1}}).ratings.VE,73);
+assert.equal(solve({attrs:Array.from(MODEL.attrs),caps:centerCaps,badges:[dunkBadge(94)],targets:{'Dunk 94':1}}).ok,false);
+assert.ok(linksHold(maximize({attrs:Array.from(MODEL.attrs),caps:centerCaps,badges:BADGES,targets:{}}).ratings));
+console.log('Center build: Driving Dunk limited to Vertical cap + 20, as in the game: PASS');
 const blockedWhistle=solve({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:{'Whistle Wizard':2},ceilings:{FT:70}});
 assert.equal(blockedWhistle.ok,false);assert.equal(blockedWhistle.errors[0].name,'Whistle Wizard');
 assert.ok(linksHold(fullPlan.ratings)&&linksHold(fullPlan.minimumRatings)&&linksHold(freeThrowLimited.ratings),'plans must satisfy every rating link');
