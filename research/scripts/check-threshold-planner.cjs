@@ -79,15 +79,16 @@ for(const file of ['research/meter-cost-data.csv','research/meter-other-builds.c
     readings++;builds.add(JSON.stringify(profile));
   }
 }
-assert.ok(exact>=235,`only ${exact} exact meter readings`);
+assert.ok(exact>=270,`only ${exact} exact meter readings`);
 const pfLine=meterFor(capsOf({pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'}).v,'PF');
 assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25])),pfLine),25);
 // Limits stay at or under every total the game allowed: SG 914, PG 5'9 994, SF 996, C 1006, PF 1009, PG 6'6 Bulky 1055,
-// and C 7'3 Normal 929 (a build left out of the fit).
+// and three builds left out of the fit: C 7'3 Normal 929, SF 6'10 Normal 1009, SG 6'8 Bulky 962.
 for(const [profile,allowed] of [[{pos:'SG',H:77,WS:79,W:200,A:'None',B:'Normal'},914],[{pos:'PG',H:69,WS:71,W:160,A:'None',B:'Normal'},994],
   [{pos:'SF',H:79,WS:81,W:230,A:'None',B:'Normal'},996],[{pos:'C',H:81,WS:86,W:245,A:'None',B:'Bulky'},1006],
   [{pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'},1009],[{pos:'PG',H:78,WS:83,W:205,A:'None',B:'Bulky'},1055],
-  [{pos:'C',H:87,WS:92,W:310,A:'None',B:'Normal'},929]]){
+  [{pos:'C',H:87,WS:92,W:310,A:'None',B:'Normal'},929],[{pos:'SF',H:82,WS:87,W:260,A:'None',B:'Normal'},1009],
+  [{pos:'SG',H:80,WS:85,W:225,A:'None',B:'Bulky'},962]]){
   const limit=meterFor(capsOf(profile).v,profile.pos).maxCost;
   assert.ok(limit<=allowed&&limit>=allowed-12,`${profile.pos} ${profile.H} limit ${limit} vs game ${allowed}`);
 }
@@ -128,7 +129,9 @@ for(const [k,n,want] of [['MR',83,{TP:53,MS:53,FT:38}],['MR',75,{TP:45,MS:45,FT:
   ['DD',99,{VE:79}],['DD',60,{VE:40}],['BH',72,{STA:49}],['BH',60,{STA:37}],['SP',81,{AC:51,LS:51}],['SP',60,{AC:30,LS:30}],['AC',78,{SP:48}],['LS',84,{SP:54}],
   // Guard build: links chain (Acceleration → Speed → Lateral Speed, Three-Point → Mid-Range → Moving Shot).
   ['AC',99,{SP:69,LS:39}],['TP',93,{MR:63,MS:33}],['BH',99,{STA:76}],['DD',65,{VE:45}],['SP',99,{AC:69,LS:69}],['MR',93,{TP:63,MS:63,FT:48}],
-  ...['CS','DL','SD','FT','PA','PC','ID','PD','ST','BL','RB','STR','VE','STA'].map(k=>[k,99,{}])])assert.deepEqual(pulled(k,n),want,`${k} ${n}`);
+  // Driving Layup → Close Shot, seen 2026-12-06 on SG 6'8 Bulky and PF 6'7 Bulky.
+  ['DL',96,{CS:66}],['DL',97,{CS:67}],
+  ...['CS','SD','FT','PA','PC','ID','PD','ST','BL','RB','STR','VE','STA'].map(k=>[k,99,{}])])assert.deepEqual(pulled(k,n),want,`${k} ${n}`);
 const linkAttrs=['CS','MR','TP','MS','FT','DD','VE'],linkCaps=Object.fromEntries(linkAttrs.map(k=>[k,99]));
 const mid={name:'Mid',tiers:[[[['MR',83]]]]};
 const midPlan=solve({attrs:linkAttrs,caps:linkCaps,badges:[mid],targets:{Mid:1}});
