@@ -178,6 +178,13 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **Ceiling:** Steal stopped at 63 with BUILD MAXED OUT at **984**; one more Ball Handle point was refused. The plan limit is 981.
 - Refitting with it included leaves the constants unchanged: 285 of 321 readings exact, all within ±1.
 
+**Anomaly check: PF 6'7, wingspan 7'0, 230 lb, Bulky, Shooting anomaly (2026-12-06).** The fitted PF build with only the anomaly changed, the first build with an anomaly. The anomaly lowers the predicted cap sum from 1924 to 1871, so the formula predicts d 9.83 and limit 965, against 10.22 and 1004 without it. If the meter ignored the anomaly, readings would follow the plain PF instead. Rows `stage5-anomaly-holdout`.
+
+- **Caps:** Ball Handle reads 70 (predicted 69); Lateral Speed 76, Acceleration 78 and Vertical 88 read 1 below. The other 18 match. Not added to the cap data.
+- **Meter:** 15 readings, 14 exact, all within ±1; the miss is the maxed-out 969→99 (predicted 98.3). Ignoring the anomaly (d 10.22) would read 1 to 4 low from 306 up (89 instead of 93 at 912). The meter follows the anomaly through the caps like any other setting.
+- **Ceiling:** Strength stopped at 82 with BUILD MAXED OUT at **969**; one more Ball Handle point was refused. The plan limit is 965.
+- The first Stamina hold did not register, so Stamina was raised sixth; the rows record the ratings as they were.
+
 The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.
