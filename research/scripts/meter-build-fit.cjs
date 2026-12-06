@@ -17,7 +17,7 @@ for (const file of ['research/meter-cost-data.csv', 'research/meter-other-builds
     const profile = { pos: line[col.position], H: +line[col.height_in], WS: +line[col.wingspan_in], W: +line[col.weight_lb], A: line[col.anomaly], B: line[col.body] };
     const capSum = Object.values(compute(profile).v).reduce((s, n) => s + n, 0);
     const cost = ATTRS.reduce((s, k) => s + P.stepCost(+line[col[k]]), 0);
-    rows.push({ key: `${profile.pos} ${profile.H}/${profile.WS}/${profile.W} ${profile.B}`, pg: profile.pos === 'PG', capSum, cost, meter: +line[col.meter] });
+    rows.push({ key: `${profile.pos} ${profile.H}/${profile.WS}/${profile.W} ${profile.B}${profile.A === 'None' ? '' : ' ' + profile.A}`, pg: profile.pos === 'PG', capSum, cost, meter: +line[col.meter] });
   }
 }
 const divisor = (r, f) => f.slope * r.capSum + f.intercept + (r.pg ? f.pg : 0);
@@ -49,5 +49,5 @@ const groups = {};
 for (const r of rows) (groups[r.key] ||= []).push(r);
 for (const [key, rs] of Object.entries(groups)) {
   const d = divisor(rs[0], planner), exact = rs.filter(r => predict(r, planner) === r.meter).length;
-  console.log(`${key.padEnd(26)} n ${String(rs.length).padStart(3)}  Σ caps ${rs[0].capSum}  d ${d.toFixed(2)}  limit ${Math.floor(M.limit * d)}  exact ${exact}`);
+  console.log(`${key.padEnd(32)} n ${String(rs.length).padStart(3)}  Σ caps ${rs[0].capSum}  d ${d.toFixed(2)}  limit ${Math.floor(M.limit * d)}  exact ${exact}`);
 }
