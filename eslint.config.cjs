@@ -25,7 +25,7 @@ module.exports = [
     files: ['.lint/page.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script',
       // module: the optimizer also exports itself for Node, behind a typeof check.
-      globals: readonly('window document localStorage navigator performance setTimeout console module') },
+      globals: readonly('window document localStorage navigator performance setTimeout clearTimeout console module') },
   },
   {
     files: ['**/*.cjs'],

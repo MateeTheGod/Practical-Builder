@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, LINKS } = require('../../src/threshold-planner.js');
+const { solve, maximize, suggestCuts, stepCost, meterCost, meterFor, meterReading, applyLinks, LINKS } = require('../../src/threshold-planner.js');
 const { loadCalculator } = require('./load-calculator.cjs');
 const root = path.resolve(__dirname, '../..');
 const badge = (name, tiers) => ({ name, tiers });
@@ -37,6 +37,21 @@ for(const mode of ['DD','SD','max']){
   if(result.ok)assert.deepEqual(result.ratings,{DD:25,SD:80});
 }
 console.log('AND/OR choices, shared ratings, floors, blocked caps, prefix tiers and dunk modes: PASS');
+// Over the meter: each single change is tried, and the ones that fit come first, smallest change first.
+{
+  const x=badge('X',[[[['A',60]]],[[['A',70]]],[[['A',80]]]]), y=badge('Y',[[[['B',50]]]]);
+  const input={attrs:['A','B'],caps:{A:99,B:99},badges:[x,y],targets:{X:3,Y:1},floors:{B:40},budget:70};
+  assert.equal(solve(input).errors[0].type,'budget');
+  const {needed,cuts}=suggestCuts(input);
+  assert.equal(needed,80);
+  assert.deepEqual(cuts.map(c=>[c.type,c.name||c.attr,c.to,c.cost,c.fits]),
+    [['badge','X',2,70,true],['badge','Y',0,70,true],['floor','B',null,80,false]]);
+  // A minimum is lowered to the highest value that still fits.
+  const floorCut=suggestCuts({...input,targets:{},floors:{A:99}}).cuts[0];
+  // A 91 costs 70 (64 to 89, then 3 a point), A 92 costs 73.
+  assert.deepEqual([floorCut.to,floorCut.cost,floorCut.fits],[91,70,true]);
+}
+console.log('Over-meter suggestions: single changes that fit, smallest first: PASS');
 
 // Independent exhaustive enumeration of small problems verifies the optimal objective.
 let seed=42;
@@ -79,16 +94,18 @@ for(const file of ['research/meter-cost-data.csv','research/meter-other-builds.c
     readings++;builds.add(JSON.stringify(profile));
   }
 }
-assert.ok(exact>=280,`only ${exact} exact meter readings`);
+assert.ok(exact>=295,`only ${exact} exact meter readings`);
 const pfLine=meterFor(capsOf({pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'}).v,'PF');
 assert.equal(meterReading(Object.fromEntries(ATTRS.map(k=>[k,25])),pfLine),25);
 // Limits stay at or under every total the game allowed: SG 914, PG 5'9 994, SF 996, C 1006, PF 1009, PG 6'6 Bulky 1055,
-// and four builds left out of the fit: C 7'3 Normal 929, SF 6'10 Normal 1009, SG 6'8 Bulky 962, PF 6'7 Narrow 984.
+// and five builds left out of the fit: C 7'3 Normal 929, SF 6'10 Normal 1009, SG 6'8 Bulky 962, PF 6'7 Narrow 984,
+// PF 6'7 Bulky with the Shooting anomaly 969.
 for(const [profile,allowed] of [[{pos:'SG',H:77,WS:79,W:200,A:'None',B:'Normal'},914],[{pos:'PG',H:69,WS:71,W:160,A:'None',B:'Normal'},994],
   [{pos:'SF',H:79,WS:81,W:230,A:'None',B:'Normal'},996],[{pos:'C',H:81,WS:86,W:245,A:'None',B:'Bulky'},1006],
   [{pos:'PF',H:79,WS:84,W:230,A:'None',B:'Bulky'},1009],[{pos:'PG',H:78,WS:83,W:205,A:'None',B:'Bulky'},1055],
   [{pos:'C',H:87,WS:92,W:310,A:'None',B:'Normal'},929],[{pos:'SF',H:82,WS:87,W:260,A:'None',B:'Normal'},1009],
-  [{pos:'SG',H:80,WS:85,W:225,A:'None',B:'Bulky'},962],[{pos:'PF',H:79,WS:79,W:230,A:'None',B:'Narrow'},984]]){
+  [{pos:'SG',H:80,WS:85,W:225,A:'None',B:'Bulky'},962],[{pos:'PF',H:79,WS:79,W:230,A:'None',B:'Narrow'},984],
+  [{pos:'PF',H:79,WS:84,W:230,A:'Shoot',B:'Bulky'},969]]){
   const limit=meterFor(capsOf(profile).v,profile.pos).maxCost;
   assert.ok(limit<=allowed&&limit>=allowed-12,`${profile.pos} ${profile.H} limit ${limit} vs game ${allowed}`);
 }

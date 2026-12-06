@@ -165,3 +165,19 @@ date,stage,position,height_in,wingspan_in,weight_lb,anomaly,body,handed,CS,DL,DD
 2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,25,75,94,25,25,25,92,99,90,
 2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,25,75,94,25,25,73,92,99,95,
 2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,63,75,94,25,25,73,92,99,99,ceiling total 984: Steal stopped at 63, BUILD MAXED OUT, Ball Handle 26 refused
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,25,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,25,25,Stamina hold did not register; added later
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,25,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,96,25,25,25,25,25,25,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,96,25,25,25,25,25,25,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,25,25,25,25,25,99,25,25,25,25,25,25,25,25,96,25,25,25,25,25,31,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,25,25,25,25,25,99,89,25,25,25,25,25,25,25,96,25,25,25,25,25,37,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,25,25,25,25,25,99,89,25,25,25,25,25,25,25,96,25,25,25,25,99,47,game caps BH 70 (predicted 69), LS 76 (77), AC 78 (79), VE 88 (89)
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,25,25,25,25,25,99,89,25,87,25,25,25,25,25,96,25,25,25,25,99,53,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,25,25,25,25,25,99,89,25,87,25,25,25,25,25,96,25,25,25,88,99,60,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,25,25,25,25,99,89,25,87,25,25,25,25,25,96,25,25,25,88,99,66,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,25,25,25,25,99,89,25,87,82,25,25,25,25,96,25,25,25,88,99,72,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,25,25,25,25,99,89,25,87,82,25,25,78,25,96,25,25,25,88,99,77,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,25,25,25,25,99,89,25,87,82,75,25,78,25,96,25,25,25,88,99,82,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,25,25,25,25,99,89,25,87,82,75,25,78,75,96,25,25,25,88,99,87,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,76,25,25,25,99,89,25,87,82,75,25,78,75,96,25,25,25,88,99,93,
+2026-12-06,stage5-anomaly-holdout,PF,79,84,230,Shoot,Bulky,Right,88,89,87,76,25,25,25,99,89,25,87,82,75,25,78,75,96,25,25,82,88,99,99,Strength stopped at 82, BUILD MAXED OUT, Ball Handle 26 refused
+2026-12-06,stage7-plan-check,PF,79,84,230,None,Bulky,Right,83,96,89,25,81,81,70,36,91,70,83,25,81,83,25,83,25,80,50,81,89,95,98,Optimizer plan entered in full: cost 1002 of 1004, predicted meter 98; 38 badges, 116 tiers as predicted
