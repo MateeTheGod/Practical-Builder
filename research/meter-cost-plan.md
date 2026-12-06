@@ -161,6 +161,16 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **Ceiling:** Strength stopped at 95 (total 928, meter 98). Steal 26 was then accepted (929, meter 99) and Steal 27 and Strength 96 refused, so the ceiling is **929**. The planner's limit for this build is 921 (924 on the game's caps), under the ceiling.
 - With the game's caps (Σ 1814, d 9.40) the readings sit 0.3 lower and 929 rounds to 98 instead of 99; on either set of caps the formula is within ±1.
 
+**Holdout checks: SF 6'10, wingspan 7'3, 260 lb, Normal (2026-12-05) and SG 6'8, wingspan 7'1, 225 lb, Bulky (2026-12-06).** Both left out of the fit and predicted beforehand: the largest SF (d 10.23, limit 1005) and an SG well above the 6'5 tested (d 9.74, limit 957). Rows `stage5-SF-holdout` and `stage5-SG-holdout`.
+
+- **Caps:** SF Block reads **95** where the calculator predicts 97 (flagged 96); SG Steal reads **83** where it predicts 82, unflagged. Everything else matches. Not added to the cap data.
+- **SF meter:** 12 readings, 10 exact, all within ±1. 795→78 (predicted 77.4) and the maxed-out 1009→99 (98.3) are the misses.
+- **SF ceiling:** Steal stopped at 53 with BUILD MAXED OUT at **1009**. The plan limit is 1005.
+- **SG meter:** 15 readings, 13 exact, all within ±1. 349→35 (predicted 35.5) and the maxed-out 962→99 (98.4) are the misses.
+- **SG ceiling:** Driving Dunk stopped at 68 at **962**; one more Ball Handle point was refused. The plan limit is 957.
+- **New link:** on the SG, raising Driving Layup to 96 pulled Close Shot from 25 to 66, read twice. The PF then showed the same (Driving Layup 97 → Close Shot 67), and Close Shot 96 pulled nothing. See `rating-links.md`.
+- Refitting with both builds included leaves the constants unchanged: 273 of 307 readings exact, all within ±1.
+
 The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.

@@ -23,7 +23,7 @@ const ThresholdPlanner = (() => {
   // Rating links measured in the game (research/rating-links.md), one profile: [source, target, gap] means the
   // target can't be below source − gap. Raising the source pulls the target up, and the game won't lower it further.
   const LINKS = Object.freeze([['MR', 'TP', 30], ['MR', 'MS', 30], ['MR', 'FT', 45], ['TP', 'MR', 30], ['MS', 'MR', 30],
-    ['DD', 'VE', 20], ['BH', 'STA', 23], ['SP', 'AC', 30], ['SP', 'LS', 30], ['AC', 'SP', 30], ['LS', 'SP', 30]].map(Object.freeze));
+    ['DD', 'VE', 20], ['BH', 'STA', 23], ['SP', 'AC', 30], ['SP', 'LS', 30], ['AC', 'SP', 30], ['LS', 'SP', 30], ['DL', 'CS', 30]].map(Object.freeze));
   // The lowest ratings at or above v that satisfy every link. Keys missing from v count as 25.
   function applyLinks(v, links = LINKS) {
     const out = { ...v };
