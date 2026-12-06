@@ -2,12 +2,14 @@
 const ThresholdPlanner = (() => {
   // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md, research/scripts/meter-cost-fit.py):
   // each point costs 1 from 25 to 89 and 3 from 90 up, the same for all 22 attributes, and the meter shows
-  // round(offset + cost / divisor) between 25 and 99. Each build fits its own offset and divisor exactly (divisor 10.22
-  // PF, 10.13 C, 10.01 PG); these shared values keep all three within ±1. The game blocks upgrades once the meter shows
-  // 99: at a total of 1009 (PF 6'7/7'0/230/Bulky), 1006 (C 6'9/7'2/245/Bulky) and 994 (PG 5'9/5'11/160/Normal). The
-  // budget is 994, which all three allowed.
-  const METER = Object.freeze({ tripleFrom: 90, offset: -0.8, divisor: 10.11, floor: 25, ceiling: 99, maxCost: 994,
-    status: 'fitted to 120 readings on three profiles (PF, C, PG), all within ±1' });
+  // round(offset + cost / divisor) between 25 and 99. Each build fits its own offset and divisor closely (divisor 10.22
+  // PF, 10.13 C, 10.01 PG, 9.99 SF); these shared values keep all four within ±1. The game blocks upgrades once the meter
+  // shows 99: at a total of 1009 (PF 6'7/7'0/230/Bulky), 1006 (C 6'9/7'2/245/Bulky), 996 (SF 6'7/6'9/230/Normal) and 994
+  // (PG 5'9/5'11/160/Normal). The budget is 994, which all four allowed. Two other builds do not follow this line
+  // (research/meter-other-builds.csv): an SG 6'5/6'7/200/Normal reads up to 9 higher and stops at 914 (showing 98), and
+  // a PG 6'6/6'11/205/Bulky reads 4 to 5 lower and stops at 1055.
+  const METER = Object.freeze({ tripleFrom: 90, offset: -0.9, divisor: 10.1, floor: 25, ceiling: 99, maxCost: 994,
+    status: 'fitted to 155 readings on four profiles (PF, C, PG, SF), all within ±1; two other builds differ by 4 to 9' });
   const stepCost = n => Math.min(n, METER.tripleFrom - 1) - 25 + 3 * Math.max(0, n - METER.tripleFrom + 1);
   const meterCost = ratings => Object.values(ratings).reduce((sum, n) => sum + stepCost(n), 0);
   const meterReading = ratings => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / METER.divisor)));

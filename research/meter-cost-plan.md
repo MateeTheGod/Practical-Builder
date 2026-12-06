@@ -1,6 +1,6 @@
 # Plan: estimating the attribute meter cost
 
-Status (2026-12-05): 120 readings in `meter-cost-data.csv` from three builds (PF, C, PG), fit in `research/scripts/meter-cost-fit.py`: `−0.80 + Σ cost / 10.11`, all within ±1. The meter is not exactly the same function of cost on every build (see Stage 5), so this is a shared compromise. The Optimizer uses it (Stage 6) with a budget of 994 and the game's rating links (`rating-links.md`). Still to do: find what makes the divisor differ (SG and SF builds, and a second build per position).
+Status (2026-12-05): 155 readings in `meter-cost-data.csv` from four builds (PF, C, PG 5'9, SF), fit in `research/scripts/meter-cost-fit.py`: `−0.90 + Σ cost / 10.10`, all within ±1. The Optimizer uses it (Stage 6) with a budget of 994 and the game's rating links (`rating-links.md`). **Two other builds do not follow it** (`meter-other-builds.csv`, Stage 5 "Other builds"): a 6'5 SG reads up to 9 higher and stops at 914, a 6'6 Bulky PG reads 4 to 5 lower and stops at 1055. Still to do: find what sets each build's rate. Position alone and total caps don't explain it; position weights per attribute (as in an OVR) are the leading guess.
 
 ## Goal
 
@@ -122,7 +122,21 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **Caps:** all 22 match the calculator (Driving Layup 83 and Lateral Speed 99 through the ±1 flag).
 - **Links:** same gaps, and they chain: Acceleration 99 pulled Speed to 69, which pulled Lateral Speed to 39; Three-Point 93 pulled Mid-Range to 63, which pulled Moving Shot to 33.
 - **Meter** (rows `stage5-PG-*`): the PF/C constants (−0.40, 10.20) predicted 17 of 19 within ±1; two were off by 2 (Standing Dunk 36 read 97 for a predicted 95.1). The guard reads about 1 high through the middle and up to 2 near the top. It hit 99 and refused any further point at a total of **994**.
-- **Each build has its own line.** Fitted separately, every build is exact or nearly so: PF −0.29 + Σ/10.22 (55 of 56 between floor and ceiling), C −0.78 + Σ/10.13 (25/25), PG −0.73 + Σ/10.01 (18/18). The divisor is not proportional to the build's total cap cost (PG 1404, PF 1490, C 1523) or summed caps (1206, 1374, 1365), so it can't be predicted for other builds yet. A shared fit, −0.80 + Σ/10.11, keeps all 120 readings within ±1 (74 exact), and is what the planner uses. The budget is 994, the lowest ceiling seen.
+- **Each build has its own line.** Fitted separately, every build is exact or nearly so: PF −0.29 + Σ/10.22 (55 of 56 between floor and ceiling), C −0.78 + Σ/10.13 (25/25), PG −0.73 + Σ/10.01 (18/18). The divisor is not proportional to the build's total cap cost (PG 1404, PF 1490, C 1523) or summed caps (1206, 1374, 1365), so it can't be predicted for other builds yet. A shared fit, −0.80 + Σ/10.11, kept all 120 readings within ±1 (74 exact). The budget is 994, the lowest ceiling seen.
+
+**Small forward (2026-12-05).** SF 6'7, wingspan 6'9, 230 lb, no anomaly, Normal (the SF reference build).
+
+- **Caps:** all 22 match the calculator.
+- **Meter** (rows `stage5-SF-carry`, `stage5-SF-path`): switching profile keeps the ratings, clamped to the new caps, so the SG's ceiling ratings were read on the SF: **89** at a total of 905, where the SG had shown 98 for nearly the same ratings. Then Standing Dunk, Interior Defense, Block and Rebound were raised to the ceiling, reading every 1 to 5 points. All 35 readings are within ±1 of the shared line (it reads up to 1.3 high near the top). The meter showed 99 at a total of **996** and refused Rebound 84.
+- Refitting on PF, C, PG and SF together gives `−0.90 + Σ/10.10` (84 of 155 exact, all within ±1), which the planner now uses. A PF reading taken while restoring the build (89 at 917, row `stage5-PF-carry`) also fits.
+
+**Other builds (2026-12-05).** Two builds read far from that line. Their rows are kept apart in `meter-other-builds.csv`, so the planner check doesn't require them within ±1.
+
+- **SG 6'5, wingspan 6'7, 200 lb, Normal.** Caps: all 22 match. Earlier cost → meter pairs on the way up (full ratings not recorded): 188→25, 251→27, 307→33, 367→39, 429→46, 491→52, 554→59, 602→64, 639→68, 679→73, 715→77, 753→81, 783→84, 863→93, 893→96. Rows `stage5-SG-*` cover 893 to 914. The SG reads about 3 above the shared line at 250, 4 at 500 and 8 to 9 near the top (a slope near 1/9.3). The game refused any raise at a total of **914** while the meter still showed **98**: Driving Dunk 75 + Acceleration 26 and Driving Dunk 74 + Acceleration 27 were both the limit. This is the only build seen to stop below 99.
+- **PG 6'6, wingspan 6'11, 205 lb, Bulky** (rows `stage5-PGB-path`). Caps: 20 of 22 match; Interior Defense reads 70 where the calculator predicts 73 without a ±1 flag, and Rebound 63 for 64 (flagged). Not added to the cap data. The meter started at **78** at 838 (shared line 82), then big-man ratings, finishing, Pass Accuracy, Steal, Perimeter Defense and Acceleration were raised. It reads 4 to 5.5 below the shared line throughout and showed 99 at **1055** (Acceleration 35 refused).
+- **What it rules out.** The ceiling isn't a fixed share of the build's total cap cost (0.66 to 0.77 across the six builds), and position alone doesn't decide it (the two PGs differ by 61). Same ratings on different builds read 98 (SG), 89 (SF) and, for the PG 6'6 ratings carried to the PF, 89. The leading guess is that the meter is an OVR-style weighted average with per-position weights on each attribute, so its rate depends on which ratings were raised. On the PG 6'6 path, Steal raised the meter about 1 per 14 cost and Pass Accuracy about 1 per 9, but rounding to whole points makes single segments unreliable.
+- **Planner impact.** The budget stays 994, and the page now says the meter can be up to 9 off on builds outside the four fitted. A 6'5 SG plan near 994 would be refused in the game; a 6'6 Bulky PG could spend about 60 more.
+- **Next experiment.** To measure weights, hold one build at a meter edge (a reading that just changed) and swap equal cost between two attributes, one pair at a time; a change of reading shows which attribute weighs more. Repeat per position.
 
 The original plan:
 
@@ -132,7 +146,7 @@ The original plan:
 
 ### Stage 6: Planner integration (done, 2026-12-05)
 
-`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 994 (1009 at first, 1006 after the Center check) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 994 (1009 at first, 1006 after the Center check; constants −0.80/10.11 until the SF readings, now −0.90/10.10) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1 (`meter-other-builds.csv` is kept out of that check). Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.
