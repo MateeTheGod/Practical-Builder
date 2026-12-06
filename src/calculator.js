@@ -114,9 +114,10 @@ function parseBadges(raw){
   });
 }
 const BADGES=parseBadges(RAW);
-// "Dunk" in badge rules: max = whichever of Driving/Standing Dunk is higher (the default), DD or SD = that one only.
-// One setting shared by every tool; it applies to Alley-Oop and Traffic Finisher. High Flyer (Driving Dunk only)
-// and Putback Finisher (separate, lower Standing Dunk thresholds) name their dunk, measured in game.
+// "Dunk" in badge rules (Alley-Oop and Traffic Finisher) counts whichever of Driving/Standing Dunk is higher:
+// in game either one met their lower tiers. High Flyer (Driving Dunk only) and Putback Finisher (separate, lower
+// Standing Dunk thresholds) name their dunk, measured in game. The page always uses "max"; the Node checks
+// still switch it to DD or SD to test the planner's other modes.
 let dunkMode="max";
 const get=(v,k)=>k==="DUNK"?(dunkMode==="DD"?v.DD:dunkMode==="SD"?v.SD:Math.max(v.DD,v.SD)):v[k];
 const altShort=(v,alt)=>alt.reduce((s,[k,n])=>s+Math.max(0,n-get(v,k)),0);
@@ -126,20 +127,29 @@ function nextNeed(v,b,t){
   if(t>=5)return "Maxed out";
   const alts=b.tiers[t];let best=null,bs=1e9;
   for(const a of alts){const s=altShort(v,a);if(s<bs){bs=s;best=a;}}
-  const parts=best.filter(([k,n])=>get(v,k)<n).map(([k,n])=>`+${n-get(v,k)} ${k==="DUNK"?"Dunk":NAMES[k]}`);
-  return `Tier ${t+1} needs ${parts.join(", ")}`;
+  const parts=best.filter(([k,n])=>get(v,k)<n).map(([k,n])=>`+${n-get(v,k)} ${lbl(k)}`);
+  return `${TIER[t+1]} needs ${parts.join(", ")}`;
 }
-const lbl=k=>k==="DUNK"?"Dunk":NAMES[k];
+const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
+// Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
+const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
 
 // ---- badge finder ----
 // Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
 const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
 const limScore=(lims,v)=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
 const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
-const buildCount=pos=>{const R=RANGE[pos];return (R.h[1]-R.h[0]+1)*6*((R.w[1]-R.w[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;};
-function* allBuilds(pos){
+// size limits the heights and wingspans searched: {h:[lo,hi], ws:[lo,hi]} in inches; the default is every build.
+const ANY_SIZE={h:[0,999],ws:[0,999]};
+const sizeOk=(size,H,WS)=>H>=size.h[0]&&H<=size.h[1]&&WS>=size.ws[0]&&WS<=size.ws[1];
+function* allBuilds(pos,size=ANY_SIZE){
   const R=RANGE[pos], anoms=ANOM_BY_POS[pos];
-  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)for(let W=R.w[0];W<=R.w[1];W+=5)for(const B of BODY)for(const A of anoms)yield {pos,H,WS,W,A,B};
+  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)if(sizeOk(size,H,WS))for(let W=R.w[0];W<=R.w[1];W+=5)for(const B of BODY)for(const A of anoms)yield {pos,H,WS,W,A,B};
+}
+function buildCount(pos,size=ANY_SIZE){
+  const R=RANGE[pos];let n=0;
+  for(let H=R.h[0];H<=R.h[1];H++)for(let WS=H;WS<=H+5;WS++)if(sizeOk(size,H,WS))n++;
+  return n*((R.w[1]-R.w[0])/5+1)*BODY.length*ANOM_BY_POS[pos].length;
 }
 // Score one build against the wanted [badge, tier] pairs and the limits; null if it fails a hard limit.
 // short = rating points missing from the wanted tiers, got = tiers held of the wanted badges,

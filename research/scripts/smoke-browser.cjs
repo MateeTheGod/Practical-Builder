@@ -223,7 +223,7 @@ async function main() {
       click('[data-remove-floor="DD"]'); click('[data-remove-ceiling="VE"]'); click('#planClear');
       if (!improve.checked) click('#planImprove');
       return { pulled, errors, improve: improve.checked };`,
-    v => { assert.ok(v.pulled, 'Vertical row missing'); assert.equal(v.pulled[1], '40'); assert.match(v.pulled[5], /Pulled up by Driving Dunk/);
+    v => { assert.ok(v.pulled, 'Vertical row missing'); assert.equal(v.pulled[1], '40'); assert.match(v.pulled.at(-1), /Pulled up by Driving Dunk/);
       assert.ok(v.errors.some(t => /pulls Vertical up to 40; its allowed maximum is 30/.test(t)), v.errors.join(' | '));
       assert.equal(v.improve, true); });
 
@@ -245,7 +245,7 @@ async function main() {
     await step('badge finder searches one position and marks results stale on change', `
       click('#tab-find'); click('#clear');
       $('#fPos').value = 'PG'; $('#fPos').dispatchEvent(new Event('change'));
-      click($$('#picker button[aria-label="Corner Spot-Up tier 3"]')[0]);
+      click($$('#picker button[aria-label="Corner Spot-Up Gold"]')[0]);
       click('#run'); await searchDone();
       const fresh = { results: $$('#results .res').length, title: $('#resTitle').textContent, open: $('#results button')?.disabled };
       click('#addLim');
@@ -260,25 +260,33 @@ async function main() {
       return { label, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent };`,
     v => { assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position)); });
 
-    await step('one Dunk setting, defaulting to either, is shared by every tool', `
-      const read = () => ({ finder: $('#dunkMode').value, plan: $('#planDunk').value, note: $('#dunkSummary').textContent,
-        saved: localStorage.getItem('ppc-dunk'), stale: $('#searchState').textContent });
-      const initial = read();
-      $('#dunkMode').value = 'SD'; $('#dunkMode').dispatchEvent(new Event('change'));
-      const fromFinder = read();
-      $('#planDunk').value = 'max'; $('#planDunk').dispatchEvent(new Event('change'));
-      return { initial, fromFinder, fromPlan: read() };`,
-    v => { assert.equal(v.initial.finder, 'max'); assert.equal(v.initial.plan, 'max'); assert.equal(v.initial.saved, null);
-      assert.match(v.initial.note, /either Driving or Standing Dunk/);
-      assert.equal(v.fromFinder.plan, 'SD'); assert.match(v.fromFinder.note, /Standing Dunk only/); assert.equal(v.fromFinder.saved, '"SD"');
-      assert.match(v.fromFinder.stale, /search again/);
-      assert.equal(v.fromPlan.finder, 'max'); assert.equal(v.fromPlan.saved, '"max"'); assert.equal(v.fromPlan.stale, ''); });
+    await step('badge tiers show by name, and a height and wingspan range narrows the finder', `
+      click('#tab-calc');
+      const tags = $$('#badgeList .tn').map(t => t.textContent), hint = $('#badgeList .nx')?.textContent;
+      click('#tab-find');
+      const pick = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event('change')); };
+      pick('#fPos', 'ALL'); pick('#fHlo', '84'); pick('#fHhi', '84'); pick('#fWlo', '86');
+      click('#run'); await searchDone();
+      const sized = { title: $('#resTitle').textContent, summary: $('#searchSummary').textContent, chips: $$('#results .chip .tn').length,
+        labels: $$('#results .res .b').map(b => b.textContent), saved: JSON.parse(localStorage.getItem('ppc-size')) };
+      pick('#fHhi', '78'); click('#run'); await searchDone();
+      const empty = $('#resTitle').textContent;
+      for (const id of ['#fHlo', '#fHhi', '#fWlo']) pick(id, '');
+      click('#run'); await searchDone();
+      return { tags, hint, sized, empty, dunkControls: $$('#dunkMode, #planDunk, #dunkSummary').length, oldKey: localStorage.getItem('ppc-dunk') };`,
+    v => { assert.ok(v.tags.length > 0 && v.tags.every(t => ['Bronze', 'Silver', 'Gold', 'Diamond', 'Amethyst'].includes(t)), v.tags.join());
+      assert.match(v.hint, /^(Bronze|Silver|Gold|Diamond|Amethyst) needs|Maxed out/);
+      assert.match(v.sized.summary, /Height 7'0–7'0 · Wingspan 7'2 or more/); assert.ok(v.sized.chips > 0);
+      assert.ok(v.sized.labels.length > 0 && v.sized.labels.every(l => l.includes("· 7'0 · WS 7'")), v.sized.labels.join(' | '));
+      assert.deepEqual(v.sized.saved, { h: [84, 84], ws: [86, null] });
+      assert.match(v.empty, /fits that height and wingspan range/);
+      assert.equal(v.dunkControls, 0); assert.equal(v.oldKey, null); });
 
     // Saved settings from an older page version, or hand-edited, must not break the page.
     await evaluate(`(() => { const set = (k, v) => localStorage.setItem('ppc-' + k, typeof v === 'string' ? v : JSON.stringify(v));
       set('build', { pos: 'XX', H: 74, WS: 76, W: 180, A: 'None', B: 'Normal' });
       set('picks', { 'Retired Badge': 3, Glove: 9, Dimer: 2 });
-      set('dunk', 'weird'); set('plan-dunk', 7); set('plan-safe', 'yes');
+      set('dunk', '"SD"'); set('size', { h: [99, 'x'], ws: [] }); set('plan-safe', 'yes');
       set('lims', [['ZZ', 'min', 80], ['SP', 'min', 80], 'bad', ['SP', 'sideways', 80]]);
       set('plan-floors', { FT: 'abc', XX: 50, PA: null }); set('plan-ceilings', []);
       set('plan-picks', '{not json'); })()`);
@@ -288,10 +296,10 @@ async function main() {
     await step('corrupted saved settings fall back to defaults instead of breaking the page', `
       click('#tab-plan');
       return { position: $('#s0v').textContent, caps: $$('#board .attr').length, picks: $('#pickSummary').textContent,
-        lims: $$('#lims .lim').length, dunk: $('#dunkMode').value, planDunk: $('#planDunk').value, safe: $('#planSafe').checked,
+        lims: $$('#lims .lim').length, size: ['#fHlo', '#fHhi', '#fWlo', '#fWhi'].map(id => $(id).value), dunk: localStorage.getItem('ppc-dunk'), safe: $('#planSafe').checked,
         floors: $$('#planFloors input').map(i => i.id), ceilings: $$('#planCeilings input').length, status: $('#planStatus').textContent };`,
-    v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer 2+');
-      assert.equal(v.lims, 1); assert.equal(v.dunk, 'max'); assert.equal(v.planDunk, 'max'); assert.equal(v.safe, true);
+    v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer Silver+');
+      assert.equal(v.lims, 1); assert.deepEqual(v.size, ['', '', '', '']); assert.equal(v.dunk, null); assert.equal(v.safe, true);
       assert.deepEqual(v.floors, ['plan-floor-PA']); assert.equal(v.ceilings, 0); assert.match(v.status, /Pass Accuracy minimum is empty/); });
 
     assert.deepEqual(problems, [], 'Page reported errors');

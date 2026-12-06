@@ -132,7 +132,7 @@ assert.equal(tierOf(at({ CS: 99 }), ladder), 5);
 // Tiers count as a prefix: meeting tier 2 without tier 1 earns nothing.
 const gap = fake([[[['CS', 90]]], [[['DL', 60]]], step(99), step(99), step(99)]);
 assert.equal(tierOf(at({ DL: 60 }), gap), 0);
-assert.match(nextNeed(at({ CS: 85 }), ladder, 3), /Tier 4 needs \+5 Close Shot/);
+assert.match(nextNeed(at({ CS: 85 }), ladder, 3), /Diamond needs \+5 Close Shot/);
 assert.equal(nextNeed(at({ CS: 99 }), ladder, 5), 'Maxed out');
 // "Dunk" follows the selected interpretation.
 const dunk = fake([[[['DUNK', 80]]], step(99), step(99), step(99), step(99)]);
@@ -153,6 +153,11 @@ setDunk('max');
 const positions = Object.keys(RANGE);
 const everyBuild = positions.flatMap(pos => [...allBuilds(pos)]);
 assert.equal(everyBuild.length, positions.reduce((sum, pos) => sum + buildCount(pos), 0));
+// A height and wingspan range searches only builds inside it, and counts them the same way.
+const size = { h: [81, 82], ws: [84, 86] };
+const sized = positions.flatMap(pos => [...allBuilds(pos, size)]);
+assert.ok(sized.length > 0 && sized.every(b => b.H >= 81 && b.H <= 82 && b.WS >= 84 && b.WS <= 86));
+assert.equal(sized.length, positions.reduce((sum, pos) => sum + buildCount(pos, size), 0));
 const fullSort = scored => scored.map(r => ({ ...r,
   extra: BADGES.reduce((sum, bd) => sum + tierOf(r.v, bd), 0), estN: Object.values(r.est).filter(Boolean).length }))
   .sort((a, b) => a.short - b.short || b.ls - a.ls || a.bord - b.bord || b.got - a.got || b.extra - a.extra || a.estN - b.estN);

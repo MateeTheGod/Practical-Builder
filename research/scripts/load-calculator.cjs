@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../..');
 const NAMES = ['MODEL', 'ThresholdPlanner', 'NAMES', 'GROUPS', 'POSN', 'ANOM', 'BODY', 'RANGE', 'ANOM_BY_POS', 'CAT', 'RAW', 'TOK',
-  'BADGES', 'compute', 'parseBadges', 'get', 'altShort', 'tierShort', 'tierOf', 'nextNeed', 'lbl',
+  'BADGES', 'compute', 'parseBadges', 'get', 'altShort', 'tierShort', 'tierOf', 'nextNeed', 'lbl', 'TIER',
   'limPass', 'limScore', 'limBord', 'buildCount', 'allBuilds', 'scoreBuild', 'rankCandidates', 'tieBreaks', 'rankFinal', 'rankBuilds', 'esc', 'num'];
 
 function loadCalculator() {
