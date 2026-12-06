@@ -1,6 +1,6 @@
 # Plan: estimating the attribute meter cost
 
-Status: Stages 1 and 2 done on one profile (2026-12-05): 75 readings in `meter-cost-data.csv`, fit in `research/scripts/meter-cost-fit.py`, and a pre-registered check of 22/22 within ±1. Still to do: other profiles (Stage 5), link rules, and planner integration (Stage 6).
+Status: Stages 1 and 2 done on one profile (2026-12-05): 75 readings in `meter-cost-data.csv`, fit in `research/scripts/meter-cost-fit.py`, and a pre-registered check of 22/22 within ±1. The Optimizer uses the fitted model (Stage 6, done). Still to do: other profiles (Stage 5) and link rules.
 
 ## Goal
 
@@ -80,11 +80,11 @@ Same profile, starting from all 25s. One attribute at a time was held up to its 
 **Current fit (all 75 rows, `research/scripts/meter-cost-fit.py`):**
 
     cost(v) = (min(v, 89) − 25) + 3 × max(0, v − 89)
-    meter   = clamp(round(−0.35 + Σ cost / 10.22), 25, 99)
+    meter   = clamp(round(−0.40 + Σ cost / 10.20), 25, 99)
 
-70 of 75 exact, all within ±1. A build fits under the 99 cap when Σ cost ≤ about 1010.
+All 75 within ±1, 71 exact. Least squares gives about −0.35 and 10.22; the script then searches near that line for the offset and divisor that put the most rounded readings within 1 ("rounded fit" line). An earlier version of this note quoted the least-squares line as "70 of 75 exact, all within ±1"; rounded, that line actually leaves one reading off by 2. Fitted without the Stage 2 rows, the same search gives 14/22 exact and 22/22 within ±1 on them. The highest total the game accepted was 1009 (meter 99), which the planner uses as its budget.
 
-Still open before Stage 6: other profiles and positions (does the divisor or threshold change with caps?), the shooting links the in-game notes mention (Mid-Range / Three-Point / Moving Shot), and the full set of link rules.
+Still open: other profiles and positions (does the divisor or threshold change with caps?), the shooting links the in-game notes mention (Mid-Range / Three-Point / Moving Shot), and the full set of link rules.
 
 ### Stage 2: Batched configurations (main fit)
 
@@ -113,7 +113,9 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - Compare against the calculator. Record every attribute that's off by more than 1, and note the profile.
 - This replaces a full sweep of all 45,000 profiles: the calculator is the baseline, and the screen check targets the profiles where it's uncertain.
 
-### Stage 6: Planner integration
+### Stage 6: Planner integration (done, 2026-12-05)
+
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1009 and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Links are not modelled; the UI says so. Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.

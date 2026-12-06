@@ -182,12 +182,23 @@ async function main() {
     v => { assert.equal(v.hiddenAfter, v.hiddenBefore, 'hidden optimizer should not re-plan');
       assert.notEqual(v.shown, v.hiddenBefore); assert.ok(v.shown.includes(`${Math.floor(v.height / 12)}'${v.height % 12}`), v.shown); });
 
-    await step('optimizer builds a plan for the highest available tiers', `
+    await step('optimizer reports the meter cost when the highest tiers do not fit', `
       click('#openPlan'); click('#planMax');
       return { visible: !$('#planOutput').hidden, rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent,
-        cost: $('#planOutput').textContent.match(/Known 90\\+ cost: (\\d+) \\/ 99/)?.[1], errors: $$('.plan-error').length };`,
-    v => { assert.ok(v.visible); assert.equal(v.rows, 22); assert.match(v.status, /met/); assert.equal(v.errors, 0);
-      assert.ok(Number(v.cost) <= 99); });
+        errors: $$('.plan-error').map(e => e.textContent) };`,
+    v => { assert.ok(v.visible); assert.equal(v.rows, 0); assert.match(v.status, /99 meter/);
+      assert.equal(v.errors.length, 1); assert.match(v.errors[0], /meter cost of at least \d+; the meter fills at about 1009/); });
+
+    await step('optimizer builds a plan within the meter for a few badge picks', `
+      click('#planClear');
+      for (const select of $$('#planTargets select[data-badge]').slice(0, 3)) {
+        select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+      const report = { rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent, errors: $$('.plan-error').length,
+        meter: $('#planOutput').textContent.match(/Predicted meter: (\\d+) \\/ 99 · cost (\\d+) of about 1009/) };
+      click('#planClear');
+      return report;`,
+    v => { assert.equal(v.rows, 22); assert.match(v.status, /3 badge minimums met/); assert.equal(v.errors, 0);
+      assert.ok(v.meter, 'meter line missing'); assert.ok(Number(v.meter[1]) <= 99); assert.ok(Number(v.meter[2]) <= 1009); });
 
     await step('optimizer reports an impossible minimum instead of failing', `
       $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
@@ -201,7 +212,7 @@ async function main() {
       assert.match(v.after, /Pick badge tiers/); });
 
     await step('optimizer ignores an empty limit field and names an invalid one', `
-      click('#planMax'); $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
+      $('#planFloorAttr').value = 'FT'; click('#planAddFloor');
       const input = $('#plan-floor-FT');
       const type = value => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
         return { status: $('#planStatus').textContent, errors: $$('.plan-error').map(e => e.textContent),

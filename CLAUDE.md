@@ -51,7 +51,8 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 - Attribute keys and order: `CS DL DD SD MR TP MS FT PA BH PC ID PD LS ST BL RB SP AC STR VE STA`. The same order is used in model.json, data files and the validation fixture.
 - Heights/wingspans in inches, weights in lb (5 lb steps). Caps 25–99; PG Interior Defense with the Defense anomaly caps at 70.
 - Badge rules are strings in `RAW`: `/` = any alternative, `&` = all required. `parseBadges()` rejects mistakes with a message naming the badge and tier, and `check-calculator.cjs` runs it. `"Dunk"` maps to the higher of DD and SD by default (`dunkMode="max"`), or DD or SD only, via one setting (`setDunk()`, saved as `ppc-dunk`) shared by the Calculator, Optimizer and Finder. The planner's own default is also `max`.
-- Wording is careful about uncertainty ("predicted", "unverified", "partial-cost estimate"). Keep those caveats when editing UI or README text.
+- Wording is careful about uncertainty ("predicted", "unverified", "fitted on one profile"). Keep those caveats when editing UI or README text.
+- The Optimizer's meter model lives in `METER`/`stepCost`/`meterCost`/`meterReading` in `src/threshold-planner.js`. Its offset and divisor come from `research/scripts/meter-cost-fit.py` ("rounded fit" line); the planner check asserts every row of `research/meter-cost-data.csv` stays within ±1, so add new readings there and refit together.
 - Browser preferences live in `localStorage` with the `ppc-` prefix. Renaming keys silently resets users' saved settings. Each saved value passes through a `clean*` function on load (`store.get(key, default, clean)`); add one for any new saved setting.
 - Commit messages: short imperative summary lines.
 
