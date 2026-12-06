@@ -60,7 +60,7 @@ const RAW=[
 ["Putback Finisher","fin",["70 Driving Dunk & 70 Vertical / 68 Standing Dunk & 70 Vertical","78 Driving Dunk & 75 Vertical / 73 Standing Dunk & 75 Vertical","84 Driving Dunk & 80 Vertical / 77 Standing Dunk & 80 Vertical","89 Driving Dunk & 88 Vertical / 85 Standing Dunk & 85 Vertical","96 Driving Dunk & 92 Vertical / 96 Standing Dunk & 92 Vertical"]],
 ["Relentless Finisher","fin",["65 Layup & 74 Stamina","72 Layup & 78 Stamina","79 Layup & 85 Stamina","84 Layup & 91 Stamina","93 Layup & 95 Stamina"]],
 ["Traffic Finisher","fin",["70 Dunk & 66 Vertical / 70 Dunk & 62 Strength","76 Dunk & 73 Vertical / 76 Dunk & 73 Strength","81 Dunk & 85 Vertical / 81 Dunk & 76 Strength","87 Dunk & 89 Vertical / 87 Dunk & 83 Strength","95 Dunk & 94 Vertical / 95 Dunk & 94 Strength"]],
-["Catch & Pop","sho",["63 Three / 68 Mid-Range","71 Three / 76 Mid-Range","83 Three / 80 Mid-Range","91 Three & 86 Mid-Range","96 Three & 90 Mid-Range"]],
+["Catch & Pop","sho",["63 Three / 68 Mid-Range","71 Three & 65 Mid-Range / 76 Mid-Range","83 Three / 80 Mid-Range","91 Three & 86 Mid-Range","96 Three & 90 Mid-Range"]],
 ["Corner Spot-Up","sho",["68 Three","75 Three","83 Three","88 Three","93 Three"]],
 ["Fade Artist","sho",["65 Moving Shot & 75 Mid-Range","70 Moving Shot & 80 Mid-Range","75 Moving Shot & 85 Mid-Range","81 Moving Shot & 91 Mid-Range","86 Moving Shot & 97 Mid-Range"]],
 ["Formless Shooter","sho",["66 Mid-Range & 63 Stamina","74 Mid-Range & 69 Stamina","85 Mid-Range & 75 Stamina","93 Mid-Range & 87 Stamina","98 Mid-Range & 94 Stamina"]],

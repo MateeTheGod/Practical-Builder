@@ -85,10 +85,14 @@ One rating raised or lowered a point at a time, all others at 25, reading the ba
 | Rebound Chaser | Rebound, every tier | 59 / 71 / 82 / 90 / 97, as in the sheet |
 | Thief | Steal, Bronze to Gold | 61 / 72 / 84, as in the sheet |
 | Dish Out | Pass Accuracy, all tiers, Vertical 25 | Lit from **68**, Silver from **77**, Gold 86, Diamond 91: the sheet's values. Vertical is not needed (Gold at Vertical 25), so the description's 63 / 71 and its Vertical lines are wrong |
-| Relentless Finisher | Diamond and Amethyst | Diamond needs both 84 Layup and 91 Stamina (Gold at 83 or 90); Amethyst both 93 and 95 (Diamond at 92 or 94). Bronze to Gold (65 / 72 / 79, from the description) are not tested |
+| Relentless Finisher | Every tier | Bronze from **65** Layup (none at 64 with Stamina 78, where the sheet's 60 would light it), Silver from **72** (Bronze at 71, where the sheet's 67 would give Silver), Gold from **79** with Stamina 85 (Silver at Layup 78 or Stamina 84). Diamond needs both 84 Layup and 91 Stamina (Gold at 83 or 90); Amethyst both 93 and 95 (Diamond at 92 or 94). All five match the description |
 | Gymnast | Bronze | 75 Layup & 62 Vertical: not at Vertical 61 or Layup 74 |
+| Tunnel Vision | Bronze and Silver | Not lit at 66 Three with Mid-Range 36, so Mid-Range is required (the sheet has Three only). Bronze at 66 Three & **59** Mid-Range (none at 58); Silver at **72** Three & **65** Mid-Range (Bronze at Three 71 or Mid-Range 64), as the description says. Gold (83 Three) is above this build's Three-Point cap of 81 |
+| Intimidator | Bronze to Gold | No badge at 64 Perimeter Defense with Speed 25, so Speed is required (the sheet has Perimeter Defense only). Bronze at **62** & **40** Speed (none at Speed 39 or Perimeter Defense 61), Silver at **73** & **48**, Gold at **80** & **57**, each one point under on either rating dropping a tier: the description's values. Diamond (90) is above this build's cap of 82 |
+| Trampoline | Silver and Gold | Silver at Block 74 & Vertical 76, where the sheet would give Gold; Gold at **79** Block & **76** Vertical (Silver at Block 78 or Vertical 75), as the description says |
+| Catch & Pop | Silver, Three path | Found during the Tunnel Vision test: Silver at 71 Three & 65 Mid-Range, Bronze at 70 Three & 65 Mid-Range and at 72 Three & 64 Mid-Range. So the Three path also needs Mid-Range 65 (the sheet has 71 Three alone). The 76 Mid-Range path and higher tiers are untested. Bronze lit at 63 Three with Mid-Range 34, so a Mid-Range need there, if any, is 34 or less |
 
-Because the Dish Out description was wrong, the other description-only changes (Relentless Finisher Bronze to Gold, Tunnel Vision, Intimidator, Trampoline Gold) stay unverified until tested.
+Dish Out is the only description found wrong so far. Every other description-based change was confirmed on each tier this build can reach. Tunnel Vision Gold and Intimidator Diamond are above this build's caps.
 
 
 ## Attribute link
