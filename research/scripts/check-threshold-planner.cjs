@@ -107,6 +107,8 @@ const raised=(k,n)=>applyLinks({...all25(),[k]:n});
 const pulled=(k,n)=>Object.fromEntries(Object.entries(raised(k,n)).filter(([a,v])=>a!==k&&v!==25));
 for(const [k,n,want] of [['MR',83,{TP:53,MS:53,FT:38}],['MR',75,{TP:45,MS:45,FT:30}],['MR',70,{TP:40,MS:40}],['TP',81,{MR:51}],['MS',76,{MR:46}],
   ['DD',99,{VE:79}],['DD',60,{VE:40}],['BH',72,{STA:49}],['BH',60,{STA:37}],['SP',81,{AC:51,LS:51}],['SP',60,{AC:30,LS:30}],['AC',78,{SP:48}],['LS',84,{SP:54}],
+  // Guard build: links chain (Acceleration → Speed → Lateral Speed, Three-Point → Mid-Range → Moving Shot).
+  ['AC',99,{SP:69,LS:39}],['TP',93,{MR:63,MS:33}],['BH',99,{STA:76}],['DD',65,{VE:45}],['SP',99,{AC:69,LS:69}],['MR',93,{TP:63,MS:63,FT:48}],
   ...['CS','DL','SD','FT','PA','PC','ID','PD','ST','BL','RB','STR','VE','STA'].map(k=>[k,99,{}])])assert.deepEqual(pulled(k,n),want,`${k} ${n}`);
 const linkAttrs=['CS','MR','TP','MS','FT','DD','VE'],linkCaps=Object.fromEntries(linkAttrs.map(k=>[k,99]));
 const mid={name:'Mid',tiers:[[[['MR',83]]]]};

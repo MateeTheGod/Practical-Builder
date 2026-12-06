@@ -1,6 +1,6 @@
 # Plan: estimating the attribute meter cost
 
-Status (2026-12-05): 101 readings in `meter-cost-data.csv` from two profiles, fit in `research/scripts/meter-cost-fit.py`, all within ±1. Two checks made before fitting: 22/22 within ±1 on the PF profile (Stage 2) and 26/26 on a Center profile (Stage 5). The Optimizer uses the model (Stage 6) and the game's rating links (`rating-links.md`). Still to do: more positions, especially guards.
+Status (2026-12-05): 120 readings in `meter-cost-data.csv` from three builds (PF, C, PG), fit in `research/scripts/meter-cost-fit.py`: `−0.80 + Σ cost / 10.11`, all within ±1. The meter is not exactly the same function of cost on every build (see Stage 5), so this is a shared compromise. The Optimizer uses it (Stage 6) with a budget of 994 and the game's rating links (`rating-links.md`). Still to do: find what makes the divisor differ (SG and SF builds, and a second build per position).
 
 ## Goal
 
@@ -77,7 +77,7 @@ Same profile, starting from all 25s. One attribute at a time was held up to its 
 - **Links.** Lateral Speed pulled Speed up to 52 (Lateral Speed − 30). Stamina 99 did not pull Speed; the Stage 1b "Stamina pull" was Lateral Speed. The full set of link rules is in [rating-links.md](rating-links.md).
 - The game resets to the PG default profile and all 25s after about 20 minutes idle.
 
-**Current fit (all 75 rows, `research/scripts/meter-cost-fit.py`):**
+**Fit after Stage 2 (75 PF rows, `research/scripts/meter-cost-fit.py`; superseded by the three-build fit in the status line):**
 
     cost(v) = (min(v, 89) − 25) + 3 × max(0, v − 89)
     meter   = clamp(round(−0.40 + Σ cost / 10.20), 25, 99)
@@ -115,7 +115,16 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **Link past a cap:** Driving Dunk stopped at 93 with Vertical at its cap of 73 (73 + 20), and single presses were refused. The game limits the source, which is what the planner already assumed.
 - **Links:** Mid-Range 83 → Three-Point 53, Moving Shot 53, Free Throw 38; Ball Handle 68 → Stamina 45; Speed 73 → Acceleration 43, Lateral Speed 43. Same gaps as on the PF build.
 - **Meter** (rows `stage5-C-path`, `stage5-C-ST-down`): ratings raised one at a time to their caps (39, 47, 55, 64, 71, 80, 87, 93, 99), then Steal lowered one point at a time from 79. Fitted only on the PF rows, the model predicted all 26 within ±1, 22 exact. Refitting on all 101 rows keeps the same constants (93 exact, all within ±1).
-- **Ceiling differs a little.** Here the meter showed 99 at a total of 1006 and refused any further point; the PF build showed 98 at 1006 and accepted 1009. At 996 to 998 this build reads 98 where the PF build read 97 at 997. So the meter is not exactly the same function of total cost on both builds, but stays within ±1. The planner's budget is now 1006, which both builds allowed.
+- **Ceiling differs a little.** Here the meter showed 99 at a total of 1006 and refused any further point; the PF build showed 98 at 1006 and accepted 1009. At 996 to 998 this build reads 98 where the PF build read 97 at 997. So the meter is not exactly the same function of total cost on both builds, but stays within ±1. The budget became 1006 after this check, then 994 after the guard.
+
+**Guard (2026-12-05).** PG 5'9, wingspan 5'11, 160 lb, no anomaly, Normal body, right-handed.
+
+- **Caps:** all 22 match the calculator (Driving Layup 83 and Lateral Speed 99 through the ±1 flag).
+- **Links:** same gaps, and they chain: Acceleration 99 pulled Speed to 69, which pulled Lateral Speed to 39; Three-Point 93 pulled Mid-Range to 63, which pulled Moving Shot to 33.
+- **Meter** (rows `stage5-PG-*`): the PF/C constants (−0.40, 10.20) predicted 17 of 19 within ±1; two were off by 2 (Standing Dunk 36 read 97 for a predicted 95.1). The guard reads about 1 high through the middle and up to 2 near the top. It hit 99 and refused any further point at a total of **994**.
+- **Each build has its own line.** Fitted separately, every build is exact or nearly so: PF −0.29 + Σ/10.22 (55 of 56 between floor and ceiling), C −0.78 + Σ/10.13 (25/25), PG −0.73 + Σ/10.01 (18/18). The divisor is not proportional to the build's total cap cost (PG 1404, PF 1490, C 1523) or summed caps (1206, 1374, 1365), so it can't be predicted for other builds yet. A shared fit, −0.80 + Σ/10.11, keeps all 120 readings within ±1 (74 exact), and is what the planner uses. The budget is 994, the lowest ceiling seen.
+
+The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.
 - Compare against the calculator. Record every attribute that's off by more than 1, and note the profile.
@@ -123,7 +132,7 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 
 ### Stage 6: Planner integration (done, 2026-12-05)
 
-`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1006 (1009 before the Center check) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 994 (1009 at first, 1006 after the Center check) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.

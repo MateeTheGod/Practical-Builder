@@ -61,6 +61,12 @@ Re-checked on C 6'9, wingspan 7'2, 245 lb, no anomaly, Bulky (2026-12-05): Mid-R
 
 On that build Vertical caps at 73, below Driving Dunk's cap (99) − 20. Driving Dunk stopped at 93 with Vertical at 73, and further presses were refused: **the game limits the source to the target's cap + gap**. Only Centers have such a conflict among the 45,000 legal builds (459 of them, all Driving Dunk → Vertical).
 
+## Guard
+
+Re-checked on PG 5'9, wingspan 5'11, 160 lb, no anomaly, Normal (2026-12-05): Mid-Range 93 → 63/63/48, Ball Handle 99 → Stamina 76, Driving Dunk 65 → Vertical 45, Speed 99 → Acceleration 69, Lateral Speed 69. Same gaps.
+
+**Links chain.** Acceleration 99 pulled Speed to 69, and Speed then pulled Lateral Speed to 39. Three-Point 93 pulled Mid-Range to 63, which pulled Moving Shot to 33; Moving Shot 95 then pulled Mid-Range to 65. `applyLinks` repeats until nothing changes, so it already handles chains.
+
 ## Open
 
-- Guards and wings: the gaps were checked on a PF and a C only.
+- Small forwards and shooting guards: the gaps were checked on a PG, a PF and a C.
