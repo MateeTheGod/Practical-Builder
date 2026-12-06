@@ -2,10 +2,11 @@
 const ThresholdPlanner = (() => {
   // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md, research/scripts/meter-cost-fit.py):
   // each point costs 1 from 25 to 89 and 3 from 90 up, the same for all 22 attributes, and the meter shows
-  // round(offset + cost / divisor) between 25 and 99. The game blocked upgrades once the meter reached 99; the
-  // highest total it accepted was 1009, used here as the budget. Measured on one profile (PF 6'7/7'0/230/Bulky).
-  const METER = Object.freeze({ tripleFrom: 90, offset: -0.4, divisor: 10.2, floor: 25, ceiling: 99, maxCost: 1009,
-    status: 'fitted to 75 readings on one profile, all within ±1; 22 held-out readings within ±1' });
+  // round(offset + cost / divisor) between 25 and 99. The game blocks upgrades once the meter shows 99: the PF
+  // 6'7/7'0/230/Bulky build accepted a total of 1009, the C 6'9/7'2/245/Bulky build stopped at 1006, so the budget
+  // is 1006, which both allowed. Measured on those two profiles.
+  const METER = Object.freeze({ tripleFrom: 90, offset: -0.4, divisor: 10.2, floor: 25, ceiling: 99, maxCost: 1006,
+    status: 'fitted to 101 readings on two profiles, all within ±1; 26 readings on the second profile predicted within ±1 before fitting' });
   const stepCost = n => Math.min(n, METER.tripleFrom - 1) - 25 + 3 * Math.max(0, n - METER.tripleFrom + 1);
   const meterCost = ratings => Object.values(ratings).reduce((sum, n) => sum + stepCost(n), 0);
   const meterReading = ratings => Math.min(METER.ceiling, Math.max(METER.floor, Math.round(METER.offset + meterCost(ratings) / METER.divisor)));

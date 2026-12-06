@@ -53,9 +53,14 @@ Earlier sessions agree: DD 97 → VE 77, LS 82 → SP 52, SP 66 → AC 36 (`mete
 
 ## Use
 
-The Optimizer applies these rules (`LINKS` and `applyLinks` in `src/threshold-planner.js`): every plan is raised to satisfy them before it is costed, a route whose pulled ratings exceed a cap or your maximum is skipped, and pulled ratings are marked in the plan table. A link that would push a rating past its cap is treated as not allowed, because the game's behaviour there is untested.
+The Optimizer applies these rules (`LINKS` and `applyLinks` in `src/threshold-planner.js`): every plan is raised to satisfy them before it is costed, a route whose pulled ratings exceed a cap or your maximum is skipped, and pulled ratings are marked in the plan table. A link can't push a rating past its cap: the game stops the source instead (below), and the planner does the same.
+
+## Second profile
+
+Re-checked on C 6'9, wingspan 7'2, 245 lb, no anomaly, Bulky (2026-12-05): Mid-Range 83 → Three-Point 53, Moving Shot 53, Free Throw 38; Ball Handle 68 → Stamina 45; Speed 73 → Acceleration 43, Lateral Speed 43. Same gaps.
+
+On that build Vertical caps at 73, below Driving Dunk's cap (99) − 20. Driving Dunk stopped at 93 with Vertical at 73, and further presses were refused: **the game limits the source to the target's cap + gap**. Only Centers have such a conflict among the 45,000 legal builds (459 of them, all Driving Dunk → Vertical).
 
 ## Open
 
-- Other profiles and positions: the gaps may depend on caps or position.
-- Whether a link can push a target past its own cap (none of these readings came close).
+- Guards and wings: the gaps were checked on a PF and a C only.

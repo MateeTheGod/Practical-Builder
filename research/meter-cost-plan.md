@@ -1,6 +1,6 @@
 # Plan: estimating the attribute meter cost
 
-Status: Stages 1 and 2 done on one profile (2026-12-05): 75 readings in `meter-cost-data.csv`, fit in `research/scripts/meter-cost-fit.py`, and a pre-registered check of 22/22 within ±1. The Optimizer uses the fitted model (Stage 6, done). Still to do: other profiles (Stage 5) and link rules.
+Status (2026-12-05): 101 readings in `meter-cost-data.csv` from two profiles, fit in `research/scripts/meter-cost-fit.py`, all within ±1. Two checks made before fitting: 22/22 within ±1 on the PF profile (Stage 2) and 26/26 on a Center profile (Stage 5). The Optimizer uses the model (Stage 6) and the game's rating links (`rating-links.md`). Still to do: more positions, especially guards.
 
 ## Goal
 
@@ -84,7 +84,7 @@ Same profile, starting from all 25s. One attribute at a time was held up to its 
 
 All 75 within ±1, 71 exact. Least squares gives about −0.35 and 10.22; the script then searches near that line for the offset and divisor that put the most rounded readings within 1 ("rounded fit" line). An earlier version of this note quoted the least-squares line as "70 of 75 exact, all within ±1"; rounded, that line actually leaves one reading off by 2. Fitted without the Stage 2 rows, the same search gives 14/22 exact and 22/22 within ±1 on them. The highest total the game accepted was 1009 (meter 99), which the planner uses as its budget.
 
-Still open: other profiles and positions (does the divisor or threshold change with caps?), the shooting links the in-game notes mention (Mid-Range / Three-Point / Moving Shot), and the full set of link rules.
+The link rules and a second profile were measured later; see Stage 5 below and `rating-links.md`.
 
 ### Stage 2: Batched configurations (main fit)
 
@@ -109,13 +109,21 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 
 ### Stage 5: Caps check
 
+**Done on one Center profile (2026-12-05).** C 6'9, wingspan 7'2, 245 lb, no anomaly, Bulky, right-handed: picked because it is the most extreme of the 459 legal builds (all Centers) where Driving Dunk's cap − 20 exceeds Vertical's cap.
+
+- **Caps:** 21 of 22 match the calculator, counting the three it marks ±1 (Mid-Range 83, Interior Defense 92, Steal 81, all the flagged alternative). Standing Dunk reads 97 where the calculator predicts 96 without a ±1 flag. Not added to the training data.
+- **Link past a cap:** Driving Dunk stopped at 93 with Vertical at its cap of 73 (73 + 20), and single presses were refused. The game limits the source, which is what the planner already assumed.
+- **Links:** Mid-Range 83 → Three-Point 53, Moving Shot 53, Free Throw 38; Ball Handle 68 → Stamina 45; Speed 73 → Acceleration 43, Lateral Speed 43. Same gaps as on the PF build.
+- **Meter** (rows `stage5-C-path`, `stage5-C-ST-down`): ratings raised one at a time to their caps (39, 47, 55, 64, 71, 80, 87, 93, 99), then Steal lowered one point at a time from 79. Fitted only on the PF rows, the model predicted all 26 within ±1, 22 exact. Refitting on all 101 rows keeps the same constants (93 exact, all within ±1).
+- **Ceiling differs a little.** Here the meter showed 99 at a total of 1006 and refused any further point; the PF build showed 98 at 1006 and accepted 1009. At 996 to 998 this build reads 98 where the PF build read 97 at 997. So the meter is not exactly the same function of total cost on both builds, but stays within ±1. The planner's budget is now 1006, which both builds allowed.
+
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.
 - Compare against the calculator. Record every attribute that's off by more than 1, and note the profile.
 - This replaces a full sweep of all 45,000 profiles: the calculator is the baseline, and the screen check targets the profiles where it's uncertain.
 
 ### Stage 6: Planner integration (done, 2026-12-05)
 
-`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1009 and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1006 (1009 before the Center check) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.
