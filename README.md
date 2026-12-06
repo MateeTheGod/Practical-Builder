@@ -56,7 +56,7 @@ python research/scripts/export-model.py src/model.json research/data/observation
 python src/build.py
 ```
 
-Badge thresholds come from a community badge sheet. "/" means either option counts, and "&" means both are needed. Four badges (Alley-Oop Finisher, High Flyer, Putback Finisher, Traffic Finisher) require "Dunk" without saying which. By default either Driving or Standing Dunk counts, whichever is higher; one shared setting in the Optimizer and Badge Finder can restrict this to Driving or Standing Dunk only, for every tool. In-game checks of Traffic Finisher showed Standing Dunk meeting it with Driving Dunk at 25, which fits that default; the other three are untested. See [in-game badge notes](research/ingame-badge-notes.md), which also record badge effect descriptions and the Moving Shot link.
+Badge thresholds come from a community badge sheet. "/" means either option counts, and "&" means both are needed. Three badges (Alley-Oop Finisher, Putback Finisher, Traffic Finisher) require "Dunk" without saying which. By default either Driving or Standing Dunk counts, whichever is higher; one shared setting in the Optimizer and Badge Finder can restrict this to Driving or Standing Dunk only, for every tool. In-game checks found Standing Dunk meeting all three with Driving Dunk at 25, which fits that default. High Flyer did not light with Standing Dunk alone, so it uses Driving Dunk only. Putback Finisher lit at Standing Dunk 4 to 7 points below the sheet's thresholds on the one build tested; the calculator still uses the sheet's values. See [in-game badge notes](research/ingame-badge-notes.md), which also record badge effect descriptions and the Moving Shot link.
 
 ## Independent cap comparison
 

@@ -12,7 +12,35 @@ Center, 7'0 / 7'2 / 275, None, Normal, Right (Player Upgrade screen, 2026-11-24)
 | 95 | 95 | Amethyst |
 | 94 | 95 | Diamond |
 
-With Driving Dunk at 25, the Dunk requirement for Traffic Finisher was met by Standing Dunk. Amethyst needed Standing Dunk 95 even with Strength 95, which matches this calculator's `95 Dunk & 94 Strength` rule with **Dunk = Standing Dunk** (or *Whichever is higher*). It contradicts reading the sheet's Strength path as Strength alone. Only Traffic Finisher was checked; the other Dunk badges are not established by these readings.
+With Driving Dunk at 25, the Dunk requirement for Traffic Finisher was met by Standing Dunk. Amethyst needed Standing Dunk 95 even with Strength 95, which matches this calculator's `95 Dunk & 94 Strength` rule with **Dunk = Standing Dunk** (or *Whichever is higher*). It contradicts reading the sheet's Strength path as Strength alone. Only Traffic Finisher was checked here; the other Dunk badges are covered below.
+
+### Which dunk each Dunk badge uses
+
+Power Forward, 6'7 / 7'0 / 230, None, Bulky, Right (Player Upgrade screen, 2026-12-06). Vertical 89, every other rating 25 unless listed. Tiers read from the badge icon colours in the Badges panel (bronze, silver, gold, cyan for Diamond, purple for Amethyst).
+
+- Vertical 89 alone: no Finishing badges.
+- Driving Dunk 99: Alley-Oop Finisher Amethyst; High Flyer, Putback Finisher and Traffic Finisher Diamond.
+- Standing Dunk 88, Driving Dunk 25: Alley-Oop, Putback and Traffic Finisher Diamond; **no High Flyer at all**, though the sheet's Bronze needs only 65 Dunk and 60 Vertical.
+
+Standing Dunk was then lowered one point at a time (Driving Dunk 25):
+
+| Standing Dunk | Alley-Oop | Traffic | Putback |
+| ---: | --- | --- | --- |
+| 88 | Diamond | Diamond | Diamond |
+| 86 | Diamond | Gold | Diamond |
+| 85 | Diamond | Gold | Diamond |
+| 84 | Diamond | Gold | Gold |
+| 83 | Gold | Gold | Gold |
+| 80 | Gold | Silver | Gold |
+| 77 | Gold | Silver | Gold |
+| 76 | Gold | Silver | Silver |
+| 75 | Silver | Bronze | Silver |
+| 73 | Silver | Bronze | Silver |
+| 72 | Silver | Bronze | Bronze (colour hard to tell from gold) |
+
+- **High Flyer uses Driving Dunk only**, as its description says ("dunk range on driving dunk attempts"). Its rule now names Driving Dunk, and the dunk setting does not apply to it.
+- **Alley-Oop and Traffic Finisher accept Standing Dunk**, and every tier change above falls exactly on the sheet's Dunk threshold. Driving Dunk also met them. That fits the default (*whichever is higher*); whether the game uses the higher of the two or each separately was not tested with both raised.
+- **Putback Finisher accepts Standing Dunk but changed tier 4 to 7 points below the sheet's thresholds**: Diamond from 85 (sheet 89), Gold from 77 (sheet 84), Silver from 73 (sheet 78). The game's own description lists Gold as 84 Dunk and 80 Vertical, the same as the sheet. Not explained; Vertical 89 or another rating may count toward it. The calculator keeps the sheet's values, so it may under-predict Putback tiers.
 
 ## Attribute link
 

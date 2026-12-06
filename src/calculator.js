@@ -54,7 +54,7 @@ const RAW=[
 ["Aerial Assault","fin",["59 Close Shot & 67 Layup","64 Close Shot & 75 Layup","72 Close Shot & 80 Layup","77 Close Shot & 86 Layup","83 Close Shot & 94 Layup"]],
 ["Alley-Oop Finisher","fin",["64 Dunk & 60 Vertical","71 Dunk & 67 Vertical","76 Dunk & 75 Vertical","84 Dunk & 82 Vertical","97 Dunk & 88 Vertical"]],
 ["Gymnast","fin",["75 Layup & 62 Vertical","81 Layup & 68 Vertical","86 Layup & 74 Vertical","91 Layup & 79 Vertical","95 Layup & 85 Vertical"]],
-["High Flyer","fin",["65 Dunk & 60 Vertical","74 Dunk & 71 Vertical","83 Dunk & 82 Vertical","89 Dunk & 88 Vertical","95 Dunk & 95 Vertical"]],
+["High Flyer","fin",["65 Driving Dunk & 60 Vertical","74 Driving Dunk & 71 Vertical","83 Driving Dunk & 82 Vertical","89 Driving Dunk & 88 Vertical","95 Driving Dunk & 95 Vertical"]],
 ["Perfect Lays","fin",["70 Layup / 60 Layup & 70 Close Shot","76 Layup / 66 Layup & 76 Close Shot","81 Layup / 72 Layup & 81 Close Shot","86 Layup / 79 Layup & 87 Close Shot","96 Layup / 85 Layup & 96 Close Shot"]],
 ["Putback Finisher","fin",["70 Dunk & 70 Vertical","78 Dunk & 75 Vertical","84 Dunk & 80 Vertical","89 Dunk & 88 Vertical","96 Dunk & 92 Vertical"]],
 ["Relentless Finisher","fin",["60 Layup & 74 Stamina","67 Layup & 78 Stamina","75 Layup & 85 Stamina","84 Layup & 91 Stamina","93 Layup & 95 Stamina"]],
@@ -94,7 +94,7 @@ const RAW=[
 ["Fast Breaker","ply",["65 Speed","77 Speed","84 Speed","91 Speed","95 Speed"]],
 ["Hustler","def",["65 Speed & 70 Stamina","72 Speed & 75 Stamina","80 Speed & 82 Stamina","88 Speed & 87 Stamina","94 Speed & 92 Stamina"]],
 ["Iron Screens","def",["63 Strength","71 Strength","80 Strength","88 Strength","95 Strength"]]];
-const TOK={"Close Shot":"CS","Layup":"DL","Dunk":"DUNK","Vertical":"VE","Three":"TP","Mid-Range":"MR","Moving Shot":"MS","Stamina":"STA","Free Throw":"FT","Pass Accuracy":"PA","Ball Handle":"BH","Post Control":"PC","Strength":"STR","Speed":"SP","Perimeter Defense":"PD","Lateral Quickness":"LS","Interior Defense":"ID","Block":"BL","Rebound":"RB","Steal":"ST"};
+const TOK={"Close Shot":"CS","Layup":"DL","Dunk":"DUNK","Driving Dunk":"DD","Vertical":"VE","Three":"TP","Mid-Range":"MR","Moving Shot":"MS","Stamina":"STA","Free Throw":"FT","Pass Accuracy":"PA","Ball Handle":"BH","Post Control":"PC","Strength":"STR","Speed":"SP","Perimeter Defense":"PD","Lateral Quickness":"LS","Interior Defense":"ID","Block":"BL","Rebound":"RB","Steal":"ST"};
 // Parse RAW into [[attr, threshold], ...] alternatives per tier. Any mistake in the table fails here,
 // naming the badge, tier and text, instead of surfacing later as undefined attributes.
 function parseBadges(raw){
@@ -114,7 +114,8 @@ function parseBadges(raw){
 }
 const BADGES=parseBadges(RAW);
 // "Dunk" in badge rules: max = whichever of Driving/Standing Dunk is higher (the default), DD or SD = that one only.
-// One setting shared by every tool. Only Traffic Finisher has been checked in game (Standing Dunk met it).
+// One setting shared by every tool. In game, Standing Dunk met Alley-Oop, Putback and Traffic Finisher;
+// High Flyer ignored it, so its rule names Driving Dunk and the setting does not affect it.
 let dunkMode="max";
 const get=(v,k)=>k==="DUNK"?(dunkMode==="DD"?v.DD:dunkMode==="SD"?v.SD:Math.max(v.DD,v.SD)):v[k];
 const altShort=(v,alt)=>alt.reduce((s,[k,n])=>s+Math.max(0,n-get(v,k)),0);

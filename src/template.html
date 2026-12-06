@@ -166,7 +166,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
     <div class="grid">
       <div class="card plan-side">
         <p>Choose minimum badge tiers. Meet those requirements first, then improve badge tiers while the predicted meter stays within 99.</p>
-        <div class="row"><label for="planDunk" class="label">"Dunk" in badge rules means</label><select id="planDunk"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder.</span></div>
+        <div class="row"><label for="planDunk" class="label">"Dunk" in badge rules means</label><select id="planDunk"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder. High Flyer always uses Driving Dunk (seen in game).</span></div>
         <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
         <label class="status"><input type="checkbox" id="planImprove" checked> Improve badges after meeting minimums</label>
         <p class="status">Meter model (fitted to in-game readings on six builds, two of them PGs, and twelve variants of an SG): each point costs 1 up to 89 and 3 from 90. How fast the Player Upgrade meter fills depends on the build: the higher its caps add up, the slower it fills, so the total that reaches 99 differs (914 on a 6'5 SG, 1055 on a 6'6 Bulky PG). The plan uses a limit predicted for this profile, a little under where the tested builds stopped. Check the meter in the game before relying on a plan near the limit.</p>
@@ -194,7 +194,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="row"><label class="label" for="fPos">Position</label>
           <select id="fPos"><option value="ALL">Any position</option></select></div>
         <div class="row"><label class="label" for="dunkMode">"Dunk" in badge rules means</label>
-          <select id="dunkMode"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder.</span></div>
+          <select id="dunkMode"><option value="max">Either: whichever is higher</option><option value="DD">Driving Dunk only</option><option value="SD">Standing Dunk only</option></select><span class="status dunk-note">Shared by the Calculator, Optimizer and Badge Finder. High Flyer always uses Driving Dunk (seen in game).</span></div>
         <div class="row"><span class="label">Attribute limits</span>
           <div class="lims" id="lims"></div>
           <div class="opts"><button class="btn ghost" id="addLim" style="padding:7px 12px">+ Add limit</button></div>
