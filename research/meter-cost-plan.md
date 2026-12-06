@@ -115,7 +115,7 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 
 ### Stage 6: Planner integration (done, 2026-12-05)
 
-`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1009 and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Links are not modelled; the UI says so. Physical minimums use the Optimizer's existing attribute limits. The original plan:
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 1009 and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.

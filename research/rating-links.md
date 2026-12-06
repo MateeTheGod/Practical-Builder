@@ -51,6 +51,10 @@ Earlier sessions agree: DD 97 → VE 77, LS 82 → SP 52, SP 66 → AC 36 (`mete
 - The Stage 1b note "Stamina 73 pulled Speed to 30" was Lateral Speed 60 pulling Speed to LS − 30 = 30. Stamina pulls nothing.
 - `meter-cost-data.csv` row 17 (the second `stage1b-setup` row) records Ball Handle 60 and Lateral Speed 60 with Stamina and Speed at 25. The links make that state impossible: Stamina must have been at least 37 and Speed at least 30. With those values the meter model predicts that row's reading (56) exactly; as recorded it is the model's largest miss (predicted 54.5). The row is left unchanged because the screen values were not re-read; correct it only if the source screenshot confirms.
 
+## Use
+
+The Optimizer applies these rules (`LINKS` and `applyLinks` in `src/threshold-planner.js`): every plan is raised to satisfy them before it is costed, a route whose pulled ratings exceed a cap or your maximum is skipped, and pulled ratings are marked in the plan table. A link that would push a rating past its cap is treated as not allowed, because the game's behaviour there is untested.
+
 ## Open
 
 - Other profiles and positions: the gaps may depend on caps or position.

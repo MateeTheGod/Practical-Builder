@@ -53,6 +53,7 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 - Badge rules are strings in `RAW`: `/` = any alternative, `&` = all required. `parseBadges()` rejects mistakes with a message naming the badge and tier, and `check-calculator.cjs` runs it. `"Dunk"` maps to the higher of DD and SD by default (`dunkMode="max"`), or DD or SD only, via one setting (`setDunk()`, saved as `ppc-dunk`) shared by the Calculator, Optimizer and Finder. The planner's own default is also `max`.
 - Wording is careful about uncertainty ("predicted", "unverified", "fitted on one profile"). Keep those caveats when editing UI or README text.
 - The Optimizer's meter model lives in `METER`/`stepCost`/`meterCost`/`meterReading` in `src/threshold-planner.js`. Its offset and divisor come from `research/scripts/meter-cost-fit.py` ("rounded fit" line); the planner check asserts every row of `research/meter-cost-data.csv` stays within ±1, so add new readings there and refit together.
+- Rating links (`LINKS`, `applyLinks` in `src/threshold-planner.js`) come from `research/rating-links.md`; the planner check asserts every in-game reading listed there. Plans are closed under the links before costing, so pulled ratings are paid for and shown as "Pulled up by …".
 - Browser preferences live in `localStorage` with the `ppc-` prefix. Renaming keys silently resets users' saved settings. Each saved value passes through a `clean*` function on load (`store.get(key, default, clean)`); add one for any new saved setting.
 - Commit messages: short imperative summary lines.
 

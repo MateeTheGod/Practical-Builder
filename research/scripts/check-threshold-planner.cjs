@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { solve, maximize, stepCost, meterCost, meterReading, METER } = require('../../src/threshold-planner.js');
+const { solve, maximize, stepCost, meterCost, meterReading, applyLinks, METER, LINKS } = require('../../src/threshold-planner.js');
 const { loadCalculator } = require('./load-calculator.cjs');
 const root = path.resolve(__dirname, '../..');
 const badge = (name, tiers) => ({ name, tiers });
@@ -101,6 +101,33 @@ const capped=solve({attrs:['A','B','C'],caps:{A:89,B:99,C:99},badges:[routes],ta
 assert.equal(capped.meterCost,110);assert.equal(capped.ratings.B,80);
 console.log('Inclusive 90 boundary, locked minimums, meter budget, alternative routes and improvement score: PASS');
 
+// Rating links: every in-game reading in research/rating-links.md, raised from all 25s.
+const all25=k=>Object.fromEntries(['CS','DL','DD','SD','MR','TP','MS','FT','PA','BH','PC','ID','PD','LS','ST','BL','RB','SP','AC','STR','VE','STA'].map(a=>[a,25]));
+const raised=(k,n)=>applyLinks({...all25(),[k]:n});
+const pulled=(k,n)=>Object.fromEntries(Object.entries(raised(k,n)).filter(([a,v])=>a!==k&&v!==25));
+for(const [k,n,want] of [['MR',83,{TP:53,MS:53,FT:38}],['MR',75,{TP:45,MS:45,FT:30}],['MR',70,{TP:40,MS:40}],['TP',81,{MR:51}],['MS',76,{MR:46}],
+  ['DD',99,{VE:79}],['DD',60,{VE:40}],['BH',72,{STA:49}],['BH',60,{STA:37}],['SP',81,{AC:51,LS:51}],['SP',60,{AC:30,LS:30}],['AC',78,{SP:48}],['LS',84,{SP:54}],
+  ...['CS','DL','SD','FT','PA','PC','ID','PD','ST','BL','RB','STR','VE','STA'].map(k=>[k,99,{}])])assert.deepEqual(pulled(k,n),want,`${k} ${n}`);
+const linkAttrs=['CS','MR','TP','MS','FT','DD','VE'],linkCaps=Object.fromEntries(linkAttrs.map(k=>[k,99]));
+const mid={name:'Mid',tiers:[[[['MR',83]]]]};
+const midPlan=solve({attrs:linkAttrs,caps:linkCaps,badges:[mid],targets:{Mid:1}});
+assert.deepEqual(midPlan.ratings,{CS:25,MR:83,TP:53,MS:53,FT:38,DD:25,VE:25});
+assert.deepEqual(midPlan.linkedFrom,{TP:'MR',MS:'MR',FT:'MR'});
+assert.equal(midPlan.meterCost,58+28+28+13);
+// Link costs change the cheapest route: MR 80 also pulls three shooting ratings, so CS 80 wins.
+const mrOrCs={name:'Either',tiers:[[[['MR',80]],[['CS',80]]]]};
+assert.deepEqual(solve({attrs:linkAttrs,caps:linkCaps,badges:[mrOrCs],targets:{Either:1}}).ratings,{CS:80,MR:25,TP:25,MS:25,FT:25,DD:25,VE:25});
+// A pulled rating over a user maximum blocks the route, and a pulled minimum over a maximum is reported.
+const blockedMid=solve({attrs:linkAttrs,caps:linkCaps,badges:[mid],targets:{Mid:1},ceilings:{FT:30}});
+assert.equal(blockedMid.ok,false);assert.equal(blockedMid.errors[0].paths[0].FT,38);
+assert.deepEqual(solve({attrs:linkAttrs,caps:linkCaps,badges:[],floors:{DD:99},ceilings:{VE:70}}).errors,[{type:'link',attr:'VE',needed:79,limit:70,source:'DD'}]);
+// A user minimum on a pulled rating is kept as the minimum, not credited to the link.
+assert.deepEqual(solve({attrs:linkAttrs,caps:linkCaps,badges:[mid],targets:{Mid:1},floors:{FT:38}}).linkedFrom,{TP:'MR',MS:'MR'});
+// Links between ratings outside attrs are ignored, so small synthetic cases stay link-free.
+assert.deepEqual(solve({attrs:['MR'],caps:{MR:99},badges:[mid],targets:{Mid:1}}).ratings,{MR:83});
+const linksHold=v=>LINKS.every(([s,t,gap])=>v[t]>=v[s]-gap);
+console.log('Rating links: every in-game reading, pulled costs, route choice, link limits and attribution: PASS');
+
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 new vm.Script(source);
@@ -128,7 +155,8 @@ assert.equal(freeThrowLimited.ok,true);assert.equal(freeThrowLimited.ratings.FT,
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(freeThrowLimited.ratings,BADGES.find(b=>b.name===name))>=t);
 const blockedWhistle=solve({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:{'Whistle Wizard':2},ceilings:{FT:70}});
 assert.equal(blockedWhistle.ok,false);assert.equal(blockedWhistle.errors[0].name,'Whistle Wizard');
-console.log('Screenshot targets preserved with Free Throw locked at 70 and Driving Dunk capped at 80: PASS');
+assert.ok(linksHold(fullPlan.ratings)&&linksHold(fullPlan.minimumRatings)&&linksHold(freeThrowLimited.ratings),'plans must satisfy every rating link');
+console.log('Screenshot targets preserved with Free Throw locked at 70 and Driving Dunk capped at 80, all rating links held: PASS');
 const template=fs.readFileSync(path.join(root,'src/template.html'),'utf8');
 const model=fs.readFileSync(path.join(root,'src/model.json'),'utf8').trim();
 const planner=fs.readFileSync(path.join(root,'src/threshold-planner.js'),'utf8');
