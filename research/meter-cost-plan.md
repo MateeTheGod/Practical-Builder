@@ -137,7 +137,22 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **What it rules out.** The ceiling isn't a fixed share of the build's total cap cost (0.66 to 0.77 across the six builds), and position alone doesn't decide it (the two PGs differ by 61). Same ratings on different builds read 98 (SG), 89 (SF) and, for the PG 6'6 ratings carried to the PF, 89. The first guess was that the meter is an OVR-style weighted average with per-position weights on each attribute, so its rate depends on which ratings were raised. On the PG 6'6 path, Steal raised the meter about 1 per 14 cost and Pass Accuracy about 1 per 9, but rounding to whole points makes single segments unreliable.
 - **Planner impact.** The budget stays 994, and the page now says the meter can be up to 9 off on builds outside the four fitted. A 6'5 SG plan near 994 would be refused in the game; a 6'6 Bulky PG could spend about 60 more.
 - **Swap test: no per-attribute weights (2026-12-05).** On the SG, four ratings were raised one point at a time and every meter tick noted (rows `stage5-SG-swap`). Free Throw ticked every 9 to 10 points, Interior Defense took 9 from the Free Throw edge, Block ticked at 34 and 43 and Pass Accuracy at 27 and 36. A guard rating, a shooting rating and two big-man ratings cost the same per tick. Against total cost the ticks fall on one line: 288→31, 297→32, 306→33, 315→34 (Block, Pass Accuracy), 325→35, 334→36, 344→37, 353→38 (Free Throw, Interior Defense; the game had restarted between the two sets). All 43 SG readings fit `−0.5 + Σ/9.27` (41 exact, all within ±1), which also gives 98 at the 914 stop. So the meter is still one function of total cost per build, with the same per-point costs; what changes between builds is the divisor (9.27 SG, 10.0 to 10.2 on the four fitted builds) and so the total that reaches 99. The weighted-average guess above is ruled out for these four ratings. The PG 6'6 segments that looked like 14 and 9 per point were rounding.
-- **Next experiment.** Find what sets the divisor. Read the meter at one fixed set of ratings (low enough to fit every build's caps, total about 500) on builds that differ in one setting at a time, starting from the SG: height, wingspan, weight and body type. If the divisor follows a physical setting, the planner can predict each build's line instead of using one shared line.
+- **Profile test: the divisor follows the build's caps (2026-12-05).** On the SG, 13 ratings were raised to their caps (total 753, meter 81), then one setting was changed at a time and the meter read again (rows `stage5-SG-profile`). Switching profile clamps ratings to the new caps, and they stay clamped, so the totals drift down (753 → 703); each row records the ratings as read.
+
+  | Change | Total | Meter | Σ caps (predicted) |
+  |---|---|---|---|
+  | none (6'5, 6'7, 200, Normal) | 753 | 81 | 1799 |
+  | Built / Bulky | 750 / 748 | 80 / 79 | 1803 / 1809 |
+  | Narrow / Slim | 728 / 728 | 78 / 78 | 1797 / 1801 |
+  | height 6'3 | 718 | 78 | 1785 |
+  | height 6'8 (wingspan 6'8) | 703 | 74 | 1827 |
+  | wingspan 6'5 / 6'8 / 6'10 | 703 | 76 / 75 / 74 | 1790 / 1804 / 1815 |
+  | weight 180 / 225 | 703 | 75 / 75 | 1800 / 1801 |
+
+  At the same 703 total, wingspan moved the meter by 2 and height by 1, while weight did nothing. In each case the reading drops as the sum of the build's 22 predicted caps rises (weight trades caps between attributes and leaves the sum almost unchanged). The positions follow the same rule: SF, PF and C sit on the SG's line, and the two PGs share a line about 1.1 higher.
+
+  **Model.** `meter = round(−0.3 + Σ cost / d)`, with `d = 0.0074 × Σ caps − 4.02`, plus 1.14 for PG (between 25 and 99, Σ caps from the calculator). It fits all 270 readings in `meter-cost-data.csv` and `meter-other-builds.csv` within ±1, 240 exactly, including the SG (36 of 44) and the PG 6'6 Bulky (59 of 60) that the shared line missed by up to 9. The ceilings follow too: 98.8 × d gives PF 1008 (seen 1009), C 1003 (1006), SF 996 (996), PG 5'9 999 (994), PG 6'6 1055 (1055) and SG 918 (914, where the game stopped at 98). Caveats: one build per position except PG, the PG term rests on two builds, Σ caps uses predicted caps (a ±1 cap error moves d by 0.007), and the search was a plain grid (`a`, `b`, the PG term and the offset), not a held-out test.
+- **Next.** Price plans with each build's own d and ceiling instead of the shared line and 994, then check the prediction on a build not used here (an SF or C of a different size, or an SG with an anomaly).
 
 The original plan:
 

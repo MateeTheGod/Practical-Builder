@@ -102,3 +102,15 @@ date,stage,position,height_in,wingspan_in,weight_lb,anomaly,body,handed,CS,DL,DD
 2026-12-05,stage5-SG-swap,SG,77,79,200,None,Normal,Right,85,87,25,25,25,25,25,25,35,25,25,25,25,25,25,50,25,25,25,25,88,99,33,
 2026-12-05,stage5-SG-swap,SG,77,79,200,None,Normal,Right,85,87,25,25,25,25,25,25,36,25,25,25,25,25,25,50,25,25,25,25,88,99,34,
 2026-12-05,stage5-SG-swap,SG,77,79,200,None,Normal,Right,85,87,25,25,25,25,25,25,45,25,25,25,25,25,25,50,25,25,25,25,88,99,34,
+2026-12-05,stage5-SG-profile,SG,77,79,200,None,Normal,Right,85,87,25,25,25,25,25,99,88,25,63,61,87,25,81,62,65,25,25,73,88,99,81,one setting changed: base
+2026-12-05,stage5-SG-profile,SG,77,79,200,None,Built,Right,85,87,25,25,25,25,25,99,88,25,63,61,85,25,81,62,65,25,25,73,87,99,80,one setting changed: body
+2026-12-05,stage5-SG-profile,SG,77,79,200,None,Bulky,Right,85,87,25,25,25,25,25,99,88,25,63,61,84,25,81,62,65,25,25,73,86,99,79,one setting changed: body
+2026-12-05,stage5-SG-profile,SG,77,79,200,None,Narrow,Right,85,87,25,25,25,25,25,99,88,25,58,56,84,25,81,60,63,25,25,67,86,99,78,one setting changed: body
+2026-12-05,stage5-SG-profile,SG,77,79,200,None,Slim,Right,85,87,25,25,25,25,25,99,88,25,58,56,84,25,81,60,63,25,25,67,86,99,78,one setting changed: body
+2026-12-05,stage5-SG-profile,SG,75,79,200,None,Normal,Right,83,85,25,25,25,25,25,99,88,25,58,56,83,25,81,58,60,25,25,67,86,99,78,one setting changed: height
+2026-12-05,stage5-SG-profile,SG,80,80,200,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,74,one setting changed: height
+2026-12-05,stage5-SG-profile,SG,77,80,200,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,75,one setting changed: wingspan
+2026-12-05,stage5-SG-profile,SG,77,82,200,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,74,one setting changed: wingspan
+2026-12-05,stage5-SG-profile,SG,77,77,200,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,76,one setting changed: wingspan
+2026-12-05,stage5-SG-profile,SG,77,79,180,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,75,one setting changed: weight
+2026-12-05,stage5-SG-profile,SG,77,79,225,None,Normal,Right,83,85,25,25,25,25,25,99,85,25,58,56,83,25,69,58,60,25,25,67,86,99,75,one setting changed: weight
