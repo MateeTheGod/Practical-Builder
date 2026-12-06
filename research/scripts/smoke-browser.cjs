@@ -185,8 +185,9 @@ async function main() {
     await step('optimizer reports the meter cost when the highest tiers do not fit', `
       click('#openPlan'); click('#planMax');
       return { visible: !$('#planOutput').hidden, rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent,
-        errors: $$('.plan-error').map(e => e.textContent) };`,
+        errors: $$('.plan-error').map(e => e.textContent), cuts: $$('#planOutput h3').map(h => h.textContent), items: $$('#planOutput li').length };`,
     v => { assert.ok(v.visible); assert.equal(v.rows, 0); assert.match(v.status, /99 meter/);
+      assert.ok(v.cuts.some(t => /fits the meter|save the most/.test(t)), v.cuts.join(' | ')); assert.ok(v.items > 0);
       assert.equal(v.errors.length, 1); assert.match(v.errors[0], /meter cost of at least \d+; the meter fills at about \d+\./); });
 
     await step('optimizer builds a plan within the meter for a few badge picks', `

@@ -193,6 +193,52 @@ const ThresholdPlanner = (() => {
     return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
       addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
   }
-  return { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
+  // When the targets and minimums need more than the meter allows, try one change at a time: lower one badge
+  // target to the highest tier that fits, or one minimum to the highest value that fits. Each cut gives the
+  // cheapest plan's cost after that change; fits says whether that change alone is enough. Cuts that fit come
+  // first, smallest change first; then the rest, biggest saving first.
+  function suggestCuts(input) {
+    const line = input.meter || meterFor(input.caps, input.position);
+    const budget = input.budget ?? line?.maxCost;
+    if (!Number.isFinite(budget)) throw new Error('Meter budget needed: pass all 22 caps or a budget');
+    const costWith = changes => {
+      const plan = solve({ ...input, ...changes, budget: null });
+      return plan.ok ? plan.meterCost : Infinity;
+    };
+    const needed = costWith({});
+    const cuts = [];
+    for (const [name, tier] of Object.entries(input.targets || {})) {
+      if (!tier) continue;
+      let cut = null;
+      for (let to = tier - 1; to >= 0; to--) {
+        const targets = { ...input.targets, [name]: to };
+        cut = { type: 'badge', name, from: tier, to, cost: costWith({ targets }) };
+        if (cut.cost <= budget) break;
+      }
+      cuts.push({ ...cut, fits: cut.cost <= budget });
+    }
+    for (const [attr, value] of Object.entries(input.floors || {})) {
+      if (value <= 25) continue;
+      const without = { ...input.floors };
+      delete without[attr];
+      const removed = costWith({ floors: without });
+      if (removed > budget) {
+        cuts.push({ type: 'floor', attr, from: value, to: null, cost: removed, fits: false });
+        continue;
+      }
+      // Raising a minimum never makes the cheapest plan cheaper, so search for the highest value that fits.
+      let low = 25, high = value - 1, cost = removed;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2), c = costWith({ floors: { ...input.floors, [attr]: mid } });
+        if (c <= budget) { low = mid; cost = c; } else high = mid - 1;
+      }
+      if (low > 25) cost = costWith({ floors: { ...input.floors, [attr]: low } });
+      cuts.push({ type: 'floor', attr, from: value, to: low > 25 ? low : null, cost, fits: true });
+    }
+    const size = cut => cut.type === 'badge' ? cut.from - cut.to : 0.5;
+    cuts.sort((a, b) => b.fits - a.fits || (a.fits ? size(a) - size(b) || a.cost - b.cost : a.cost - b.cost));
+    return { needed, budget, cuts };
+  }
+  return { solve, maximize, suggestCuts, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;

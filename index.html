@@ -3163,7 +3163,53 @@ const ThresholdPlanner = (() => {
     return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
       addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
   }
-  return { solve, maximize, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
+  // When the targets and minimums need more than the meter allows, try one change at a time: lower one badge
+  // target to the highest tier that fits, or one minimum to the highest value that fits. Each cut gives the
+  // cheapest plan's cost after that change; fits says whether that change alone is enough. Cuts that fit come
+  // first, smallest change first; then the rest, biggest saving first.
+  function suggestCuts(input) {
+    const line = input.meter || meterFor(input.caps, input.position);
+    const budget = input.budget ?? line?.maxCost;
+    if (!Number.isFinite(budget)) throw new Error('Meter budget needed: pass all 22 caps or a budget');
+    const costWith = changes => {
+      const plan = solve({ ...input, ...changes, budget: null });
+      return plan.ok ? plan.meterCost : Infinity;
+    };
+    const needed = costWith({});
+    const cuts = [];
+    for (const [name, tier] of Object.entries(input.targets || {})) {
+      if (!tier) continue;
+      let cut = null;
+      for (let to = tier - 1; to >= 0; to--) {
+        const targets = { ...input.targets, [name]: to };
+        cut = { type: 'badge', name, from: tier, to, cost: costWith({ targets }) };
+        if (cut.cost <= budget) break;
+      }
+      cuts.push({ ...cut, fits: cut.cost <= budget });
+    }
+    for (const [attr, value] of Object.entries(input.floors || {})) {
+      if (value <= 25) continue;
+      const without = { ...input.floors };
+      delete without[attr];
+      const removed = costWith({ floors: without });
+      if (removed > budget) {
+        cuts.push({ type: 'floor', attr, from: value, to: null, cost: removed, fits: false });
+        continue;
+      }
+      // Raising a minimum never makes the cheapest plan cheaper, so search for the highest value that fits.
+      let low = 25, high = value - 1, cost = removed;
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2), c = costWith({ floors: { ...input.floors, [attr]: mid } });
+        if (c <= budget) { low = mid; cost = c; } else high = mid - 1;
+      }
+      if (low > 25) cost = costWith({ floors: { ...input.floors, [attr]: low } });
+      cuts.push({ type: 'floor', attr, from: value, to: low > 25 ? low : null, cost, fits: true });
+    }
+    const size = cut => cut.type === 'badge' ? cut.from - cut.to : 0.5;
+    cuts.sort((a, b) => b.fits - a.fits || (a.fits ? size(a) - size(b) || a.cost - b.cost : a.cost - b.cost));
+    return { needed, budget, cuts };
+  }
+  return { solve, maximize, suggestCuts, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;
 
@@ -3718,6 +3764,7 @@ function renderPlanResult(){
       item.textContent=error.type==="budget"?`These targets and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
       output.appendChild(item);
     }
+    if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
     return;
   }
   const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
@@ -3738,6 +3785,15 @@ function renderPlanResult(){
     try{await navigator.clipboard.writeText(text);status.textContent="Plan copied.";}
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
   };
+}
+// Over the meter: list single changes that would make the plan fit, or the biggest savings if none does.
+function renderCuts(output,input){
+  const {cuts,budget}=ThresholdPlanner.suggestCuts(input),fit=cuts.filter(c=>c.fits);
+  const say=c=>c.type==="badge"?(c.to?`Lower ${c.name} to ${TIER[c.to]}`:`Remove the ${c.name} target`):(c.to?`Lower the ${NAMES[c.attr]} minimum to ${c.to}`:`Remove the ${NAMES[c.attr]} minimum`);
+  const head=document.createElement("h3");head.textContent=fit.length?"Any one of these changes fits the meter":"No single change fits; these save the most";
+  const list=document.createElement("ul");list.className="status";
+  for(const c of (fit.length?fit:cuts).slice(0,6)){const li=document.createElement("li");li.textContent=`${say(c)} (cost ${c.cost} of about ${budget})`;list.appendChild(li);}
+  if(cuts.length)output.append(head,list);
 }
 // Planning is the slowest render, so changes made on other tabs only mark the plan stale.
 let planStale=true;
