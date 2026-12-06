@@ -64,6 +64,7 @@ jobs:
           run research/scripts/sweep-snap.py research/data/sweeps.txt src/model.json "$RUNNER_TEMP/snap.json"
           run research/scripts/sweeps-to-obs.py research/data/sweeps.txt "$RUNNER_TEMP/sweeps-obs.txt"
           cmp "$RUNNER_TEMP/sweeps-obs.txt" research/data/observations-sweeps.txt
+          run research/scripts/meter-cost-fit.py research/meter-cost-data.csv --holdout stage2
 
       # Baseline at 66fb4f5: 1,480 exact, max error 1, 15 unflagged. Update these when the model improves.
       - name: PBLab accuracy does not regress
