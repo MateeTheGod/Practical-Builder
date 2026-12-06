@@ -66,6 +66,7 @@ jobs:
           cmp "$RUNNER_TEMP/sweeps-obs.txt" research/data/observations-sweeps.txt
           run research/scripts/meter-cost-fit.py research/meter-cost-data.csv --holdout stage2
           run research/scripts/meter-cost-fit.py research/meter-cost-data.csv --holdout stage5
+          node research/scripts/meter-build-fit.cjs | head -3
 
       # Baseline at 66fb4f5: 1,480 exact, max error 1, 15 unflagged. Update these when the model improves.
       - name: PBLab accuracy does not regress

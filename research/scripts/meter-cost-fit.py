@@ -3,8 +3,8 @@
 Model: cost(v) = (min(v, 89) - 25) + W * max(0, v - 89) per attribute, summed over all 22,
 and meter = clamp(round(a + sum / b), 25, 99). a and b are fitted by least squares on the
 readings strictly between the floor (25) and the ceiling (99); W is scanned. A small grid search near
-that line then picks the a and b that put the most rounded readings within 1 (then exact); those are
-the constants src/threshold-planner.js uses (METER.offset, METER.divisor).
+that line then picks the a and b that put the most rounded readings within 1 (then exact). This is the
+shared line of the first pass; the planner now uses a per-build divisor fitted by meter-build-fit.cjs.
 
 Usage: python -I research/scripts/meter-cost-fit.py research/meter-cost-data.csv [--holdout STAGE_PREFIX]
 With --holdout, rows whose stage starts with the prefix are left out of the fit and scored separately.

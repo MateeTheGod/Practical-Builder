@@ -1,6 +1,6 @@
 # Plan: estimating the attribute meter cost
 
-Status (2026-12-05): 155 readings in `meter-cost-data.csv` from four builds (PF, C, PG 5'9, SF), fit in `research/scripts/meter-cost-fit.py`: `−0.90 + Σ cost / 10.10`, all within ±1. The Optimizer uses it (Stage 6) with a budget of 994 and the game's rating links (`rating-links.md`). **Two other builds do not follow it** (`meter-other-builds.csv`, Stage 5 "Other builds"): a 6'5 SG reads up to 9 higher and stops at 914, a 6'6 Bulky PG reads 4 to 5 lower and stops at 1055. Still to do: find what sets each build's rate. Position alone and total caps don't explain it; position weights per attribute (as in an OVR) are the leading guess.
+Status (2026-12-05): 270 readings in `meter-cost-data.csv` and `meter-other-builds.csv` from six builds (PF, C, PG 5'9, SF, SG, PG 6'6 Bulky) and twelve SG profile variants. Each build fills the meter at its own rate, set by the sum of its 22 caps: `meter = round(−0.3 + Σ cost / d)`, `d = 0.0074 × Σ caps − 4.02` (+1.14 for PG), all 270 within ±1, 241 exact (Stage 5 "Profile test", fit in `research/scripts/meter-build-fit.cjs`). The Optimizer uses it (Stage 6) with a per-build limit of 98.3 × d and the game's rating links (`rating-links.md`). Still to do: check the formula on a build not used in the fit, and on more than one build per position.
 
 ## Goal
 
@@ -152,7 +152,7 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
   At the same 703 total, wingspan moved the meter by 2 and height by 1, while weight did nothing. In each case the reading drops as the sum of the build's 22 predicted caps rises (weight trades caps between attributes and leaves the sum almost unchanged). The positions follow the same rule: SF, PF and C sit on the SG's line, and the two PGs share a line about 1.1 higher.
 
   **Model.** `meter = round(−0.3 + Σ cost / d)`, with `d = 0.0074 × Σ caps − 4.02`, plus 1.14 for PG (between 25 and 99, Σ caps from the calculator). It fits all 270 readings in `meter-cost-data.csv` and `meter-other-builds.csv` within ±1, 240 exactly, including the SG (36 of 44) and the PG 6'6 Bulky (59 of 60) that the shared line missed by up to 9. The ceilings follow too: 98.8 × d gives PF 1008 (seen 1009), C 1003 (1006), SF 996 (996), PG 5'9 999 (994), PG 6'6 1055 (1055) and SG 918 (914, where the game stopped at 98). Caveats: one build per position except PG, the PG term rests on two builds, Σ caps uses predicted caps (a ±1 cap error moves d by 0.007), and the search was a plain grid (`a`, `b`, the PG term and the offset), not a held-out test.
-- **Next.** Price plans with each build's own d and ceiling instead of the shared line and 994, then check the prediction on a build not used here (an SF or C of a different size, or an SG with an anomaly).
+- **Next.** The planner now prices plans this way (Stage 6). Check the prediction on a build not used here (an SF or C of a different size, or an SG with an anomaly).
 
 The original plan:
 
@@ -162,7 +162,7 @@ The original plan:
 
 ### Stage 6: Planner integration (done, 2026-12-05)
 
-`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 994 (1009 at first, 1006 after the Center check; constants −0.80/10.11 until the SF readings, now −0.90/10.10) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1 (`meter-other-builds.csv` is kept out of that check). Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
+`METER`, `stepCost`, `meterCost` and `meterReading` in `src/threshold-planner.js` hold the model; the Optimizer plans within a total cost of 994 (1009 at first, 1006 after the Center check; constants −0.80/10.11 until the SF readings, now −0.90/10.10) and shows the predicted meter. `check-threshold-planner.cjs` checks every row of `meter-cost-data.csv` stays within ±1 (`meter-other-builds.csv` is kept out of that check). Since the profile test the planner uses `meterFor(caps, position)`: each build's own divisor and a limit of `floor(98.3 × d)` (913 for the 6'5 SG, 994 for the PG 5'9, 1004 for the PF 6'7 Bulky, 1050 for the PG 6'6 Bulky), and the check covers both CSV files, each row on its own build's line. Rating links were added afterwards (`research/rating-links.md`). Physical minimums use the Optimizer's existing attribute limits. The original plan:
 
 - Replace `knownCost` in `src/threshold-planner.js` with the fitted meter model. Remove the "below-90 unpriced" language.
 - Replace the 3-per-step rule in `README.md` and the planner's `COST_RULE`.
