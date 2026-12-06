@@ -171,6 +171,13 @@ Each reading is one configuration: a set of 22 attribute values with one meter r
 - **New link:** on the SG, raising Driving Layup to 96 pulled Close Shot from 25 to 66, read twice. The PF then showed the same (Driving Layup 97 → Close Shot 67), and Close Shot 96 pulled nothing. See `rating-links.md`.
 - Refitting with both builds included leaves the constants unchanged: 273 of 307 readings exact, all within ±1.
 
+**Holdout check: PF 6'7, wingspan 6'7, 230 lb, Narrow (2026-12-06).** The same height and weight as the fitted PF but the shortest wingspan and the narrowest body, so it fills faster: predicted d 9.99 and limit 981, against 10.22 and 1004. Rows `stage5-PF-holdout`.
+
+- **Caps:** Pass Accuracy 92, Perimeter Defense 79, Block 75 and Vertical 92 each read 1 below the calculator; the other 18 match. Not added to the cap data. On the game's caps d would be 9.96.
+- **Meter:** 14 readings, 12 exact, all within ±1. 946→95 (predicted 94.4) and the maxed-out 984→99 (98.2) are the misses.
+- **Ceiling:** Steal stopped at 63 with BUILD MAXED OUT at **984**; one more Ball Handle point was refused. The plan limit is 981.
+- Refitting with it included leaves the constants unchanged: 285 of 321 readings exact, all within ±1.
+
 The original plan:
 
 - For each position, read the Final column for a set of profiles covering the height, wingspan, weight, body type and anomaly ranges.

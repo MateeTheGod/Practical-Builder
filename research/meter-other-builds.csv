@@ -151,3 +151,17 @@ date,stage,position,height_in,wingspan_in,weight_lb,anomaly,body,handed,CS,DL,DD
 2026-12-06,stage5-SG-holdout,SG,80,85,225,None,Bulky,Right,93,96,25,70,25,25,25,99,85,25,78,78,92,25,83,75,82,25,25,88,83,99,94,
 2026-12-06,stage5-SG-holdout,SG,80,85,225,None,Bulky,Right,93,96,68,70,25,25,25,99,85,25,78,78,92,25,83,75,82,25,25,88,83,99,99,ceiling total 962: Driving Dunk stopped at 68, Ball Handle 26 refused
 2026-12-06,stage5-SG-holdout,SG,80,85,225,None,Bulky,Right,66,96,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,26,25,recheck after reset: Driving Layup 96 again pulled Close Shot to 66
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,25,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,25,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,25,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,26,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,25,25,25,25,25,99,25,25,25,25,25,25,25,25,25,25,25,25,25,99,33,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,25,25,25,25,25,99,92,25,25,25,25,25,25,25,25,25,25,25,25,99,41,game caps PA 92, PD 79, BL 75, VE 92 (each predicted 1 higher)
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,25,25,25,25,25,99,92,25,25,25,25,25,25,25,94,25,25,25,25,99,49,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,25,25,25,25,25,99,92,25,25,25,25,25,25,25,94,25,25,25,92,99,56,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,25,25,25,25,99,92,25,25,25,25,25,25,25,94,25,25,25,92,99,64,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,25,25,25,25,99,92,25,25,77,25,25,25,25,94,25,25,25,92,99,69,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,25,25,25,25,99,92,25,25,77,79,25,25,25,94,25,25,25,92,99,74,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,25,25,25,25,99,92,25,25,77,79,25,25,75,94,25,25,25,92,99,79,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,25,77,79,25,25,75,94,25,25,25,92,99,85,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,25,75,94,25,25,25,92,99,90,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,25,75,94,25,25,73,92,99,95,
+2026-12-06,stage5-PF-holdout,PF,79,79,230,None,Narrow,Right,92,93,93,80,25,25,25,99,92,25,74,77,79,25,63,75,94,25,25,73,92,99,99,ceiling total 984: Steal stopped at 63, BUILD MAXED OUT, Ball Handle 26 refused
