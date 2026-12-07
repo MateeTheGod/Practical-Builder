@@ -125,7 +125,20 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .smix input[type=range]{width:100%;accent-color:var(--accent)}
 .smix .x{height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
 #styleTraits .attr .v{font-size:17px}
-#playerMatch ul{margin:4px 0 0;padding-left:18px}
+#styleTraits .attr .d{color:var(--muted)}
+#styleTraits .attr.off span:first-child,#styleTraits .attr.off .v{color:var(--muted)}
+.goalfit{margin-top:6px;padding:6px 10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 6px 6px 0;font-size:13px}
+#playerAbout{padding:12px 16px;font-size:13px;color:var(--muted)}
+#playerAbout summary{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+#playerAbout[open] summary{margin-bottom:10px}
+.pnow{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.pnow b{color:var(--fg);font-weight:600}
+.pnow ul{margin:4px 0 0;padding-left:16px;line-height:1.4}
+.pdl{display:grid;grid-template-columns:72px minmax(0,1fr);margin:0;line-height:1.4}
+.pdl dt,.pdl dd{padding:6px 0;border-top:1px solid var(--line);margin:0}
+.pdl dt:first-of-type,.pdl dt:first-of-type+dd{border-top:0;padding-top:0}
+.pdl dt{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--fg);padding-top:8px}
+.pdl dt:first-of-type{padding-top:2px}
 #playerMatch b{color:var(--fg)}
 .foot{color:var(--muted);font-size:13px;max-width:80ch}
 .foot p{margin:.4em 0}
@@ -178,7 +191,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
     <div class="ctl" style="min-width:0">
       <div class="card ctl" id="playerCard">
         <div class="row"><label for="playerSearch" class="label">Start from an NBA player</label>
-          <input id="playerSearch" class="search" type="search" placeholder="Player name" autocomplete="off" aria-describedby="playerSource" aria-controls="playerHits"></div>
+          <input id="playerSearch" class="search" type="search" placeholder="Player name" autocomplete="off" aria-controls="playerHits"></div>
         <div class="phits" id="playerHits" role="list"></div>
         <div id="playerMatch" class="status" aria-live="polite"></div>
         <div id="styleBox" class="ctl" hidden>
@@ -187,14 +200,23 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <div class="row"><label for="styleSearch" class="status">Mix in another player's style</label>
             <input id="styleSearch" class="search" type="search" placeholder="Player name" autocomplete="off"></div>
           <div class="phits" id="styleHits" role="list"></div>
+          <p class="status" id="styleHead" style="margin:0;font-size:12px">Minimums for this build, out of its caps. Tap a name for the stats behind it.</p>
           <div id="styleTraits"></div>
           <button class="btn" id="stylePlan">Plan with this style</button>
-          <p class="status" id="styleNote" role="status" aria-live="polite" style="margin:0"></p>
-          <p class="status" style="margin:0;font-size:12px" id="styleAbout"></p>
         </div>
-        <p class="status" id="playerSource" style="margin:0;font-size:12px"></p>
       </div>
       <div class="card ctl" id="controls"></div>
+      <details class="card more" id="playerAbout"><summary>How NBA player starts work</summary>
+        <div id="playerAboutNow"></div>
+        <dl class="pdl">
+          <dt>Data</dt><dd id="playerSource"></dd>
+          <dt>Position</dt><dd>Combine position, else the NBA.com listing. With two options, the best height and weight fit; assists lean guards to PG.</dd>
+          <dt>Size</dt><dd>Clamped to the position's range; weight rounded to 5 lb.</dd>
+          <dt>Wingspan</dt><dd>Combine reach over height, kept within +0 to +5. Typical offset if never measured.</dd>
+          <dt>Body</dt><dd>Guessed from weight for height. Anomaly stays None.</dd>
+          <dt>Style</dt><dd id="styleAbout"></dd>
+        </dl>
+      </details>
     </div>
     <div class="ctl" style="min-width:0">
       <div class="card">
@@ -222,6 +244,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
   <section id="view-plan" role="tabpanel" aria-labelledby="tab-plan" tabindex="0" hidden>
     <div class="plan-head"><h2>Plan for this build</h2><button class="btn ghost" id="editProfile">Back: edit build</button></div>
     <p class="status" id="planProfile"></p>
+    <div id="planStyle" class="card notice" style="margin-bottom:14px" hidden><span role="status"></span><button class="btn ghost" id="planStyleBack" style="padding:5px 12px">Back to the style</button><button class="btn ghost" id="planStyleClear" style="padding:5px 12px">Remove style minimums</button></div>
     <div class="grid">
       <div class="card plan-side">
         <p>Pick badge goals. The plan meets them, then adds tiers while the predicted meter stays within 99.</p>
@@ -394,7 +417,7 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderControls();renderPlayerMatch();renderStyle();renderBadges(renderBoard());planChanged();}
+function update(){store.set("build",build);renderControls();renderPlayerMatch();renderStyle();renderBadges(renderBoard());planChanged();renderPlanStyle();}
 // Marker details: hover shows nothing on phones, so a tap (or Enter) on anything with data-tip shows its text.
 let tipTimer=0;
 function showTip(el){const tip=document.getElementById("tip");clearTimeout(tipTimer);if(!el){tip.hidden=true;return;}tip.textContent=el.dataset.tip;tip.hidden=false;tipTimer=setTimeout(()=>{tip.hidden=true;},6000);}
@@ -404,7 +427,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape")showTip(null
 // matched = the player the build was started from, the build it gave and its notes; the notes show while the build is unchanged.
 let matched=null;
 const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
-document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season: listed size from NBA.com, wingspan from the draft combine where measured. A starting point, not how the game would rate them.`;
+document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season. Size from NBA.com, wingspan from the draft combine. A starting point, not how the game rates them.`;
 const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
 function renderPlayerHits(){
   const hits=findPlayers(pSearch.value);
@@ -415,20 +438,35 @@ function renderPlayerHits(){
 pSearch.oninput=renderPlayerHits;
 pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
 function usePlayer(p,pos){
-  const m=matchPlayer(p,pos);matched={p,...m};build={...m.build};
+  // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
+  const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
   // A new body player also starts a new style mix; trying another position keeps the mix.
-  if(!pos){styleMix=playerStyle(p)?[[p.name,100]]:[];store.set("style",styleMix);document.getElementById("styleNote").textContent="";}
-  pSearch.value="";pHits.innerHTML="";clampBuild();update();
+  if(!pos){styleMix=playerStyle(p)?[[p.name,100]]:[];store.set("style",styleMix);}
+  pSearch.value="";pHits.innerHTML="";clampBuild();update();fitGoals();
 }
 const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+// After a player pick, badge goals above this build's predicted caps drop to the highest tier the caps reach, or go if
+// none; matched.goals keeps the earlier goals for Undo and the list of changes to show.
+function fitGoals(){
+  const base=matched.goals?matched.goals.before:{...picks},v=compute(build).v,next={},changes=[];
+  for(const [name,t] of Object.entries(base)){const b=BADGES.find(x=>x.name===name),have=tierOf(v,b);
+    if(have>=t)next[name]=t;else if(have){next[name]=have;changes.push(`${name} ${TIER[t]} → ${TIER[have]}`);}else changes.push(`${name} ${TIER[t]} removed`);}
+  matched.goals=changes.length?{before:base,changes}:null;
+  if(JSON.stringify(next)!==JSON.stringify(picks))setPicks(next);
+  renderPlayerMatch();
+}
+// The card shows only the player; what was clamped or guessed is in "How NBA player starts work" under the controls.
 function renderPlayerMatch(){
-  const el=document.getElementById("playerMatch");
-  if(!matched){el.innerHTML="";return;}
+  const el=document.getElementById("playerMatch"),now=document.getElementById("playerAboutNow");
+  if(!matched){el.innerHTML="";now.innerHTML="";return;}
   const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
-  if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;return;}
-  el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}<li>Anomaly left at None</li></ul>`
+  if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;now.innerHTML="";return;}
+  now.innerHTML=`<div class="pnow"><b>${esc(p.name)}</b><ul>${notes.map(n=>`<li>${esc(n[0].toUpperCase()+n.slice(1))}</li>`).join("")}</ul></div>`;
+  el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
+    +(matched.goals?`<div class="goalfit">Badge goals out of this build's reach: ${matched.goals.changes.map(esc).join(", ")}. <button class="btn ghost" style="padding:3px 10px" id="goalUndo">Undo</button></div>`:"")
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+  const u=el.querySelector("#goalUndo");if(u)u.onclick=()=>{const before=matched.goals.before;matched.goals=null;setPicks(before);renderPlayerMatch();};
 }
 // ---- NBA player style ----
 // styleMix = [[player name, weight 0..100], ...]: whose stats shape the style, blended by weight. Saved as ppc-style.
@@ -436,7 +474,7 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
   .slice(0,4).map(x=>[x[0],x[1]]):undefined;
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
-document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players), not how the game rates anyone: each score is the player's percentile against players at the same position. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat, so the plan leaves them to you.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat and are left to you.`;
 function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");
@@ -446,14 +484,17 @@ function renderStyle(){
   document.getElementById("styleSearch").disabled=styleMix.length>=STYLE_MAX;
   renderStyleTraits();
 }
+// The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
+function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);return caps;}
 function renderStyleTraits(){
   const el=document.getElementById("styleTraits"),total=styleMix.reduce((s,[,w])=>s+w,0);
   document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=total?Math.round(100*styleMix[+x.dataset.share][1]/total)+"%":"–";});
-  const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;
+  const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";return;}
-  el.innerHTML=Object.entries(sc).sort((a,b)=>b[1]-a[1]).map(([k,s])=>{const n=Math.round(100*s),M=STYLE_MAP[k];
-    const tip=`${NAMES[k]}: from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?". Only a hint: no public stat measures it directly":""}.`;
-    return `<div class="attr"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span></span><span class="v">${n}</span><span class="bar"><i style="width:${n}%;background:var(--accent)"></i></span></div>`;}).join("");
+  const caps=styleCaps(),t=styleTargets(sc,caps,build.pos);
+  el.innerHTML=Object.entries(sc).sort((a,b)=>t.targets[b[0]]-t.targets[a[0]]||b[1]-a[1]).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
+    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
+    return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();});
 document.getElementById("styleMix").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i===undefined)return;styleMix.splice(+i,1);store.set("style",styleMix);renderStyle();});
@@ -466,14 +507,32 @@ sSearch.oninput=()=>{const hits=findPlayers(sSearch.value,20).filter(p=>playerSt
 sSearch.onkeydown=e=>{if(e.key==="Enter")addStyle(findPlayers(sSearch.value,20).find(p=>playerStyle(p)&&!styleMix.some(([n])=>n===p.name)));};
 // Plan with this style: rating minimums for the style's attributes on this build (lower value where ±1), replacing
 // earlier minimums on those attributes; minimums on attributes the style doesn't score stay.
+// planStyle = the style whose minimums are in the plan: {mix, floors, build}. Saved as ppc-plan-style; it names the
+// style on the Plan tab and lets those minimums be removed together.
+const cleanPlanStyle=v=>v===null?null:isObject(v)&&cleanStyle(v.mix)?.length&&isObject(v.floors)&&cleanBuild(v.build)
+  ?{mix:cleanStyle(v.mix),floors:Object.fromEntries(Object.entries(v.floors).filter(([k,n])=>STYLE_MAP[k]&&validRating(n))),build:cleanBuild(v.build)}:undefined;
+let planStyle=store.get("plan-style",null,cleanPlanStyle);
+const mixWords=mix=>{const total=mix.reduce((s,[,w])=>s+w,0);return mix.filter(([,w])=>w>0).map(([n,w])=>`<b>${esc(n)}</b>${mix.length>1?` ${Math.round(100*w/total)}%`:""}`).join(", ");};
+function renderPlanStyle(){
+  const el=document.getElementById("planStyle");el.hidden=!planStyle;if(!planStyle)return;
+  const n=Object.keys(planStyle.floors).filter(k=>planFloors[k]!==undefined).length;
+  // Every style minimum removed by hand: the style no longer shapes the plan.
+  if(!n){planStyle=null;store.set("plan-style",null);el.hidden=true;return;}
+  el.querySelector("span").innerHTML=`${n} rating minimum${n===1?"":"s"} below come from the playing style of ${mixWords(planStyle.mix)}.`
+    +(sameBuild(planStyle.build,build)?"":` They were set for a different build: go back and plan with the style again to fit this one.`);
+}
 document.getElementById("stylePlan").onclick=()=>{
   const sc=currentStyle();if(!sc)return;
-  const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);
-  const t=styleTargets(sc,caps,build.pos);
+  const t=styleTargets(sc,styleCaps(),build.pos);
   for(const k of Object.keys(STYLE_MAP))delete planFloors[k];Object.assign(planFloors,t.floors);
-  savePlan();renderPlanFloors();renderPlanResult();
-  document.getElementById("styleNote").textContent=`Set ${Object.keys(t.floors).length} rating minimums in Plan (predicted meter cost ${t.cost} of ${t.budget} allowed for the style).`;
+  planStyle={mix:styleMix.map(x=>[...x]),floors:{...t.floors},build:{...build}};store.set("plan-style",planStyle);
+  savePlan();renderPlanFloors();renderPlanResult();renderPlanStyle();
   selectTab("plan");document.getElementById("tab-plan").focus();
+};
+document.getElementById("planStyleBack").onclick=()=>{selectTab("calc");document.getElementById("tab-calc").focus();document.getElementById("styleBox").scrollIntoView({block:"start",behavior:"smooth"});};
+document.getElementById("planStyleClear").onclick=()=>{
+  if(planStyle)for(const k of Object.keys(planStyle.floors))delete planFloors[k];
+  planStyle=null;store.set("plan-style",null);savePlan();renderPlanFloors();renderPlanResult();renderPlanStyle();
 };
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
@@ -692,9 +751,10 @@ function renderPlanFloors(){
   for(const k of MODEL.attrs){
     if(planFloors[k]===undefined)continue;
     const row=document.createElement("div");row.className="plan-floor";
-    row.innerHTML=`<label for="plan-floor-${k}">${NAMES[k]} <small class="status">min</small></label><input id="plan-floor-${k}" data-floor="${k}" type="number" min="25" max="99" step="1" value="${planFloors[k]===null?"":Number(planFloors[k])}" aria-label="Minimum ${NAMES[k]}"><button class="btn ghost" style="padding:7px" data-remove-floor="${k}" aria-label="Remove ${NAMES[k]} minimum">×</button>`;
+    row.innerHTML=`<label for="plan-floor-${k}">${NAMES[k]} <small class="status">min${planStyle&&planStyle.floors[k]!==undefined?" · style":""}</small></label><input id="plan-floor-${k}" data-floor="${k}" type="number" min="25" max="99" step="1" value="${planFloors[k]===null?"":Number(planFloors[k])}" aria-label="Minimum ${NAMES[k]}"><button class="btn ghost" style="padding:7px" data-remove-floor="${k}" aria-label="Remove ${NAMES[k]} minimum">×</button>`;
     el.appendChild(row);
   }
+  renderPlanStyle();
 }
 function renderPlanCeilings(){
   const el=document.getElementById("planCeilings");el.innerHTML="";
@@ -859,7 +919,7 @@ document.getElementById("share").onclick=async()=>{
   box.querySelector("span").textContent=`${copied?"Link copied.":"Copy this link."} It opens this build, your badge goals and rating limits on this step.`;
   input.focus();input.select();
 };
-for(const box of document.querySelectorAll(".notice"))box.querySelector("[data-close]").onclick=()=>{box.hidden=true;};
+for(const btn of document.querySelectorAll(".notice [data-close]"))btn.onclick=()=>{btn.closest(".notice").hidden=true;};
 window.addEventListener("hashchange",applyShare);
 clampBuild();update();renderPicker();renderLims();
 applyShare();

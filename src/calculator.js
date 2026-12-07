@@ -293,7 +293,8 @@ function blendStyles(mix){
 }
 // Rating minimums for a style on a build: target = 25 + (cap − 25) × score^p, with p raised from 1 until the linked
 // targets cost at most `share` of the build's meter budget, so the strongest traits keep the most; if even p = 12 costs
-// too much, all targets shrink toward 25. caps should be the lower of each ±1 pair. Minimums under `least` are dropped.
+// too much, all targets shrink toward 25. caps should be the lower of each ±1 pair. targets has every scored attribute;
+// floors drops those under `least`.
 const STYLE_FIT={share:0.9,least:40,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
 function styleTargets(scores,caps,pos){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
@@ -303,5 +304,5 @@ function styleTargets(scores,caps,pos){
   if(p!==undefined)t=make(p);
   else{p=STYLE_FIT.steps.at(-1);let lo=0,hi=1;for(let i=0;i<20;i++){const m=(lo+hi)/2;if(cost(make(p,m))<=budget)lo=m;else hi=m;}scale=lo;t=make(p,lo);}
   const floors=Object.fromEntries(Object.entries(t).filter(([,n])=>n>=STYLE_FIT.least));
-  return {floors,power:p,scale,cost:cost(t),budget};
+  return {floors,targets:t,power:p,scale,cost:cost(t),budget};
 }

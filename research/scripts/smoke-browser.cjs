@@ -373,31 +373,49 @@ async function main() {
       input.value = name.split(' ').at(-1).toLowerCase(); input.dispatchEvent(new Event('input'));
       const hits = $$('#playerHits .phit').map(b => b.textContent);
       click($$('#playerHits .phit').find(b => b.textContent.startsWith(name)));
-      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerMatch li').length, position: $('#s0v').textContent,
+      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerAboutNow li').length, cardNotes: $$('#playerMatch li').length, position: $('#s0v').textContent,
         saved: JSON.parse(localStorage.getItem('ppc-build')), hitsLeft: $$('#playerHits .phit').length };
-      click('#s3r'); const edited = $('#playerMatch').textContent;
+      click('#s3r'); const edited = $('#playerMatch').textContent, editedNotes = $$('#playerAboutNow li').length;
       input.value = 'zzzz nobody'; input.dispatchEvent(new Event('input'));
-      return { name, hits, matched, edited, none: $('#playerHits').textContent, source: $('#playerSource').textContent };`,
+      return { name, hits, matched, edited, editedNotes, none: $('#playerHits').textContent, source: $('#playerSource').textContent, about: $('#styleAbout').textContent };`,
     v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
-      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
+      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.cardNotes, 0); assert.equal(v.editedNotes, 0); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
-      assert.match(v.source, /players, 20\d\d-\d\d season/); });
+      assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
+
+    await step('picking a player fits badge goals to the new caps, with an undo', `
+      click('#tab-calc'); localStorage.setItem('ppc-picks', JSON.stringify({ 'Limitless Shooter': 3 }));
+      setPicks({ 'Limitless Shooter': 3, 'Quick Handles': 2 });
+      const big = PLAYERS.players.find(r => r[2] === 'C' && r[4] >= 84 && r[5] >= 270)[0], input = $('#playerSearch');
+      input.value = big; input.dispatchEvent(new Event('input'));
+      click($$('#playerHits .phit').find(b => b.textContent.startsWith(big)));
+      const fitted = { note: $('#playerMatch .goalfit')?.textContent || '', picks: JSON.parse(localStorage.getItem('ppc-picks')) };
+      click('#goalUndo');
+      return { fitted, undone: JSON.parse(localStorage.getItem('ppc-picks')), noteAfter: $$('#playerMatch .goalfit').length };`,
+    v => { assert.match(v.fitted.note, /out of this build's reach/); assert.notDeepEqual(v.fitted.picks, { 'Limitless Shooter': 3, 'Quick Handles': 2 });
+      assert.deepEqual(v.undone, { 'Limitless Shooter': 3, 'Quick Handles': 2 }); assert.equal(v.noteAfter, 0); });
 
     await step('a player playing style can be mixed with another and turned into plan minimums', `
       click('#tab-calc'); const input = $('#playerSearch');
       const styled = PLAYERS.players.filter(r => r[10]), first = styled[0][0], second = styled[1][0];
       input.value = first; input.dispatchEvent(new Event('input'));
       click($$('#playerHits .phit').find(b => b.textContent.startsWith(first)));
-      const one = { shown: !$('#styleBox').hidden, rows: $$('#styleMix .srow').length, traits: $$('#styleTraits .attr').length };
+      const one = { shown: !$('#styleBox').hidden, rows: $$('#styleMix .srow').length, traits: $$('#styleTraits .attr').length,
+        // each shown minimum is a rating at or under this build's cap, not a percentile
+        overCap: $$('#styleTraits .attr:not(.off)').filter(r => +r.querySelector('.v').textContent > +r.querySelector('.d').textContent.replace('/', '')).length };
       const s = $('#styleSearch'); s.value = second; s.dispatchEvent(new Event('input'));
       click($$('#styleHits .phit').find(b => b.textContent.startsWith(second)));
       const shares = $$('#styleMix [data-share]').map(x => x.textContent);
       click('#stylePlan');
       return { one, shares, saved: JSON.parse(localStorage.getItem('ppc-style')), tab: $('[aria-selected="true"]').id,
-        floors: $$('#planFloors input').length, note: $('#styleNote').textContent };`,
+        floors: $$('#planFloors input').length, styleRows: $$('#planFloors small').filter(x => /style/.test(x.textContent)).length,
+        banner: !$('#planStyle').hidden && $('#planStyle span').textContent,
+        cleared: (click('#planStyleClear'), { hidden: $('#planStyle').hidden, floors: $$('#planFloors input').length, saved: localStorage.getItem('ppc-plan-style') }) };`,
     v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 16);
       assert.deepEqual(v.shares, ['67%', '33%']); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
-      assert.ok(v.floors > 0); assert.match(v.note, /Set \d+ rating minimums/); });
+      assert.equal(v.one.overCap, 0); assert.ok(v.floors > 0); assert.equal(v.styleRows, v.floors);
+      assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));
+      assert.ok(v.cleared.hidden); assert.equal(v.cleared.floors, 0); assert.equal(v.cleared.saved, 'null'); });
 
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
