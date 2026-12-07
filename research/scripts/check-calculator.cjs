@@ -179,3 +179,32 @@ console.log(`Badge Finder ranking matches a full sort over all ${everyBuild.leng
 assert.equal(esc(`Catch & Pop <b>"x"</b> 'y'`), 'Catch &amp; Pop &lt;b&gt;&quot;x&quot;&lt;/b&gt; &#39;y&#39;');
 const { num } = fixture;
 assert.deepEqual([0, 15, 999, 1000, 45000, 1234567].map(num), ['0', '15', '999', '1,000', '45,000', '1,234,567']);
+
+// ---- NBA player match ----
+// Every bundled player maps to a legal profile, and notes explain each clamp.
+const { PLAYERS, matchPlayer, findPlayers, playerRow, POSN } = fixture;
+assert.ok(PLAYERS.players.length > 300, 'src/players.json should list the current NBA players');
+const legal = b => POSN[b.pos] && b.H >= RANGE[b.pos].h[0] && b.H <= RANGE[b.pos].h[1] && b.WS >= b.H && b.WS <= b.H + 5 &&
+  b.W >= RANGE[b.pos].w[0] && b.W <= RANGE[b.pos].w[1] && b.W % 5 === 0 && ANOM_BY_POS[b.pos].includes(b.A) && BODY.includes(b.B);
+for (const r of PLAYERS.players) {
+  const p = playerRow(r), m = matchPlayer(p);
+  assert.ok(legal(m.build), `${p.name} -> ${JSON.stringify(m.build)}`);
+  assert.equal(m.build.pos, m.positions[0]);
+  if (m.build.H !== p.H) assert.ok(m.notes.some(n => n.startsWith('height')), `${p.name}: height clamp needs a note`);
+  for (const pos of m.positions) assert.ok(legal(matchPlayer(p, pos).build), `${p.name} as ${pos}`);
+}
+// Fixed cases, independent of the fetched data.
+const nba = (o) => ({ name: 'Test', team: 'TST', pos: 'G', combinePos: '', H: 75, W: 190, wing: 4, pts: 10, reb: 4, ast: 2, ...o });
+assert.equal(matchPlayer(nba({ H: 73, ast: 8 })).build.pos, 'PG');
+assert.equal(matchPlayer(nba({ H: 78, W: 210, ast: 2 })).build.pos, 'SG');
+assert.equal(matchPlayer(nba({ combinePos: 'SG', H: 74 })).build.pos, 'SG');
+const tall = matchPlayer(nba({ pos: 'C', H: 89, W: 235, wing: 8 }));
+assert.deepEqual([tall.build.pos, tall.build.H, tall.build.WS, tall.build.W, tall.build.A], ['C', 87, 92, 245, 'None']);
+assert.ok(tall.notes.some(n => n.includes('above')) && tall.notes.some(n => n.includes('+0 to +5')));
+assert.equal(matchPlayer(nba({ wing: -1.5 })).build.WS, 75);
+assert.ok(matchPlayer(nba({ wing: null })).notes.some(n => n.includes('no combine wingspan')));
+assert.equal(matchPlayer(nba({ pos: 'F-C' }), 'C').build.pos, 'C');
+assert.equal(findPlayers('').length, 0);
+const anyone = playerRow(PLAYERS.players[0]);
+assert.ok(findPlayers(anyone.name.toUpperCase()).some(p => p.name === anyone.name));
+console.log(`NBA player match: all ${PLAYERS.players.length} players give legal profiles: PASS`);

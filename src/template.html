@@ -37,6 +37,13 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4vw,40px);let
 .tabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:4px}
 .tabs button{font:600 15px var(--display);letter-spacing:.08em;text-transform:uppercase;border:0;background:transparent;color:var(--muted);padding:8px 16px;border-radius:7px;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.tabs .num{display:inline-grid;place-items:center;width:1.4em;height:1.4em;margin-right:4px;border-radius:50%;border:1px solid currentColor;font-size:12px;letter-spacing:0;vertical-align:1px}
+.notice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-color:var(--accent)}
+.notice>span{flex:1 1 260px}
+.notice input{flex:1 1 320px;min-width:0;padding:7px 10px}
+.notice .x{height:32px;width:32px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:18px;cursor:pointer}
+#goalCheck{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+#goalCheck .chips{margin:0}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -79,9 +86,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 /* Tier names in the game's colours: Bronze, Silver, Gold, Diamond, Amethyst */
 .tn{display:inline-block;font:600 12px var(--body);line-height:1.45;padding:0 6px;border-radius:4px;color:#fff;background:var(--tc,var(--t0));white-space:nowrap;vertical-align:1px}
 .tierpick{display:flex;gap:3px}
-.tierpick button{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:600 13px var(--display);cursor:pointer}
-.tierpick button.sel{background:var(--tc);border-color:var(--tc);color:#fff}
-.tierpick button.in{border-color:var(--tc);color:var(--fg)}
+.tierpick>*{display:inline-grid;place-items:center;position:relative;width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:600 13px var(--display);cursor:pointer}
+.tierpick>.sel{background:var(--tc);border-color:var(--tc);color:#fff}
+.tierpick>.in{border-color:var(--tc);color:var(--fg)}
+/* Optimizer: tiers above this profile's limits stay pickable (the goals are shared) but look out of reach */
+.tierpick>.over{border-style:dashed;opacity:.55}
+/* Optimizer: the tier the plan reaches gets a dot */
+.tierpick>.planned::after{content:"";position:absolute;bottom:2px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.tierpick>.planned:not(.sel){border-color:var(--tc);color:var(--fg)}
+.key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 12px}
+.key .tierpick>*{cursor:default}
+.more summary{cursor:pointer}
+.more p{margin:.5em 0 0}
+.search{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--fg)}
 .opts{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
 .btn{font:600 15px var(--display);letter-spacing:.1em;text-transform:uppercase;border:0;border-radius:8px;padding:10px 18px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
@@ -98,6 +115,13 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #searchState,#filterState{margin:0 0 8px;color:var(--warn)}
 #searchSummary{margin:0 0 12px;overflow-wrap:anywhere}
 #capStatus{margin:0 0 10px}
+.phits{display:grid;gap:4px}
+.phits:empty{display:none}
+.phit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.phit:hover{border-color:var(--accent)}
+.phit small{color:var(--muted);font-size:12px;white-space:nowrap}
+#playerMatch ul{margin:4px 0 0;padding-left:18px}
+#playerMatch b{color:var(--fg)}
 .foot{color:var(--muted);font-size:13px;max-width:80ch}
 .foot p{margin:.4em 0}
 .lim{display:grid;grid-template-columns:minmax(0,1fr) auto 64px 34px;gap:6px;align-items:center}
@@ -114,9 +138,6 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .plan-side{display:grid;gap:14px}
 .plan-side p{margin:0}
 .plan-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
-.plan-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.plan-pick select{max-width:150px;min-height:40px}
-.plan-pick small{grid-column:1/-1;color:var(--muted)}
 .plan-floor{display:grid;grid-template-columns:minmax(0,1fr) 64px 36px;align-items:center;gap:6px}
 .plan-side select{max-width:100%}
 .plan-floor input{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--fg);font:inherit}
@@ -139,59 +160,72 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
       <h1>Player Profile Calculator</h1>
     </div>
     <div class="tabs" role="tablist" aria-label="Builder tools">
-      <button role="tab" id="tab-calc" aria-selected="true" aria-controls="view-calc" tabindex="0">Calculator</button>
-      <button role="tab" id="tab-plan" aria-selected="false" aria-controls="view-plan" tabindex="-1">Optimizer</button>
-      <button role="tab" id="tab-find" aria-selected="false" aria-controls="view-find" tabindex="-1">Badge Finder</button>
+      <button role="tab" id="tab-find" aria-selected="false" aria-controls="view-find" tabindex="-1"><span class="num">1</span> Goals</button>
+      <button role="tab" id="tab-calc" aria-selected="true" aria-controls="view-calc" tabindex="0"><span class="num">2</span> Build</button>
+      <button role="tab" id="tab-plan" aria-selected="false" aria-controls="view-plan" tabindex="-1"><span class="num">3</span> Plan</button>
     </div>
+    <button class="btn ghost" id="share">Share link</button>
   </header>
+  <div id="shareBox" class="card notice" hidden><span role="status"></span><input readonly aria-label="Share link" class="search"><button class="x" aria-label="Close" data-close>×</button></div>
+  <div id="shareNote" class="card notice" hidden><span role="status"></span><button class="btn ghost" id="shareUndo" style="padding:5px 12px">Undo</button><button class="x" aria-label="Close" data-close>×</button></div>
 
   <section id="view-calc" class="grid" role="tabpanel" aria-labelledby="tab-calc" tabindex="0">
-    <div class="card ctl" id="controls"></div>
+    <div class="ctl" style="min-width:0">
+      <div class="card ctl" id="playerCard">
+        <div class="row"><label for="playerSearch" class="label">Start from an NBA player</label>
+          <input id="playerSearch" class="search" type="search" placeholder="Player name" autocomplete="off" aria-describedby="playerSource" aria-controls="playerHits"></div>
+        <div class="phits" id="playerHits" role="list"></div>
+        <div id="playerMatch" class="status" aria-live="polite"></div>
+        <p class="status" id="playerSource" style="margin:0;font-size:12px"></p>
+      </div>
+      <div class="card ctl" id="controls"></div>
+    </div>
     <div class="ctl" style="min-width:0">
       <div class="card">
         <h2 class="label" style="margin-top:0">Predicted maximum caps</h2>
         <p class="status" id="capStatus" aria-live="polite"></p>
         <div class="legend">
-          <span><span class="up">+3</span> / <span class="dn">−3</span> change vs the position's base, like the in-game number</span>
-          <span><span class="est">dotted</span> estimate: this build is outside what the recordings covered</span>
-          <span><span class="pm" style="margin-left:0">±1</span> on a rounding edge: the game may show 1 more or less</span>
-          <span>Tap or click a marked name for details.</span>
+          <span><span class="up">+3</span>/<span class="dn">−3</span> vs position base</span>
+          <span><span class="pm" style="margin-left:0">±1</span> game may show 1 more or less</span>
+          <span><span class="est">dotted</span> estimate</span>
+          <span>Tap a mark for details</span>
         </div>
         <div class="board" id="board"></div>
       </div>
       <div class="card">
-        <div class="opts" style="justify-content:space-between;margin-bottom:10px">
-          <div><div class="label">Potential badge eligibility at these caps</div><span class="status">Bronze, Silver, Gold, Diamond, Amethyst. "Dunk" counts Driving or Standing Dunk, whichever is higher.</span></div>
-          <label class="status"><input type="checkbox" id="showAll"> Show locked badges</label>
+        <div class="opts" style="justify-content:space-between;margin-bottom:12px">
+          <div class="label">Badges these caps could reach</div>
+          <div class="opts"><label class="status"><input type="checkbox" id="showAll"> Show locked badges</label><button class="btn" id="openPlan">Next: plan this build</button></div>
         </div>
-        <div class="opts" style="margin-bottom:12px"><button class="btn" id="openPlan">Optimize this profile</button></div>
+        <div id="goalCheck"></div>
         <div class="badges" id="badgeList"></div>
       </div>
     </div>
   </section>
 
   <section id="view-plan" role="tabpanel" aria-labelledby="tab-plan" tabindex="0" hidden>
-    <div class="plan-head"><h2>Badge threshold optimizer</h2><button class="btn ghost" id="editProfile">Edit physical profile</button></div>
+    <div class="plan-head"><h2>Plan for this build</h2><button class="btn ghost" id="editProfile">Back: edit build</button></div>
     <p class="status" id="planProfile"></p>
     <div class="grid">
       <div class="card plan-side">
-        <p>Choose minimum badge tiers. Meet those requirements first, then improve badge tiers while the predicted meter stays within 99.</p>
-        <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
-        <label class="status"><input type="checkbox" id="planImprove" checked> Improve badges after meeting minimums</label>
-        <p class="status">The improvement step adds as many badge tiers as the meter allows. It counts tiers, not which badges matter to you, so it may lower a rating you care about to fit several cheap tiers, and adding one target can move other ratings a lot (one test: adding Rim Saver dropped Driving Layup to 25). Add a minimum for every rating you need.</p>
-        <p class="status">Meter model (fitted to in-game readings on six builds, two of them PGs, and twelve variants of an SG): each point costs 1 up to 89 and 3 from 90. How fast the Player Upgrade meter fills depends on the build: the higher its caps add up, the slower it fills, so the total that reaches 99 differs (914 on a 6'5 SG, 1055 on a 6'6 Bulky PG). The plan uses a limit predicted for this profile, a little under where the tested builds stopped. Check the meter in the game before relying on a plan near the limit.</p>
-        <div class="opts"><button class="btn ghost" id="planImport">Use Finder badge picks</button><button class="btn ghost" id="planMax">Highest available tiers</button><button class="btn ghost" id="planClear">Clear targets</button></div>
-        <div class="label">Attribute minimums and maximums</div>
-        <p class="status">Set a minimum you need or a maximum you do not want to exceed. Set both to the same number to lock a rating.</p>
-        <div class="row"><label for="planFloorAttr" class="label">Attribute</label><select id="planFloorAttr"></select><div class="opts"><button class="btn ghost" id="planAddFloor">Add minimum</button><button class="btn ghost" id="planAddCeiling">Add maximum</button></div></div>
-        <div id="planFloors" class="ctl"></div>
-        <div id="planCeilings" class="ctl"></div>
+        <p>Pick badge goals. The plan meets them, then adds tiers while the predicted meter stays within 99.</p>
         <p class="status" id="planStatus" role="status" aria-live="polite"></p>
         <button class="btn" id="planJump" disabled>View attribute plan</button>
-        <p class="status">Predicted: within ±1 of the meter on every tested build, but untested on most profiles. The plan includes the game's rating links: raising some ratings pulls others up (Driving Dunk keeps Vertical within 20, Mid-Range Shot keeps Three-Point and Moving Shot within 30), and those pulled ratings are counted in the cost. Links were measured on one profile.</p>
+        <div class="opts"><button class="btn ghost" id="planMax">Highest available tiers</button><button class="btn ghost" id="planClear">Clear badge goals</button></div>
+        <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
+        <label class="status"><input type="checkbox" id="planImprove" checked> Add extra tiers after the goals (may lower ratings without a minimum)</label>
+        <div class="row"><label for="planFloorAttr" class="label">Rating minimums and maximums</label><select id="planFloorAttr"></select><div class="opts"><button class="btn ghost" id="planAddFloor">Add minimum</button><button class="btn ghost" id="planAddCeiling">Add maximum</button></div></div>
+        <div id="planFloors" class="ctl"></div>
+        <div id="planCeilings" class="ctl"></div>
+        <details class="status more"><summary>Predicted, unverified on most builds. How it works</summary>
+          <p>Extra tiers: the improvement step counts tiers, not which badges matter to you, so it may lower a rating you care about to fit several cheap tiers (one test: adding Rim Saver dropped Driving Layup to 25). Add a minimum for every rating you need; set a minimum and maximum to the same number to lock a rating.</p>
+          <p>Meter: each point costs 1 up to 89 and 3 from 90. How fast the meter fills depends on the build (914 total on a 6'5 SG, 1055 on a 6'6 Bulky PG). The model was fitted on six builds and twelve SG variants and is within ±1 on every tested build, but untested on most profiles; the plan stays a little under where tested builds stopped. Check the meter in the game before relying on a plan near the limit.</p>
+          <p>Rating links: raising some ratings pulls others up (Driving Dunk keeps Vertical within 20, Mid-Range Shot keeps Three-Point and Moving Shot within 30). Pulled ratings are counted in the cost. Links were measured on one profile.</p>
+        </details>
       </div>
       <div class="card">
-        <div class="row" style="margin-bottom:12px"><label for="planFilter" class="label">Find a badge</label><input id="planFilter" type="search" placeholder="Badge name" style="font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--fg)"></div>
+        <div class="row" style="margin-bottom:8px"><label for="planFilter" class="label">Find a badge</label><input id="planFilter" class="search" type="search" placeholder="Badge name"></div>
+        <p class="status key"><span class="tierpick"><span class="sel" style="--tc:var(--t3)">G</span></span> goal <span class="tierpick"><span class="planned" style="--tc:var(--t3)">G</span></span> plan reaches <span class="tierpick"><span class="over" style="--tc:var(--t3)">G</span></span> above this profile's limits</p>
         <div id="planTargets" class="plan-picks"></div><p class="status" id="planFilterEmpty" hidden>No matching badges.</p>
       </div>
     </div>
@@ -209,34 +243,37 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="row"><span class="label">Attribute limits</span>
           <div class="lims" id="lims"></div>
           <div class="opts"><button class="btn ghost" id="addLim" style="padding:7px 12px">+ Add limit</button></div>
-          <span class="status" style="font-size:12px">"At least" / "at most" drop builds outside the limit. "Highest" / "lowest" rank the builds that remain.</span></div>
-        <p class="status" style="margin:0">Searches predicted caps across physical profiles: the heights and wingspans above (wingspan is always height to height+5"), weights in 5 lb steps, body types, and the anomalies that position can pick. Limits apply to caps, not allocated ratings.</p>
-        <div class="opts"><button class="btn" id="run">Find builds</button><button class="btn ghost" id="clear">Clear picks</button></div>
+          <span class="status" style="font-size:12px">On predicted caps. "At least"/"at most" filter; "highest"/"lowest" rank.</span></div>
+        <div class="opts"><button class="btn" id="run">Find builds</button><button class="btn ghost" id="clear">Clear badge goals</button></div>
         <p id="filterState" role="status" aria-live="polite"></p>
         <div class="status" id="pickSummary"></div>
       </div>
       <div class="card" style="min-width:0">
-        <div class="label" style="margin-bottom:8px">Pick the minimum tier for each badge you want</div>
-        <div class="badges" id="picker"></div>
+        <div class="label" style="margin-bottom:8px">Badge goals <span style="text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400">· minimum tier, shared with the Optimizer</span></div>
+        <div class="row" style="margin-bottom:12px"><label for="findFilter" class="label">Find a badge</label><input id="findFilter" class="search" type="search" placeholder="Badge name"></div>
+        <div class="badges" id="picker"></div><p class="status" id="findFilterEmpty" hidden>No matching badges.</p>
       </div>
     </div>
     <div class="card" id="resultCard" style="margin-top:18px">
       <p id="searchState" role="status" aria-live="polite"></p>
       <p class="status" id="searchSummary"></p>
-      <div class="label" id="resTitle" style="margin-bottom:10px">Results</div>
+      <div class="label" id="resTitle" style="margin-bottom:4px">Results</div>
+      <p class="status" style="margin:0 0 10px">Every weight, body type and anomaly is searched. Caps are predicted; a 99 OVR allocation is unverified.</p>
       <div class="results" id="results"></div>
     </div>
   </section>
 
-  <div class="foot">
-    <p><strong>How it works.</strong> FINAL = base + height effect + wingspan-over-height effect + weight effect + body type + anomaly, rounded once and capped at 99. Each position has its own base row, height slope and anomaly values. Built from 5,110 recorded values, including one-setting-at-a-time sweeps read straight from the game: 4,939 of them (96.7%) match exactly and nearly all the rest are off by 1. Height, wingspan and weight limits, body types and each position's anomaly list are the game's real options.</p>
+  <details class="foot more">
+    <summary>How it works, and what is unverified</summary>
+    <p> FINAL = base + height effect + wingspan-over-height effect + weight effect + body type + anomaly, rounded once and capped at 99. Each position has its own base row, height slope and anomaly values. Built from 5,110 recorded values, including one-setting-at-a-time sweeps read straight from the game: 4,939 of them (96.7%) match exactly and nearly all the rest are off by 1. Height, wingspan and weight limits, body types and each position's anomaly list are the game's real options.</p>
     <p>Badge names and thresholds come from a community badge sheet, corrected where the game's own badge descriptions or in-game tests differ. Most higher tiers are still unverified. Bronze, Silver, Gold, Diamond and Amethyst are its five rows in order. Where a rule says "/" or "or", any one option counts. "Dunk" (Alley-Oop and Traffic Finisher) counts Driving or Standing Dunk, whichever is higher; in game either one met their lower tiers (Alley-Oop Bronze and Silver, Traffic Bronze), and the higher tiers are assumed to work the same way. High Flyer needs Driving Dunk; Putback Finisher lists both.</p>
-  </div>
+  </details>
 </div>
 <div id="tip" class="tip" role="status" aria-live="polite" hidden></div>
 
 <script>
 const MODEL = /*MODEL*/;
+const PLAYERS = /*PLAYERS*/;
 /*PLANNER*/
 /*CALCULATOR*/
 
@@ -252,7 +289,14 @@ const cleanBuild=b=>isObject(b)&&POSN[b.pos]&&[b.H,b.WS,b.W].every(Number.isInte
 const cleanPicks=p=>isObject(p)?Object.fromEntries(Object.entries(p).filter(([name,t])=>BADGES.some(b=>b.name===name)&&Number.isInteger(t)&&t>=1&&t<=5)):undefined;
 const cleanBool=v=>typeof v==="boolean"?v:undefined;
 let build=store.get("build",{pos:"PG",H:74,WS:76,W:180,A:"None",B:"Normal"},cleanBuild);
+// Badge goals: one list shared by the Badge Finder and the Optimizer.
 let picks=store.get("picks",{"Limitless Shooter":3,"Quick Handles":2},cleanPicks);
+// The Optimizer used to keep its own targets ("plan-picks"). They join the shared list once, at the higher tier,
+// and replace the default picks if the Finder list was never saved.
+{const old=store.get("plan-picks",null,cleanPicks);
+  if(old&&Object.keys(old).length){if(store.get("picks",null,cleanPicks)===null)picks={};
+    for(const [name,t] of Object.entries(old))picks[name]=Math.max(picks[name]||0,t);store.set("picks",picks);}
+  try{localStorage.removeItem("ppc-plan-picks")}catch(e){}}
 // The old "Dunk" setting is gone: "Dunk" always counts whichever of Driving or Standing Dunk is higher.
 try{localStorage.removeItem("ppc-dunk")}catch(e){}
 // A tier number shown by name and colour; tierWord is the plain-text form.
@@ -297,7 +341,7 @@ function renderControls(){
 function renderBoard(){
   const res=compute(build),{v,est,alt}=res,P=MODEL.positions[build.pos];const el=document.getElementById("board");el.innerHTML="";
   const edgeCount=Object.keys(alt).length, estimatedCount=Object.values(est).filter(Boolean).length;
-  document.getElementById("capStatus").textContent=`All 22 caps are predicted. ${edgeCount} ${edgeCount===1?"has":"have"} a rounding-edge flag (±1); ${estimatedCount} ${estimatedCount===1?"uses":"use"} effects outside the recorded coverage. Unflagged caps are not verified exact values.`;
+  document.getElementById("capStatus").textContent=`Predicted, not verified in game · ${edgeCount} marked ±1${estimatedCount?` · ${estimatedCount} estimated`:""}`;
   GROUPS.forEach(([title,cat,keys])=>{
     const g=document.createElement("div");g.className="grp";g.style.setProperty("--cat",`var(--${cat})`);
     g.innerHTML=`<h3 style="color:var(--${cat})">${title}</h3>`+keys.map(k=>{
@@ -310,7 +354,17 @@ function renderBoard(){
   });
   return res;
 }
+// Build step: how far these caps get toward each badge goal. A goal met only through a ±1 value is marked.
+function renderGoalCheck(res){
+  const el=document.getElementById("goalCheck"),want=Object.entries(picks).map(([n,t])=>[BADGES.find(b=>b.name===n),t]),va={...res.v,...res.alt};
+  if(!want.length){el.innerHTML=`<span class="status">No badge goals yet.</span><button class="btn ghost" style="padding:5px 12px" data-go="find">Pick goals</button>`;return;}
+  const met=want.filter(([b,t])=>tierOf(res.v,b)>=t).length;
+  el.innerHTML=`<span class="label">Goals: ${met} of ${want.length} within these caps</span><span class="chips">${want.map(([b,t])=>{const have=tierOf(res.v,b),edge=have>=t&&tierOf(va,b)<t;
+    return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${b.cat})">${esc(b.name)} ${tierTag(have)}${have>=t?"":" need "+TIER[t]}${edge?" · borderline":""}</span>`;}).join("")}</span><button class="btn ghost" style="padding:5px 12px" data-go="find">Edit goals</button>`;
+}
+document.getElementById("goalCheck").addEventListener("click",event=>{const t=event.target.dataset.go;if(t){selectTab(t);document.getElementById("tab-"+t).focus();}});
 function renderBadges(res){
+  renderGoalCheck(res);
   const v=res.v, va={...res.v,...res.alt};
   const all=document.getElementById("showAll").checked;const el=document.getElementById("badgeList");el.innerHTML="";
   for(const c of Object.keys(CAT)){
@@ -324,12 +378,40 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderControls();renderBadges(renderBoard());planChanged();}
+function update(){store.set("build",build);renderControls();renderPlayerMatch();renderBadges(renderBoard());planChanged();}
 // Marker details: hover shows nothing on phones, so a tap (or Enter) on anything with data-tip shows its text.
 let tipTimer=0;
 function showTip(el){const tip=document.getElementById("tip");clearTimeout(tipTimer);if(!el){tip.hidden=true;return;}tip.textContent=el.dataset.tip;tip.hidden=false;tipTimer=setTimeout(()=>{tip.hidden=true;},6000);}
 document.addEventListener("click",event=>showTip(event.target.closest("[data-tip]")));
 document.addEventListener("keydown",event=>{if(event.key==="Escape")showTip(null);else if(event.key==="Enter"&&event.target.dataset?.tip)showTip(event.target);});
+// ---- NBA player match ----
+// matched = the player the build was started from, the build it gave and its notes; the notes show while the build is unchanged.
+let matched=null;
+const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
+document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season: listed size from NBA.com, wingspan from the draft combine where measured. A starting point, not how the game would rate them.`;
+const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
+function renderPlayerHits(){
+  const hits=findPlayers(pSearch.value);
+  pHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
+    +(pSearch.value.trim()&&!hits.length?`<span class="status">No current NBA player matches.</span>`:"");
+  pHits.onclick=e=>{const b=e.target.closest(".phit");if(b)usePlayer(hits[+b.dataset.i]);};
+}
+pSearch.oninput=renderPlayerHits;
+pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+function usePlayer(p,pos){
+  const m=matchPlayer(p,pos);matched={p,...m};build={...m.build};
+  pSearch.value="";pHits.innerHTML="";clampBuild();update();
+}
+const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+function renderPlayerMatch(){
+  const el=document.getElementById("playerMatch");
+  if(!matched){el.innerHTML="";return;}
+  const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
+  if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;return;}
+  el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}<li>Anomaly left at None</li></ul>`
+    +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
+  el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+}
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
 
@@ -351,23 +433,49 @@ for(const [id,k,end,[lo,hi]] of sizeSel){
 }
 const sizeRange=()=>({h:[size.h[0]??0,size.h[1]??999],ws:[size.ws[0]??0,size.ws[1]??999]});
 const rangeText=(name,[lo,hi])=>lo===null&&hi===null?"":lo!==null&&hi!==null?`${name} ${ft(lo)}–${ft(hi)}`:lo!==null?`${name} ${ft(lo)} or more`:`${name} up to ${ft(hi)}`;
-function renderPicker(){
-  const el=document.getElementById("picker");el.innerHTML="";
+// The badge goal picker, drawn in the Finder (#picker) and the Optimizer (#planTargets) from the same picks.
+// limits (Optimizer only): the profile's allowed ratings; tiers above them are marked, and each row gets a note.
+function goalPicker(el,limits){
+  el.innerHTML="";
   for(const c of Object.keys(CAT)){
     const box=document.createElement("div");box.className="grp bcat";box.style.setProperty("--cat",`var(--${c})`);
     box.innerHTML=`<h3 style="color:var(--${c})">${CAT[c][0]}</h3>`;
-    BADGES.filter(b=>b.cat===c).forEach(b=>{
-      const r=document.createElement("div");r.className="brow";const sel=picks[b.name]||0;
-      r.innerHTML=`<span class="nm">${esc(b.name)}</span><span class="tierpick">${[1,2,3,4,5].map(i=>`<button aria-label="${esc(b.name)} ${TIER[i]}" aria-pressed="${i===sel}" title="${TIER[i]}: ${esc(b.tiers[i-1].map(a=>a.map(([k,n])=>n+" "+lbl(k)).join(" & ")).join("  or  "))}" style="--tc:var(--t${i})" class="${i===sel?"sel":i<sel?"in":""}">${TIER[i][0]}</button>`).join("")}</span>`;
-      r.querySelectorAll("button").forEach((btn,i)=>btn.onclick=()=>{if(picks[b.name]===i+1)delete picks[b.name];else picks[b.name]=i+1;store.set("picks",picks);renderPicker();markSearchChanged();});
+    for(const b of BADGES){
+      if(b.cat!==c)continue;
+      const sel=picks[b.name]||0,max=limits?tierOf(limits,b):5;
+      const r=document.createElement("div");r.className="brow";r.dataset.badge=b.name;
+      r.innerHTML=`<span class="nm">${esc(b.name)}</span><span class="tierpick">${[1,2,3,4,5].map(i=>`<button data-tier="${i}" aria-label="${esc(b.name)} ${TIER[i]}" aria-pressed="${i===sel}" title="${TIER[i]}: ${esc(b.tiers[i-1].map(a=>a.map(([k,n])=>n+" "+lbl(k)).join(" & ")).join("  or  "))}${i>max?" (above this profile's limits)":""}" style="--tc:var(--t${i})" class="${i===sel?"sel":i<sel?"in":""}${i>max?" over":""}">${TIER[i][0]}</button>`).join("")}</span>`;
       box.appendChild(r);
-    });
+    }
     el.appendChild(box);
   }
+}
+// Show only the badges whose name contains the search text; hide empty categories.
+function filterBadges(inputId,listId,emptyId){
+  const query=document.getElementById(inputId).value.trim().toLowerCase();let visible=0;
+  document.querySelectorAll(`#${listId} .grp`).forEach(group=>{
+    let count=0;group.querySelectorAll(".brow").forEach(row=>{row.hidden=!row.dataset.badge.toLowerCase().includes(query);if(!row.hidden)count++;});
+    group.hidden=!count;visible+=count;
+  });
+  document.getElementById(emptyId).hidden=visible>0;
+}
+function renderPicker(){
+  goalPicker(document.getElementById("picker"));filterBadges("findFilter","picker","findFilterEmpty");
   const n=Object.keys(picks).length;
   document.getElementById("pickSummary").textContent=n?`${n} badge${n>1?"s":""} picked: `+Object.entries(picks).map(([k,t])=>`${k} ${TIER[t]}+`).join(", "):"No badges picked yet.";
 }
-document.getElementById("clear").onclick=()=>{picks={};store.set("picks",picks);renderPicker();markSearchChanged();};
+// Every change to the goals goes through here so both tabs stay in step.
+function setPicks(next){picks=next;store.set("picks",picks);renderPicker();renderGoalCheck(compute(build));markSearchChanged();planChanged();}
+for(const id of ["picker","planTargets"])document.getElementById(id).addEventListener("click",event=>{
+  const btn=event.target.closest("button[data-tier]");if(!btn)return;
+  const name=btn.closest("[data-badge]").dataset.badge,t=+btn.dataset.tier,next={...picks};
+  if(next[name]===t)delete next[name];else next[name]=t;
+  setPicks(next);
+  // Redrawing replaced the button; keep keyboard focus on its replacement.
+  [...document.querySelectorAll(`#${id} [data-badge]`)].find(row=>row.dataset.badge===name)?.querySelector(`button[data-tier="${t}"]`).focus();
+});
+document.getElementById("findFilter").oninput=()=>filterBadges("findFilter","picker","findFilterEmpty");
+document.getElementById("clear").onclick=()=>setPicks({});
 // ---- attribute limits: [attr, op, value]; op = min | max | hi | lo ----
 const OPS=[["min","At least"],["max","At most"],["hi","Highest"],["lo","Lowest"]];
 const cleanLims=l=>Array.isArray(l)?l.filter(x=>Array.isArray(x)&&MODEL.attrs.includes(x[0])&&OPS.some(([o])=>o===x[1])&&validRating(x[2])).map(([k,o,n])=>[k,o,n]):undefined;
@@ -462,9 +570,9 @@ async function runFinder(){
       +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]}${r.alt[k]!==undefined?" ±1":""}</span>`).join("");
     const others=BADGES.filter(bd=>!picks[bd.name]&&tierOf(r.v,bd)>0).length;
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
-      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${r.short?`Predicted caps fall short of the requested badge thresholds by ${r.short} rating points in total. `:""}Potential eligibility for ${others} other badge${others===1?"":"s"}. All caps predicted; ${Object.keys(r.alt).length} rounding-edge flags (±1); ${r.estN} outside recorded coverage.${r.bord?" A requested threshold could fail at a neighboring cap value.":""} 99 OVR allocation unverified.</div></div>
-      <button class="btn ghost">Open</button>`;
-    d.querySelector("button").onclick=()=>{build={...r.b};update();selectTab("calc");document.getElementById("tab-calc").focus();window.scrollTo({top:0,behavior:"smooth"});};
+      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`+${others} other badge${others===1?"":"s"}`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
+      <div class="opts" style="gap:6px"><button class="btn" data-open="plan">Plan this build</button><button class="btn ghost" data-open="calc">View caps</button></div>`;
+    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};update();selectTab(t);document.getElementById("tab-"+t).focus();window.scrollTo({top:0,behavior:"smooth"});});
     out.appendChild(d);
   });
 }
@@ -486,7 +594,7 @@ document.querySelector(".tabs").addEventListener("keydown",event=>{
   const keys=["ArrowLeft","ArrowRight","Home","End"];
   if(!keys.includes(event.key))return;
   event.preventDefault();
-  const tabs=["calc","plan","find"], index=tabs.indexOf(event.target.id.replace("tab-",""));
+  const tabs=["find","calc","plan"], index=tabs.indexOf(event.target.id.replace("tab-",""));
   const t=event.key==="Home"?tabs[0]:event.key==="End"?tabs[2]:tabs[(index+(event.key==="ArrowRight"?1:2))%tabs.length];
   selectTab(t);document.getElementById("tab-"+t).focus();
 });
@@ -494,7 +602,7 @@ document.querySelector(".tabs").addEventListener("keydown",event=>{
 // ---- fixed-profile threshold optimizer ----
 // Optimizer limits keep empty (null) and out-of-range numbers: planBounds() reports those by name.
 const cleanBounds=b=>isObject(b)?Object.fromEntries(Object.entries(b).filter(([k,n])=>MODEL.attrs.includes(k)&&(n===null||Number.isFinite(n)))):undefined;
-let planPicks=store.get("plan-picks",{},cleanPicks), planFloors=store.get("plan-floors",{},cleanBounds);
+let planFloors=store.get("plan-floors",{},cleanBounds);
 let planCeilings=store.get("plan-ceilings",{},cleanBounds);
 let planSafe=store.get("plan-safe",true,cleanBool);
 let planImprove=store.get("plan-improve",true,cleanBool);
@@ -508,34 +616,13 @@ function currentPlanCaps(){
   return {res,caps,limits};
 }
 function savePlan(){
-  store.set("plan-picks",planPicks);store.set("plan-floors",planFloors);
+  store.set("plan-floors",planFloors);
   store.set("plan-ceilings",planCeilings);
   store.set("plan-safe",planSafe);
   store.set("plan-improve",planImprove);
 }
 function renderPlanTargets(){
-  const {limits}=currentPlanCaps(),el=document.getElementById("planTargets");el.innerHTML="";
-  for(const [c,[name]] of Object.entries(CAT)){
-    const group=document.createElement("div");group.className="grp bcat";group.dataset.planCategory=c;
-    group.innerHTML=`<h3 style="color:var(--${c})">${name}</h3>`;
-    for(const [index,badge] of BADGES.entries()){
-      if(badge.cat!==c)continue;
-      const maximum=tierOf(limits,badge),chosen=planPicks[badge.name]||0;
-      const row=document.createElement("div");row.className="plan-pick";row.dataset.badge=badge.name;
-      row.innerHTML=`<label for="plan-target-${index}">${esc(badge.name)}</label><select id="plan-target-${index}" data-badge="${esc(badge.name)}" aria-describedby="plan-note-${index}"><option value="0">No target</option>${[1,2,3,4,5].map(t=>`<option value="${t}" ${chosen===t?"selected":""} ${t>maximum&&chosen!==t?"disabled":""}>${TIER[t]}${t>maximum?" (above limit)":""}</option>`).join("")}</select><small id="plan-note-${index}" data-plan-note="${index}">Limits allow ${tierWord(maximum)}.</small>`;
-      group.appendChild(row);
-    }
-    el.appendChild(group);
-  }
-  filterPlanBadges();
-}
-function filterPlanBadges(){
-  const query=document.getElementById("planFilter").value.trim().toLowerCase();let visible=0;
-  document.querySelectorAll("#planTargets .grp").forEach(group=>{
-    let count=0;group.querySelectorAll(".plan-pick").forEach(row=>{row.hidden=!row.dataset.badge.toLowerCase().includes(query);if(!row.hidden)count++;});
-    group.hidden=!count;visible+=count;
-  });
-  document.getElementById("planFilterEmpty").hidden=visible>0;
+  goalPicker(document.getElementById("planTargets"),currentPlanCaps().limits);filterBadges("planFilter","planTargets","planFilterEmpty");
 }
 function renderPlanFloors(){
   const el=document.getElementById("planFloors");el.innerHTML="";
@@ -576,11 +663,8 @@ function planBounds(){
 }
 function renderPlanResult(){
   const output=document.getElementById("planOutput"),status=document.getElementById("planStatus");
-  const {res,caps,limits}=currentPlanCaps(),count=Object.values(planPicks).filter(Boolean).length;
-  for(const [index,badge] of BADGES.entries()){
-    const note=document.querySelector(`[data-plan-note="${index}"]`);
-    if(note)note.textContent=`Limits allow ${tierWord(tierOf(limits,badge))}.`;
-  }
+  const {res,caps,limits}=currentPlanCaps(),count=Object.values(picks).filter(Boolean).length;
+  markPlan(null);
   output.hidden=false;
   document.getElementById("planJump").disabled=false;
   if(!count&&!Object.keys(planFloors).length&&!Object.keys(planCeilings).length){status.textContent="Pick badge tiers below, or add an attribute minimum or maximum.";output.hidden=true;document.getElementById("planJump").disabled=true;return;}
@@ -593,7 +677,7 @@ function renderPlanResult(){
   }
   let plan;
   try{
-    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode,meter};
+    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:meter.maxCost});
   }
   catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
@@ -605,27 +689,32 @@ function renderPlanResult(){
       item.textContent=error.type==="budget"?`These targets and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
       output.appendChild(item);
     }
-    if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:BADGES,targets:planPicks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
+    if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
     return;
   }
   const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
-  const extra=badges.filter(({badge,tier})=>tier>0&&!planPicks[badge.name]).length;
+  const extra=badges.filter(({badge,tier})=>tier>0&&!picks[badge.name]).length;
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge tiers it can find (a bounded search, not a proven maximum), whichever badges they are; add minimums for ratings you need.`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift("Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
-  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${planPicks[badge.name]?" · target "+TIER[planPicks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
-  for(const [index,badge] of BADGES.entries()){
-    const note=document.querySelector(`[data-plan-note="${index}"]`);
-    if(note)note.textContent=`Plan ${tierWord(tierOf(plan.ratings,badge))} · limits allow ${tierWord(tierOf(limits,badge))}.`;
-  }
-  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${planPicks[badge.name]?" (minimum "+TIER[planPicks[badge.name]]+")":" (extra)"}`),"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
+  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
+  markPlan(plan.ratings);
+  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${picks[badge.name]?" (minimum "+TIER[picks[badge.name]]+")":" (extra)"}`),"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
     try{await navigator.clipboard.writeText(text);status.textContent="Plan copied.";}
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
   };
+}
+// Mark the tier each badge reaches in the plan (a dot on that tier button); null clears the marks.
+function markPlan(ratings){
+  for(const row of document.querySelectorAll("#planTargets [data-badge]")){
+    const t=ratings?tierOf(ratings,BADGES.find(b=>b.name===row.dataset.badge)):0;
+    for(const btn of row.querySelectorAll("button[data-tier]")){const on=+btn.dataset.tier===t;btn.classList.toggle("planned",on);
+      if(on)btn.setAttribute("aria-description","the plan reaches this tier");else btn.removeAttribute("aria-description");}
+  }
 }
 // Over the meter: list single changes that would make the plan fit, or the biggest savings if none does.
 function renderCuts(output,input){
@@ -641,7 +730,7 @@ let planStale=true;
 function planChanged(){planStale=true;if(!document.getElementById("view-plan").hidden)refreshPlan();}
 function refreshPlan(){
   planStale=false;
-  document.getElementById("planProfile").textContent=`${POSN[build.pos]} · ${ft(build.H)} · WS ${ft(build.WS)} · ${build.W} lb · ${ANOM.find(a=>a[0]===build.A)[1]} · ${build.B}`;
+  document.getElementById("planProfile").textContent=profileText(build);
   document.getElementById("planSafe").checked=planSafe;
   document.getElementById("planImprove").checked=planImprove;
   renderPlanTargets();renderPlanFloors();renderPlanCeilings();renderPlanResult();
@@ -650,17 +739,11 @@ function openPlan(){selectTab("plan");document.getElementById("tab-plan").focus(
 document.getElementById("openPlan").onclick=openPlan;
 document.getElementById("planJump").onclick=()=>{const output=document.getElementById("planOutput");output.focus({preventScroll:true});output.scrollIntoView({block:"start",behavior:"smooth"});};
 document.getElementById("editProfile").onclick=()=>{selectTab("calc");document.getElementById("tab-calc").focus();};
-document.getElementById("planTargets").addEventListener("change",event=>{
-  const name=event.target.dataset.badge;if(!name)return;
-  if(+event.target.value)planPicks[name]=+event.target.value;else delete planPicks[name];
-  savePlan();renderPlanResult();
-});
-document.getElementById("planFilter").oninput=filterPlanBadges;
+document.getElementById("planFilter").oninput=()=>filterBadges("planFilter","planTargets","planFilterEmpty");
 document.getElementById("planSafe").onchange=event=>{planSafe=event.target.checked;savePlan();refreshPlan();};
 document.getElementById("planImprove").onchange=event=>{planImprove=event.target.checked;savePlan();renderPlanResult();};
-document.getElementById("planImport").onclick=()=>{planPicks={...picks};savePlan();refreshPlan();};
-document.getElementById("planMax").onclick=()=>{const {limits}=currentPlanCaps();planPicks=Object.fromEntries(BADGES.map(b=>[b.name,tierOf(limits,b)]).filter(([,t])=>t));savePlan();refreshPlan();};
-document.getElementById("planClear").onclick=()=>{planPicks={};savePlan();refreshPlan();};
+document.getElementById("planMax").onclick=()=>{const {limits}=currentPlanCaps();setPicks(Object.fromEntries(BADGES.map(b=>[b.name,tierOf(limits,b)]).filter(([,t])=>t)));};
+document.getElementById("planClear").onclick=()=>setPicks({});
 document.getElementById("planAddFloor").onclick=()=>{const k=planFloorAttr.value;if(planFloors[k]===undefined)planFloors[k]=25;savePlan();renderPlanFloors();renderPlanResult();document.getElementById("plan-floor-"+k).focus();};
 document.getElementById("planFloors").addEventListener("input",event=>{
   const k=event.target.dataset.floor;if(!k)return;planFloors[k]=event.target.value===""?null:Number(event.target.value);savePlan();renderPlanResult();
@@ -675,7 +758,48 @@ document.getElementById("planCeilings").addEventListener("input",event=>{
 document.getElementById("planCeilings").addEventListener("click",event=>{
   const k=event.target.dataset.removeCeiling;if(!k)return;delete planCeilings[k];savePlan();renderPlanCeilings();renderPlanTargets();renderPlanResult();document.getElementById("planAddCeiling").focus();
 });
+// ---- share links ----
+// #b=PG.74.76.180.None.Normal&g=Dimer:2,Glove:1&min=FT:70&max=VE:30&tab=plan
+// Opening one replaces the build, badge goals and rating limits it names (with Undo), then drops the hash.
+const pairs=o=>Object.entries(o).map(([k,n])=>k+":"+n).join(",");
+const unpairs=text=>Object.fromEntries(text.split(",").filter(Boolean).map(x=>{const i=x.lastIndexOf(":");return i<0?[x,NaN]:[x.slice(0,i),Number(x.slice(i+1))];}));
+const validBounds=b=>Object.fromEntries(Object.entries(cleanBounds(b)||{}).filter(([,n])=>validRating(n)));
+const TABS=["find","calc","plan"];
+const profileText=b=>`${POSN[b.pos]} · ${ft(b.H)} · WS ${ft(b.WS)} · ${b.W} lb · ${ANOM.find(a=>a[0]===b.A)[1]} · ${b.B}`;
+function shareLink(){
+  const q=new URLSearchParams();
+  q.set("b",[build.pos,build.H,build.WS,build.W,build.A,build.B].join("."));q.set("g",pairs(picks));
+  q.set("min",pairs(validBounds(planFloors)));q.set("max",pairs(validBounds(planCeilings)));
+  q.set("tab",TABS.find(t=>!document.getElementById("view-"+t).hidden)||"calc");
+  return location.href.split("#")[0]+"#"+q.toString();
+}
+function redrawAll(){clampBuild();store.set("picks",picks);savePlan();update();renderPicker();markSearchChanged();planChanged();}
+function applyShare(){
+  const q=new URLSearchParams(location.hash.slice(1));
+  if(!["b","g","min","max"].some(k=>q.has(k)))return;
+  history.replaceState(null,"",location.href.split("#")[0]);
+  const before={build:{...build},picks:{...picks},floors:{...planFloors},ceilings:{...planCeilings}},got=[];
+  if(q.has("b")){const [pos,H,WS,W,A,B]=q.get("b").split("."),b=cleanBuild({pos,H:+H,WS:+WS,W:+W,A,B});if(b){build=b;got.push("build");}}
+  if(q.has("g")){picks=cleanPicks(unpairs(q.get("g")))||{};got.push("badge goals");}
+  if(q.has("min")||q.has("max")){planFloors=validBounds(unpairs(q.get("min")||""));planCeilings=validBounds(unpairs(q.get("max")||""));got.push("rating limits");}
+  redrawAll();
+  const note=document.getElementById("shareNote");
+  note.querySelector("span").textContent=`Opened a shared link: ${profileText(build)}. It replaced your ${got.join(", ").replace(/, ([^,]*)$/," and $1")||"nothing (the link could not be read)"}.`;
+  note.hidden=false;document.getElementById("shareBox").hidden=true;
+  document.getElementById("shareUndo").onclick=()=>{build=before.build;picks=before.picks;planFloors=before.floors;planCeilings=before.ceilings;redrawAll();note.hidden=true;};
+  const t=q.get("tab");if(TABS.includes(t))selectTab(t);
+}
+document.getElementById("share").onclick=async()=>{
+  const url=shareLink(),box=document.getElementById("shareBox"),input=box.querySelector("input");
+  input.value=url;box.hidden=false;document.getElementById("shareNote").hidden=true;
+  let copied=false;try{await navigator.clipboard.writeText(url);copied=true;}catch(e){}
+  box.querySelector("span").textContent=`${copied?"Link copied.":"Copy this link."} It opens this build, your badge goals and rating limits on this step.`;
+  input.focus();input.select();
+};
+for(const box of document.querySelectorAll(".notice"))box.querySelector("[data-close]").onclick=()=>{box.hidden=true;};
+window.addEventListener("hashchange",applyShare);
 clampBuild();update();renderPicker();renderLims();
+applyShare();
 </script>
 </body>
 </html>
