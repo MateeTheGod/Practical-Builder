@@ -232,15 +232,20 @@ for (const r of PLAYERS.players) {
   const base = baseFloors(caps), t = styleTargets(sc, caps, m.build.pos, base);
   assert.ok(t.cost <= t.budget && t.budget <= TP.meterFor(caps, m.build.pos).maxCost, `${p.name}: style must fit the meter`);
   for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k] && n > (base[k] ?? 0), `${p.name} ${k} ${n}`);
+  // Only strengths get a minimum; an elite trait reaches the cap whenever the style was not squeezed (power 1, scale 1).
+  for (const k of Object.keys(t.targets)) assert.ok(sc[k] >= STYLE_FIT.strong, `${p.name} ${k}: not a strength`);
+  if (t.power === 1 && t.scale === 1) for (const [k, n] of Object.entries(t.targets)) if (sc[k] >= STYLE_FIT.elite) assert.equal(n, caps[k], `${p.name} ${k}: elite should reach the cap`);
   const meter = TP.meterFor(res.v, m.build.pos);
   const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: { ...base, ...t.floors }, meter, budget: meter.maxCost, position: m.build.pos });
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
 }
 assert.ok(styled > 300, 'most players should have style stats');
-// Blending: a zero weight drops a player, equal weights average.
+// Blending by strengths: a zero weight drops a player, equal weights take the better score, a lower weight lowers
+// that player's scores by drop × (1 − w / top weight), and the top player's scores never get diluted.
 const two = PLAYERS.players.filter(r => r[10]).slice(0, 2).map(r => playerStyle(playerRow(r)));
 assert.deepEqual(blendStyles([[two[0], 70], [two[1], 0]]), two[0]);
-for (const k of styleKeys) assert.ok(Math.abs(blendStyles([[two[0], 1], [two[1], 1]])[k] - (two[0][k] + two[1][k]) / 2) < 1e-12);
+for (const k of styleKeys) assert.equal(blendStyles([[two[0], 1], [two[1], 1]])[k], Math.max(two[0][k], two[1][k]));
+for (const k of styleKeys) assert.ok(Math.abs(blendStyles([[two[0], 100], [two[1], 50]])[k] - Math.max(two[0][k], two[1][k] - STYLE_FIT.drop / 2)) < 1e-12);
 assert.equal(blendStyles([[two[0], 0]]), null);
 // A style scoring 1 everywhere on a low budget is squeezed: higher power or a scale below 1, still within budget.
 const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));

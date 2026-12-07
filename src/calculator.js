@@ -242,8 +242,9 @@ function findPlayers(q,limit=8){
 // ---- NBA player style ----
 // A hand-made guess, not fitted to the game: each attribute is scored from public NBA stats (src/players.json, "style"),
 // as the weighted mean of the player's percentiles among players matched to the same game position. Speed, Acceleration,
-// Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat that measures them, so they get no score.
-// proxy = the stats only hint at the attribute (no dunk or perimeter-defense tracking is public).
+// Strength and Vertical have no public stat that measures them, so they get no score.
+// proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested threes stand in
+// for perimeter defense and lateral quickness).
 const STYLE_MAP={
   CS:{from:[["paint36",.5],["paintpct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
@@ -257,6 +258,8 @@ const STYLE_MAP={
   BH:{from:[["usg",.4],["astpct",.3],["drive36",.3]],proxy:true},
   PC:{from:[["post36",.7],["paintpct",.3]]},
   ID:{from:[["blk36",.5],["drebpct",.5]],proxy:true},
+  PD:{from:[["defl36",.4],["con3_36",.3],["stl36",.3]],proxy:true},
+  LS:{from:[["defl36",.5],["con3_36",.5]],proxy:true},
   ST:{from:[["stl36",1]]},
   BL:{from:[["blk36",1]]},
   RB:{from:[["orebpct",.5],["drebpct",.5]]},
@@ -264,7 +267,7 @@ const STYLE_MAP={
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
-  post36:"post touches",drive36:"drives"};
+  post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes"};
 // Players with style stats, each with its matched game position; per position, every field's values sorted.
 let styleGroups=null;
 function styleData(){
@@ -286,20 +289,27 @@ function playerStyle(p,pos){
   for(const [k,{from}] of Object.entries(STYLE_MAP))out[k]=from.reduce((sum,[f,w])=>sum+w*percentile(g[f],s[f]),0);
   return out;
 }
-// Weighted mean of several players' scores: mix = [[scores, weight], ...]; weights need not add up to anything.
+// Blend several players by strengths, not by averaging, so adding a defender doesn't water down a shooter's shooting:
+// each attribute takes its best score over the players, after lowering each player's scores by STYLE_FIT.drop × (1 − w/max w).
+// The highest-weighted player's scores count in full; a player at half weight keeps only its clear strengths.
+// mix = [[scores, weight], ...]; weights need not add up to anything; weight 0 drops a player.
 function blendStyles(mix){
-  const total=mix.reduce((s,[,w])=>s+w,0);if(!total)return null;
-  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,mix.reduce((s,[sc,w])=>s+w*sc[k],0)/total]));
+  mix=mix.filter(([,w])=>w>0);if(!mix.length)return null;
+  const top=Math.max(...mix.map(([,w])=>w));
+  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,Math.max(...mix.map(([sc,w])=>sc[k]-STYLE_FIT.drop*(1-w/top)))]));
 }
-// Rating minimums for a style on a build: target = 25 + (cap − 25) × score^p, with p raised from 1 until the linked
-// targets cost at most `share` of the build's meter budget, so the strongest traits keep the most; if even p = 12 costs
-// too much, all targets shrink toward 25. caps should be the lower of each ±1 pair. targets has every scored attribute;
-// floors drops those under `least`.
-const STYLE_FIT={share:0.9,least:40,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
+// Rating minimums for a style on a build, for its strengths only (score ≥ `strong`; a middling trait gets no minimum).
+// A strength's level g runs from `low` at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised
+// from 1 until the linked targets cost at most `share` of the build's meter budget: elite traits stay at the cap while
+// lesser ones give way; if even p = 12 costs too much, all targets shrink toward 25. caps should be the lower of each
+// ±1 pair. targets has every strength; floors drops those under `least`.
+const STYLE_FIT={share:0.9,least:40,strong:0.75,elite:0.9,low:0.6,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
+const styleLevel=s=>STYLE_FIT.low+(1-STYLE_FIT.low)*Math.min(1,(s-STYLE_FIT.strong)/(STYLE_FIT.elite-STYLE_FIT.strong));
 // base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
 function styleTargets(scores,caps,pos,base={}){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
-  const make=(p,l=1)=>Object.fromEntries(Object.entries(scores).map(([k,s])=>[k,Math.round(25+l*(caps[k]-25)*Math.pow(s,p))]));
+  const strong=Object.entries(scores).filter(([,s])=>s>=STYLE_FIT.strong);
+  const make=(p,l=1)=>Object.fromEntries(strong.map(([k,s])=>[k,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p))]));
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
