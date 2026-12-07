@@ -383,6 +383,22 @@ async function main() {
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
       assert.match(v.source, /players, 20\d\d-\d\d season/); });
 
+    await step('a player playing style can be mixed with another and turned into plan minimums', `
+      click('#tab-calc'); const input = $('#playerSearch');
+      const styled = PLAYERS.players.filter(r => r[10]), first = styled[0][0], second = styled[1][0];
+      input.value = first; input.dispatchEvent(new Event('input'));
+      click($$('#playerHits .phit').find(b => b.textContent.startsWith(first)));
+      const one = { shown: !$('#styleBox').hidden, rows: $$('#styleMix .srow').length, traits: $$('#styleTraits .attr').length };
+      const s = $('#styleSearch'); s.value = second; s.dispatchEvent(new Event('input'));
+      click($$('#styleHits .phit').find(b => b.textContent.startsWith(second)));
+      const shares = $$('#styleMix [data-share]').map(x => x.textContent);
+      click('#stylePlan');
+      return { one, shares, saved: JSON.parse(localStorage.getItem('ppc-style')), tab: $('[aria-selected="true"]').id,
+        floors: $$('#planFloors input').length, note: $('#styleNote').textContent };`,
+    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 16);
+      assert.deepEqual(v.shares, ['67%', '33%']); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
+      assert.ok(v.floors > 0); assert.match(v.note, /Set \d+ rating minimums/); });
+
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
   } catch (error) {
