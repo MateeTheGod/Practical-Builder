@@ -425,6 +425,21 @@ async function main() {
       assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));
       assert.ok(v.cleared.hidden); assert.equal(v.cleared.floors, 0); assert.equal(v.cleared.saved, 'null'); });
 
+    await step('plans keep Speed, Acceleration and Stamina at the movement baseline unless it is turned off', `
+      click('#tab-calc'); usePlayer(findPlayers(PLAYERS.players.find(r => r[2] === 'C' && r[10])[0], 1)[0]);
+      click('#stylePlan');
+      const row = k => [...$$('#planOutput .plan-table tbody tr')].find(tr => tr.cells[0].textContent === k);
+      const read = k => { const r = row(k); return r && { planned: +r.cells[1].textContent, cap: parseInt(r.cells[2].textContent), why: r.cells[r.cells.length - 1].textContent }; };
+      const on = { speed: read('Speed'), accel: read('Acceleration'), gap: $('#styleGap').textContent };
+      const box = $('#planBaseOn'); box.checked = false; box.dispatchEvent(new Event('change'));
+      const off = { speed: read('Speed'), saved: localStorage.getItem('ppc-plan-base') };
+      box.checked = true; box.dispatchEvent(new Event('change'));
+      return { on, off, back: localStorage.getItem('ppc-plan-base') };`,
+    v => { for (const r of [v.on.speed, v.on.accel]) { assert.ok(r.planned >= Math.min(60, r.cap), JSON.stringify(r)); }
+      assert.ok([v.on.speed.why, v.on.accel.why].some(w => /Movement baseline/.test(w)), JSON.stringify(v.on));
+      assert.match(v.on.gap, /keeps Speed, Acceleration and Stamina at 60 or more/);
+      assert.equal(v.off.saved, '0'); assert.equal(v.back, '60'); });
+
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
   } catch (error) {

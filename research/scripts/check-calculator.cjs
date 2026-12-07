@@ -210,7 +210,12 @@ assert.ok(findPlayers(anyone.name.toUpperCase()).some(p => p.name === anyone.nam
 console.log(`NBA player match: all ${PLAYERS.players.length} players give legal profiles: PASS`);
 
 // ---- NBA player style ----
-const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, percentile, ThresholdPlanner: TP } = fixture;
+const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, percentile, ThresholdPlanner: TP, MOVEMENT, baseFloors } = fixture;
+// Movement baseline: Speed, Acceleration and Stamina keep MOVEMENT.value or the cap, unless the user set a minimum or a lower maximum.
+assert.deepEqual({ ...baseFloors({ SP: 64, AC: 55, STA: 97 }) }, { SP: 60, AC: 55, STA: 60 });
+assert.deepEqual({ ...baseFloors({ SP: 80, AC: 80, STA: 80 }, { SP: 40 }, { AC: 50 }) }, { AC: 50, STA: 60 });
+assert.deepEqual({ ...baseFloors({ SP: 80, AC: 80, STA: 80 }, {}, {}, 0) }, {});
+assert.deepEqual([...MOVEMENT.attrs], ['SP', 'AC', 'STA']);
 assert.equal(percentile([1, 2, 3, 4], 3), 0.625);
 assert.equal(percentile([5, 5], 5), 0.5);
 const styleKeys = Object.keys(STYLE_MAP).sort();
@@ -224,11 +229,11 @@ for (const r of PLAYERS.players) {
   assert.ok(Object.values(sc).every(s => s >= 0 && s <= 1), p.name);
   const m = matchPlayer(p), res = compute(m.build), caps = { ...res.v };
   for (const [k, a] of Object.entries(res.alt)) caps[k] = Math.min(caps[k], a);
-  const t = styleTargets(sc, caps, m.build.pos);
+  const base = baseFloors(caps), t = styleTargets(sc, caps, m.build.pos, base);
   assert.ok(t.cost <= t.budget && t.budget <= TP.meterFor(caps, m.build.pos).maxCost, `${p.name}: style must fit the meter`);
-  for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k], `${p.name} ${k} ${n}`);
+  for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k] && n > (base[k] ?? 0), `${p.name} ${k} ${n}`);
   const meter = TP.meterFor(res.v, m.build.pos);
-  const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: t.floors, meter, budget: meter.maxCost, position: m.build.pos });
+  const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: { ...base, ...t.floors }, meter, budget: meter.maxCost, position: m.build.pos });
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
 }
 assert.ok(styled > 300, 'most players should have style stats');
@@ -241,4 +246,4 @@ assert.equal(blendStyles([[two[0], 0]]), null);
 const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));
 const squeezed = styleTargets(full, caps99, 'C');
 assert.ok(squeezed.scale < 1 && squeezed.cost <= squeezed.budget);
-console.log(`NBA player style: ${styled} players scored, every style plan fits its build's meter and caps and solves: PASS`);
+console.log(`NBA player style: ${styled} players scored, every style plan fits its build's meter and caps and solves with the movement baseline: PASS`);

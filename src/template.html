@@ -203,6 +203,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <p class="status" id="styleHead" style="margin:0;font-size:12px">Minimums for this build, out of its caps. Tap a name for the stats behind it.</p>
           <div id="styleTraits"></div>
           <button class="btn ghost" id="styleMore" style="padding:5px 12px;justify-self:start" hidden></button>
+          <p class="status" id="styleGap" style="margin:0;font-size:12px"></p>
           <button class="btn" id="stylePlan">Plan with these minimums</button>
         </div>
       </div>
@@ -254,6 +255,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="opts"><button class="btn ghost" id="planMax">Highest available tiers</button><button class="btn ghost" id="planClear">Clear badge goals</button></div>
         <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
         <label class="status"><input type="checkbox" id="planImprove" checked> Add extra tiers after the goals (may lower ratings without a minimum)</label>
+        <div class="status opts" style="gap:6px"><label><input type="checkbox" id="planBaseOn" checked> Keep Speed, Acceleration and Stamina at least</label><input id="planBaseN" type="number" min="26" max="99" step="1" value="60" aria-label="Movement baseline" style="width:64px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--fg);font:inherit"><span>or the cap</span></div>
         <div class="row"><label for="planFloorAttr" class="label">Rating minimums and maximums</label><select id="planFloorAttr"></select><div class="opts"><button class="btn ghost" id="planAddFloor">Add minimum</button><button class="btn ghost" id="planAddCeiling">Add maximum</button></div></div>
         <div id="planFloors" class="ctl"></div>
         <div id="planCeilings" class="ctl"></div>
@@ -477,7 +479,7 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
   .slice(0,4).map(x=>[x[0],x[1]]):undefined;
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
-document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat and are left to you.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. No public stat measures Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength or Vertical; the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
 function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");
@@ -495,14 +497,16 @@ function renderStyleTraits(){
   const el=document.getElementById("styleTraits"),total=styleMix.reduce((s,[,w])=>s+w,0);
   document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=total?Math.round(100*styleMix[+x.dataset.share][1]/total)+"%":"–";});
   const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
+  document.getElementById("styleGap").hidden=!sc;
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();
-  const caps=styleCaps(),t=styleTargets(sc,caps,build.pos);
+  const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=styleTargets(sc,caps,build.pos,base);
+  document.getElementById("styleGap").textContent=`No public stat measures Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
   const rows=Object.entries(sc).sort((a,b)=>t.targets[b[0]]-t.targets[a[0]]||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
-    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
-    return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
+    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:base[k]?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
+    return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};
 document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();});
@@ -538,7 +542,7 @@ function renderPlanStyle(){
 }
 document.getElementById("stylePlan").onclick=()=>{
   const sc=currentStyle();if(!sc)return;
-  const t=styleTargets(sc,styleCaps(),build.pos);
+  const caps=styleCaps(),t=styleTargets(sc,caps,build.pos,baseFloors(caps,{},{},planBase));
   for(const k of Object.keys(STYLE_MAP))delete planFloors[k];Object.assign(planFloors,t.floors);
   planStyle={mix:styleMix.map(x=>[...x]),floors:{...t.floors},build:{...build}};store.set("plan-style",planStyle);
   savePlan();renderPlanFloors();renderPlanResult();renderPlanStyle();
@@ -743,6 +747,9 @@ let planFloors=store.get("plan-floors",{},cleanBounds);
 let planCeilings=store.get("plan-ceilings",{},cleanBounds);
 let planSafe=store.get("plan-safe",true,cleanBool);
 let planImprove=store.get("plan-improve",true,cleanBool);
+// Movement baseline (MOVEMENT in calculator.js): 0 = off, else the value Speed, Acceleration and Stamina keep.
+const cleanBase=v=>v===0||(Number.isInteger(v)&&v>25&&v<=99)?v:undefined;
+let planBase=store.get("plan-base",MOVEMENT.value,cleanBase);
 const planFloorAttr=document.getElementById("planFloorAttr");
 planFloorAttr.innerHTML=MODEL.attrs.map(k=>`<option value="${k}">${NAMES[k]}</option>`).join("");
 planFloorAttr.value="FT";
@@ -806,7 +813,7 @@ function renderPlanResult(){
   output.hidden=false;
   document.getElementById("planJump").disabled=false;
   if(!count&&!Object.keys(planFloors).length&&!Object.keys(planCeilings).length){status.textContent="Pick badge tiers below, or add an attribute minimum or maximum.";output.hidden=true;document.getElementById("planJump").disabled=true;return;}
-  const bounds=planBounds(),{floors,ceilings}=bounds;
+  const bounds=planBounds(),{floors,ceilings}=bounds,base=baseFloors(caps,floors,ceilings,planBase);Object.assign(floors,base);
   if(bounds.problems.length){
     status.textContent="Fix the highlighted attribute limits."+bounds.note;
     output.innerHTML='<h3>Attribute limits to fix</h3>';
@@ -835,7 +842,7 @@ function renderPlanResult(){
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge tiers it can find (a bounded search, not a proven maximum), whichever badges they are; add minimums for ratings you need.`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
-    if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
+    if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
   }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
@@ -871,10 +878,14 @@ function refreshPlan(){
   document.getElementById("planProfile").textContent=profileText(build);
   document.getElementById("planSafe").checked=planSafe;
   document.getElementById("planImprove").checked=planImprove;
+  document.getElementById("planBaseOn").checked=!!planBase;document.getElementById("planBaseN").value=planBase||MOVEMENT.value;document.getElementById("planBaseN").disabled=!planBase;
   renderPlanTargets();renderPlanFloors();renderPlanCeilings();renderPlanResult();
 }
 function openPlan(){selectTab("plan");document.getElementById("tab-plan").focus();window.scrollTo({top:0,behavior:"smooth"});}
 document.getElementById("openPlan").onclick=openPlan;
+function setBase(n){planBase=n;store.set("plan-base",planBase);document.getElementById("planBaseN").disabled=!planBase;renderPlanResult();renderStyleTraits();}
+document.getElementById("planBaseOn").onchange=e=>setBase(e.target.checked?(cleanBase(+document.getElementById("planBaseN").value)||MOVEMENT.value):0);
+document.getElementById("planBaseN").oninput=e=>{const n=cleanBase(+e.target.value);e.target.setAttribute("aria-invalid",String(!n));if(n)setBase(n);};
 document.getElementById("planJump").onclick=()=>{const output=document.getElementById("planOutput");output.focus({preventScroll:true});output.scrollIntoView({block:"start",behavior:"smooth"});};
 document.getElementById("editProfile").onclick=()=>{selectTab("calc");document.getElementById("tab-calc").focus();};
 document.getElementById("planFilter").oninput=()=>filterBadges("planFilter","planTargets","planFilterEmpty");

@@ -296,13 +296,26 @@ function blendStyles(mix){
 // too much, all targets shrink toward 25. caps should be the lower of each ±1 pair. targets has every scored attribute;
 // floors drops those under `least`.
 const STYLE_FIT={share:0.9,least:40,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
-function styleTargets(scores,caps,pos){
+// base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
+function styleTargets(scores,caps,pos,base={}){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
   const make=(p,l=1)=>Object.fromEntries(Object.entries(scores).map(([k,s])=>[k,Math.round(25+l*(caps[k]-25)*Math.pow(s,p))]));
-  const cost=t=>P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],P.applyLinks(t)[k]??25)])));
+  const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
+    return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
   if(p!==undefined)t=make(p);
   else{p=STYLE_FIT.steps.at(-1);let lo=0,hi=1;for(let i=0;i<20;i++){const m=(lo+hi)/2;if(cost(make(p,m))<=budget)lo=m;else hi=m;}scale=lo;t=make(p,lo);}
-  const floors=Object.fromEntries(Object.entries(t).filter(([,n])=>n>=STYLE_FIT.least));
+  // A target at or under the baseline adds nothing: the baseline keeps that attribute anyway.
+  const floors=Object.fromEntries(Object.entries(t).filter(([k,n])=>n>=STYLE_FIT.least&&n>(base[k]??0)));
   return {floors,targets:t,power:p,scale,cost:cost(t),budget};
+}
+
+// ---- Movement baseline ----
+// A player at 25 Speed, Acceleration or Stamina barely moves, so plans keep these at `value` (or the cap, if lower)
+// unless the user set their own minimum. A user maximum below the baseline wins. A judgement call, not a game rule.
+const MOVEMENT={attrs:["SP","AC","STA"],value:60};
+function baseFloors(caps,floors={},ceilings={},value=MOVEMENT.value){
+  const out={};if(!value)return out;
+  for(const k of MOVEMENT.attrs){if(floors[k]!==undefined)continue;const n=Math.min(caps[k],value,ceilings[k]??99);if(n>25)out[k]=n;}
+  return out;
 }
