@@ -98,6 +98,13 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #searchState,#filterState{margin:0 0 8px;color:var(--warn)}
 #searchSummary{margin:0 0 12px;overflow-wrap:anywhere}
 #capStatus{margin:0 0 10px}
+.phits{display:grid;gap:4px}
+.phits:empty{display:none}
+.phit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.phit:hover{border-color:var(--accent)}
+.phit small{color:var(--muted);font-size:12px;white-space:nowrap}
+#playerMatch ul{margin:4px 0 0;padding-left:18px}
+#playerMatch b{color:var(--fg)}
 .foot{color:var(--muted);font-size:13px;max-width:80ch}
 .foot p{margin:.4em 0}
 .lim{display:grid;grid-template-columns:minmax(0,1fr) auto 64px 34px;gap:6px;align-items:center}
@@ -146,7 +153,16 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
   </header>
 
   <section id="view-calc" class="grid" role="tabpanel" aria-labelledby="tab-calc" tabindex="0">
-    <div class="card ctl" id="controls"></div>
+    <div class="ctl" style="min-width:0">
+      <div class="card ctl" id="playerCard">
+        <div class="row"><label for="playerSearch" class="label">Start from an NBA player</label>
+          <input id="playerSearch" class="search" type="search" placeholder="Player name" autocomplete="off" aria-describedby="playerSource" aria-controls="playerHits"></div>
+        <div class="phits" id="playerHits" role="list"></div>
+        <div id="playerMatch" class="status" aria-live="polite"></div>
+        <p class="status" id="playerSource" style="margin:0;font-size:12px"></p>
+      </div>
+      <div class="card ctl" id="controls"></div>
+    </div>
     <div class="ctl" style="min-width:0">
       <div class="card">
         <h2 class="label" style="margin-top:0">Predicted maximum caps</h2>
@@ -237,6 +253,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 
 <script>
 const MODEL = /*MODEL*/;
+const PLAYERS = /*PLAYERS*/;
 /*PLANNER*/
 /*CALCULATOR*/
 
@@ -324,12 +341,40 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderControls();renderBadges(renderBoard());planChanged();}
+function update(){store.set("build",build);renderControls();renderPlayerMatch();renderBadges(renderBoard());planChanged();}
 // Marker details: hover shows nothing on phones, so a tap (or Enter) on anything with data-tip shows its text.
 let tipTimer=0;
 function showTip(el){const tip=document.getElementById("tip");clearTimeout(tipTimer);if(!el){tip.hidden=true;return;}tip.textContent=el.dataset.tip;tip.hidden=false;tipTimer=setTimeout(()=>{tip.hidden=true;},6000);}
 document.addEventListener("click",event=>showTip(event.target.closest("[data-tip]")));
 document.addEventListener("keydown",event=>{if(event.key==="Escape")showTip(null);else if(event.key==="Enter"&&event.target.dataset?.tip)showTip(event.target);});
+// ---- NBA player match ----
+// matched = the player the build was started from, the build it gave and its notes; the notes show while the build is unchanged.
+let matched=null;
+const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
+document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season: listed size from NBA.com, wingspan from the draft combine where measured. A starting point, not how the game would rate them.`;
+const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
+function renderPlayerHits(){
+  const hits=findPlayers(pSearch.value);
+  pHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
+    +(pSearch.value.trim()&&!hits.length?`<span class="status">No current NBA player matches.</span>`:"");
+  pHits.onclick=e=>{const b=e.target.closest(".phit");if(b)usePlayer(hits[+b.dataset.i]);};
+}
+pSearch.oninput=renderPlayerHits;
+pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+function usePlayer(p,pos){
+  const m=matchPlayer(p,pos);matched={p,...m};build={...m.build};
+  pSearch.value="";pHits.innerHTML="";clampBuild();update();
+}
+const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+function renderPlayerMatch(){
+  const el=document.getElementById("playerMatch");
+  if(!matched){el.innerHTML="";return;}
+  const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
+  if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;return;}
+  el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}<li>Anomaly left at None</li></ul>`
+    +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
+  el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+}
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
 

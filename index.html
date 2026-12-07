@@ -98,6 +98,13 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #searchState,#filterState{margin:0 0 8px;color:var(--warn)}
 #searchSummary{margin:0 0 12px;overflow-wrap:anywhere}
 #capStatus{margin:0 0 10px}
+.phits{display:grid;gap:4px}
+.phits:empty{display:none}
+.phit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.phit:hover{border-color:var(--accent)}
+.phit small{color:var(--muted);font-size:12px;white-space:nowrap}
+#playerMatch ul{margin:4px 0 0;padding-left:18px}
+#playerMatch b{color:var(--fg)}
 .foot{color:var(--muted);font-size:13px;max-width:80ch}
 .foot p{margin:.4em 0}
 .lim{display:grid;grid-template-columns:minmax(0,1fr) auto 64px 34px;gap:6px;align-items:center}
@@ -146,7 +153,16 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
   </header>
 
   <section id="view-calc" class="grid" role="tabpanel" aria-labelledby="tab-calc" tabindex="0">
-    <div class="card ctl" id="controls"></div>
+    <div class="ctl" style="min-width:0">
+      <div class="card ctl" id="playerCard">
+        <div class="row"><label for="playerSearch" class="label">Start from an NBA player</label>
+          <input id="playerSearch" class="search" type="search" placeholder="Player name" autocomplete="off" aria-describedby="playerSource" aria-controls="playerHits"></div>
+        <div class="phits" id="playerHits" role="list"></div>
+        <div id="playerMatch" class="status" aria-live="polite"></div>
+        <p class="status" id="playerSource" style="margin:0;font-size:12px"></p>
+      </div>
+      <div class="card ctl" id="controls"></div>
+    </div>
     <div class="ctl" style="min-width:0">
       <div class="card">
         <h2 class="label" style="margin-top:0">Predicted maximum caps</h2>
@@ -2968,6 +2984,531 @@ const MODEL = {
  },
  "notes": {}
 };
+const PLAYERS = {"season":"2026-27","fetched":"2026-12-06","source":"stats.nba.com player index and draft combine","fields":["name","team","pos","combinePos","height","weight","wingOffset","pts","reb","ast"],"players":[["AJ Dybantsa","WAS","F","SF",81,210,4.0,17.4,7.5,3.1],
+["AJ Green","MIL","G","",76,190,null,6.3,1.4,1.2],
+["AJ Johnson","NOP","G","SG",78,175,4.2,1.0,0.4,0.6],
+["Aaron Gordon","DEN","F","PF",80,235,4.2,10.8,4.9,2.3],
+["Aaron Nesmith","IND","G-F","",77,215,null,10.9,3.5,2.2],
+["Aaron Wiggins","ATL","G","SG-SF",77,190,5.2,14.0,3.5,2.3],
+["Ace Bailey","UTA","F","SF-PF",81,200,5.0,14.2,6.0,2.0],
+["Aday Mara","OKC","C","C",87,255,3.0,10.3,7.5,1.8],
+["Adem Bona","PHI","F","C",82,235,7.5,2.8,4.6,0.8],
+["Adou Thiero","LAL","G","PG-SG",79,220,5.8,1.3,1.5,0.8],
+["Ajay Mitchell","OKC","G","PG",76,190,3.0,17.2,3.6,4.0],
+["Al Horford","GSW","C","PF",80,260,4.8,4.0,4.1,2.0],
+["Alex Caruso","OKC","G","",77,186,null,9.2,3.4,2.9],
+["Alex Karaban","SAC","F","PF",79,220,4.2,0.8,1.2,0.3],
+["Alex Morales","ORL","G","",78,195,null,1.5,1.8,0.6],
+["Alex Sarr","WAS","C","C",84,205,4.5,10.1,6.3,1.5],
+["Alijah Martin","TOR","G","SG",74,210,6.0,4.8,1.8,0.8],
+["Allen Graves","TOR","F","PF",80,225,4.2,7.1,3.9,0.9],
+["Alperen Sengun","HOU","C","",83,271,null,22.7,9.0,7.2],
+["Alpha Diallo","DEN","G","",79,210,null,1.4,0.9,0.6],
+["Amari Williams","BOS","F-C","",83,269,null,null,null,null],
+["Amen Thompson","HOU","G-F","SG",79,227,6.2,16.7,6.7,3.2],
+["Andre Drummond","NYK","C","C",82,279,8.5,3.8,7.3,0.9],
+["Andrew Nembhard","IND","G-F","PG",76,191,2.8,14.7,2.3,7.5],
+["Andrew Wiggins","MIA","F","",78,210,null,8.8,2.8,1.5],
+["Anfernee Simons","PHI","G","SG-PG",76,200,7.0,10.0,1.5,1.2],
+["Anthony Black","ORL","G","PG",79,212,1.8,14.1,5.2,5.2],
+["Anthony Davis","WAS","F-C","PF-C",82,253,8.2,25.6,10.6,2.5],
+["Anthony Edwards","MIN","G","",76,225,null,33.3,4.8,3.5],
+["Anthony Gill","WAS","F","",80,230,null,1.0,0.8,0.1],
+["Ariel Hukporti","PHI","C","C",84,246,3.8,null,null,null],
+["Arthur Kaluma","LAL","F","PF",79,225,6.2,null,null,null],
+["Asa Newell","ATL","F","SF-PF",81,220,2.2,3.6,2.6,1.0],
+["Ausar Thompson","DET","G-F","SG",79,205,6.2,11.1,8.2,5.7],
+["Austin Reaves","LAL","G","SG",77,197,1.8,23.9,3.8,4.5],
+["Ayo Dosunmu","MIN","G","SG",76,201,6.8,17.9,4.1,3.6],
+["Baba Miller","LAC","F","PF",83,204,3.2,3.5,1.9,0.8],
+["Bam Adebayo","MIA","C-F","PF-C",81,260,6.0,19.0,8.6,3.8],
+["Baylor Scheierman","BOS","G","SF",78,213,2.0,6.0,3.7,1.4],
+["Ben Saraf","BKN","G","PG",77,212,2.7,3.0,1.5,1.0],
+["Ben Sheppard","IND","G","SG",78,190,2.5,3.0,1.0,0.0],
+["Ben Simmons","SAC","G-F","",81,245,null,null,null,null],
+["Bennedict Mathurin","NOP","G-F","SG",77,222,4.5,5.1,1.6,1.1],
+["Bennett Stirtz","OKC","G","PG",75,180,3.5,8.2,1.6,1.5],
+["Bilal Coulibaly","WAS","G","",79,195,null,6.8,4.0,0.8],
+["Bobby Portis Jr.","MIA","F","PF",82,250,4.5,7.3,5.6,1.3],
+["Bogdan Bogdanović","HOU","G","",77,231,null,5.0,1.3,1.1],
+["Bogoljub Marković","MIL","F","PF",82,210,1.0,0.7,1.0,0.3],
+["Bones Hyland","MIN","G","SG",74,169,7.2,11.7,1.9,3.3],
+["Braden Smith","IND","G","PG",71,170,5.0,4.6,1.5,3.5],
+["Bradley Beal","LAC","G","SG",76,207,4.8,null,null,null],
+["Branden Carlson","POR","C","",84,220,null,2.0,2.1,0.3],
+["Brandin Podziemski","GSW","G","SG",76,208,1.8,16.5,4.4,3.7],
+["Brandon Ingram","LAC","F","",80,190,null,18.3,5.7,4.7],
+["Brandon Miller","CHA","F","",79,210,null,19.6,4.2,2.8],
+["Brandon Williams","GSW","G","",73,185,null,10.6,2.3,2.5],
+["Brayden Burries","MIL","G","SG",76,205,2.2,11.5,5.7,2.6],
+["Brice Sensabaugh","UTA","F","",78,225,null,11.4,3.4,1.9],
+["Bronny James","LAL","G","SG",74,210,5.8,1.1,0.0,0.0],
+["Brook Lopez","LAC","C","C",85,282,6.2,14.0,5.5,1.8],
+["Brooks Barnhizer","OKC","G","",77,230,null,1.9,1.4,0.6],
+["Bruce Thornton","HOU","G","PG",72,229,5.0,2.1,0.1,0.0],
+["Bryce Hopkins","DEN","F","PF",79,225,4.5,4.4,2.0,0.3],
+["Bryce McGowens","NOP","G","SG",78,202,3.5,6.5,1.5,1.0],
+["Bub Carrington","WAS","G","PG",76,190,4.2,4.1,1.3,1.7],
+["Buddy Hield","CHI","G","SG",77,220,5.5,10.8,3.2,2.2],
+["CJ McCollum","ATL","G","PG-SG",74,190,4.0,14.5,3.1,3.9],
+["Cade Cunningham","DET","G","",78,220,null,24.2,5.1,8.3],
+["Caleb Love","PHI","G","",75,212,null,1.0,0.6,0.2],
+["Caleb Martin","DAL","F","SF-SG",77,205,5.2,6.5,3.5,2.7],
+["Caleb Wilson","CHI","F","PF",82,215,3.0,18.9,6.2,1.9],
+["Cam Christie","LAC","G","SG",77,190,3.5,1.4,0.3,0.2],
+["Cam Spencer","MEM","G","SG",75,205,2.0,12.8,3.2,5.7],
+["Cam Thomas","UTA","G","",75,210,null,8.7,1.0,2.3],
+["Cam Whitmore","DEN","F","SF",78,230,2.8,6.0,1.3,0.3],
+["Cameron Boozer","MEM","F","PF",80,250,5.2,16.6,9.2,5.3],
+["Cameron Carr","LAL","G","SG",77,175,8.2,2.6,0.8,0.1],
+["Cameron Johnson","DEN","F","SG",80,210,3.0,12.3,3.4,2.4],
+["Caris LeVert","MIL","G","SG",79,205,4.2,2.6,1.3,0.8],
+["Carson Cooper","LAL","F","",82,245,null,2.0,2.3,1.0],
+["Carter Bryant","SAS","F","SF-PF",78,220,5.2,4.0,2.0,0.8],
+["Cason Wallace","OKC","G","PG",75,195,6.0,6.3,2.7,1.3],
+["Cedric Coward","MEM","G","PG-SG",78,206,9.0,15.6,8.0,3.2],
+["Chaney Johnson","BKN","G-F","",79,235,null,4.1,2.5,0.9],
+["Charles Bassey","GSW","F-C","C",81,244,5.8,9.3,6.4,0.9],
+["Chaz Lanier","DET","G","PG-SG",76,206,5.2,3.7,0.6,0.3],
+["Chet Holmgren","OKC","C-F","",85,208,null,12.0,9.3,1.3],
+["Chris Cenac Jr.","BOS","F","PF",83,240,6.8,2.6,2.6,0.4],
+["Chris Mañon","LAL","G","",76,209,null,1.0,0.5,0.0],
+["Chris Youngblood","POR","G","",76,222,null,5.1,1.3,0.8],
+["Christian Anderson","CHA","G","PG",73,180,5.2,6.7,1.8,2.7],
+["Christian Braun","DEN","G","SG",78,220,1.0,13.3,4.6,2.6],
+["Clint Capela","HOU","C","",82,256,null,2.9,4.8,1.6],
+["Coby White","CHA","G","PG",77,206,1.5,17.4,2.6,3.8],
+["Cody Williams","MIN","F","SF",79,190,6.5,0.2,0.5,0.1],
+["Colin Castleton","ORL","C","",83,250,null,2.3,1.0,0.5],
+["Collin Gillespie","PHX","G","PG",73,195,2.5,10.3,3.4,3.8],
+["Collin Murray-Boyles","TOR","F","SF-PF",79,245,6.2,9.9,5.1,1.6],
+["Collin Sexton","LAL","G","PG",73,190,6.8,10.0,1.9,2.2],
+["Cooper Flagg","DAL","F","SF-PF",82,205,4.2,25.2,6.5,6.9],
+["Corey Kispert","ATL","F","SF",78,224,1.0,9.0,2.2,1.1],
+["Cormac Ryan","MIL","G","",77,205,null,null,null,null],
+["Craig Porter Jr.","CLE","G","",73,194,null,1.7,2.1,1.6],
+["DaRon Holmes II","DEN","F","C",81,225,4.2,0.5,0.2,0.3],
+["Daeqwon Plowden","SAC","G-F","",76,216,null,3.0,1.0,0.3],
+["Dailyn Swain","CHI","F","SF",78,220,3.5,2.3,1.0,0.8],
+["Dalton Knecht","NYK","F","SF",77,215,3.8,3.3,1.8,0.3],
+["Damian Lillard","POR","G","PG",74,200,6.0,20.9,3.2,4.2],
+["Daniel Gafford","DAL","F-C","PF",82,265,5.2,9.5,5.7,2.1],
+["Daniss Jenkins","DET","G","",76,165,null,14.2,3.6,4.4],
+["Danny Wolf","BKN","F","SF-PF",83,256,3.8,8.8,5.1,1.9],
+["Darius Acuff Jr.","SAC","G","PG",74,190,4.5,24.9,3.5,6.9],
+["Darius Garland","LAC","G","",73,192,null,19.7,2.1,6.7],
+["Darryn Peterson","UTA","G","SG",78,205,5.2,16.8,4.2,3.9],
+["David Jones Garcia","SAS","G","SF",76,210,3.2,1.0,0.2,0.0],
+["Davion Mitchell","MIA","G","PG",72,200,4.2,16.7,2.4,8.9],
+["Day'Ron Sharpe","BKN","C","",82,265,null,9.6,7.4,4.0],
+["De'Aaron Fox","SAS","G","PG",75,185,4.5,12.7,4.0,5.7],
+["De'Andre Hunter","SAC","F-G","",79,221,null,14.5,4.7,2.2],
+["De'Anthony Melton","GSW","G","SG-PG",74,199,6.2,9.8,3.9,3.2],
+["DeAndre Jordan","NOP","C","C",83,280,8.2,4.1,5.3,0.7],
+["DeMar DeRozan","DEN","G-F","SG-SF",78,220,3.5,9.9,2.1,2.1],
+["Dean Wade","PHI","F-C","",81,228,null,4.7,4.4,1.7],
+["Deandre Ayton","WAS","C","",84,252,null,3.5,3.9,0.6],
+["Dejounte Murray","PHX","G","",76,188,null,13.4,4.6,4.4],
+["Deni Avdija","POR","F","",80,228,null,23.9,7.2,6.0],
+["Dennis Schröder","CHA","G","PG",73,175,6.8,10.2,3.6,4.9],
+["Dereck Lively II","DAL","C","",85,230,null,null,null,null],
+["Derik Queen","NOP","C","C",83,225,3.2,12.2,7.3,2.0],
+["Derrick Jones Jr.","LAC","F","",78,210,null,11.0,4.5,1.1],
+["Derrick White","BOS","G","PG",76,200,4.2,12.7,3.3,5.0],
+["Desmond Bane","ORL","G","",78,215,null,18.8,3.7,3.0],
+["Devin Booker","PHX","G","SG",77,206,3.8,24.8,2.8,5.2],
+["Devin Carter","BOS","G","SG",74,199,6.5,0.0,2.0,0.5],
+["Devin Vassell","SAS","G-F","",77,200,null,11.7,3.8,3.0],
+["Dillon Brooks","PHX","G-F","SG-SF",79,225,1.0,16.2,3.6,2.4],
+["Dillon Mitchell","BOS","F","PF",78,200,3.8,0.0,0.0,0.0],
+["Domantas Sabonis","SAC","F-C","",82,240,null,14.7,13.1,5.2],
+["Dominick Barlow","PHI","F","PF",81,224,6.2,10.5,6.0,0.5],
+["Donovan Clingan","POR","C","C",86,280,5.0,11.6,11.2,2.1],
+["Donovan Mitchell","CLE","G","SG",74,228,8.8,25.3,4.5,5.3],
+["Donte DiVincenzo","MIN","G","SG",76,203,2.5,null,null,null],
+["Dorian Finney-Smith","ATL","F","SF",79,220,5.2,0.8,0.8,0.3],
+["Drake Powell","BKN","G-F","SF-PF",78,212,6.8,2.0,0.8,1.2],
+["Draymond Green","GSW","F-C","PF-SF",78,240,7.5,4.0,4.5,5.8],
+["Drew Timme","PHX","F","C",81,235,5.0,null,null,null],
+["Dru Smith","MIA","G","",74,200,null,2.1,0.9,1.3],
+["Duncan Robinson","DET","F","",79,215,null,15.8,1.7,2.1],
+["Duop Reath","PHX","C","",82,245,null,2.6,1.3,0.0],
+["Dylan Cardwell","SAC","C","",82,255,null,3.5,4.8,0.8],
+["Dylan Harper","SAS","G","PG-SG",77,215,6.0,19.6,5.1,4.5],
+["Dyson Daniels","ATL","G","SG",79,199,4.5,9.7,8.0,5.7],
+["Ebuka Okorie","DET","G","PG",74,185,6.5,2.2,0.4,0.6],
+["Egor Dëmin","BKN","G","PG-SG",81,212,2.0,10.7,2.2,3.0],
+["Elijah Harkless","DET","G","",75,195,null,3.8,1.5,3.0],
+["Emanuel Sharp","SAC","G","SG",75,212,0.2,5.3,1.3,0.9],
+["Ernest Udeh Jr.","CLE","C","",81,266,null,0.0,1.0,0.0],
+["Evan Mobley","CLE","C","",83,230,null,16.9,7.3,3.6],
+["Felix Okpara","WAS","C","C",83,235,4.0,1.0,0.7,0.0],
+["Franz Wagner","ORL","F","",82,230,null,25.2,7.0,7.8],
+["Fred VanVleet","HOU","G","",72,213,null,13.3,2.7,5.8],
+["GG Jackson","MEM","F","PF",81,210,3.2,6.7,3.0,1.0],
+["Gabe Vincent","SAC","G","",74,200,null,6.0,0.4,1.2],
+["Gary Payton II","GSW","G","PG",74,192,6.0,5.1,1.9,0.6],
+["Gary Trent Jr.","MIL","G","SG",76,204,4.5,4.1,0.8,0.3],
+["Georges Niang","GSW","F","PF",79,245,3.2,6.8,2.6,1.3],
+["Giannis Antetokounmpo","MIA","F","",83,250,null,28.5,12.9,5.1],
+["Goga Bitadze","ORL","C-F","",83,235,null,4.7,4.8,0.8],
+["Gradey Dick","LAC","G-F","SG",79,200,2.5,6.5,2.7,0.7],
+["Graham Ike","GSW","F-C","",82,245,null,4.5,2.4,1.1],
+["Grant Nelson","BKN","F","PF",82,240,2.0,1.8,3.7,1.7],
+["Grant Williams","CHA","F","PF",79,236,4.0,9.0,3.0,0.6],
+["Grayson Allen","CHA","G","SG",76,218,4.2,14.4,3.3,3.2],
+["Gui Santos","GSW","F","",79,225,null,7.5,3.9,1.7],
+["Hannes Steinbach","CHA","F","C",82,248,4.0,3.8,4.4,0.6],
+["Harrison Barnes","SAS","F","SF-SG",79,225,4.2,5.0,1.2,0.8],
+["Harrison Ingram","UTA","F","SF",77,230,7.0,0.0,0.0,0.0],
+["Henri Veesaar","ATL","C","C",83,225,2.8,null,null,null],
+["Herbert Jones","NOP","F","SF",79,210,6.2,6.4,3.0,1.8],
+["Hugo González","BOS","G","SF",78,200,4.5,3.8,2.6,0.8],
+["Immanuel Quickley","TOR","G","SG",75,190,6.2,17.7,3.7,7.1],
+["Isaac Jones","DET","F","C",80,245,7.2,0.3,1.0,0.2],
+["Isaac Okoro","CHI","F-G","",78,225,null,7.3,2.6,1.8],
+["Isaiah Collier","UTA","G","PG",76,210,2.2,6.7,3.1,4.1],
+["Isaiah Crawford","HOU","F","",78,225,null,2.2,1.1,0.2],
+["Isaiah Evans","MIN","F","SG",78,175,3.2,0.5,0.3,0.3],
+["Isaiah Hartenstein","OKC","C-F","",84,250,null,7.7,11.1,3.6],
+["Isaiah Jackson","LAC","F","",80,205,null,7.9,4.7,1.6],
+["Isaiah Joe","DET","G","SG",76,165,4.5,15.1,2.2,2.2],
+["Isaiah Stewart","MEM","F-C","C",80,250,9.5,10.6,4.0,0.8],
+["Ivica Zubac","IND","C","",84,240,null,10.5,9.7,1.9],
+["Izaiyah Nelson","ORL","F","C",82,218,6.2,null,null,null],
+["Ja Morant","POR","G","",74,174,null,17.4,2.6,5.0],
+["Ja'Kobe Walter","TOR","G","SG",77,180,5.8,11.6,3.8,2.0],
+["Ja'Kobi Gillespie","SAS","G","PG",72,186,4.2,1.6,0.6,0.8],
+["Jabari Smith Jr.","HOU","F","",83,231,null,15.7,6.2,2.0],
+["Jabari Walker","PHI","F","PF",79,237,4.0,6.4,4.6,0.9],
+["Jaden Akins","NYK","G","",74,195,null,0.0,0.0,0.0],
+["Jaden Bradley","TOR","G","PG",75,200,3.8,1.8,0.6,0.9],
+["Jaden Hardy","LAL","G","",76,198,null,1.4,0.5,0.5],
+["Jaden McDaniels","MIN","F","",81,185,null,17.9,6.6,3.7],
+["Jae'Sean Tate","HOU","F","",76,239,null,0.8,0.8,0.3],
+["Jahmai Mashack","MEM","G","",76,203,null,1.0,1.5,1.2],
+["Jaime Jaquez Jr.","MIL","G","SF",79,225,3.5,14.2,5.1,2.9],
+["Jake LaRavia","LAL","F","PF",80,235,2.8,6.4,4.4,1.9],
+["Jakob Poeltl","TOR","C","C",84,253,2.5,9.5,7.3,2.1],
+["Jalen Brunson","NYK","G","PG",74,190,3.0,25.8,3.1,6.0],
+["Jalen Duren","DET","C","",82,250,null,13.0,7.5,2.0],
+["Jalen Green","NOP","G","",76,186,null,13.1,3.6,3.0],
+["Jalen Johnson","ATL","F","PF",80,219,4.5,20.8,9.4,6.5],
+["Jalen Pickett","LAC","G","PG",74,202,5.2,1.7,0.7,0.8],
+["Jalen Slawson","IND","F","PF",79,215,5.2,4.6,3.6,1.4],
+["Jalen Smith","CHI","F-C","PF-C",81,244,5.0,14.4,7.6,2.4],
+["Jalen Suggs","ORL","G","",77,207,null,9.0,5.2,4.5],
+["Jalen Williams","OKC","G-F","SG",77,211,9.8,13.7,4.7,3.3],
+["Jalen Wilson","ATL","F","SF",78,220,2.5,null,null,null],
+["Jamal Cain","ORL","F","",79,207,null,4.4,2.5,0.3],
+["Jamal Murray","DEN","G","",76,215,null,26.1,4.6,5.3],
+["Jamal Shead","TOR","G","PG",73,200,2.8,8.3,1.8,6.3],
+["Jamaree Bouyea","PHX","G","",74,180,null,2.1,0.4,1.2],
+["James Harden","CLE","G","SG",76,220,6.8,18.8,4.7,6.3],
+["James Wiseman","NYK","C","",84,240,null,3.3,3.5,0.2],
+["Jamir Watkins","WAS","F","SF",77,210,6.2,null,null,null],
+["Jamison Battle","TOR","F","",79,220,null,8.8,2.5,0.3],
+["Jarace Walker","IND","F","PF",79,235,8.0,5.6,4.5,1.7],
+["Jared McCain","OKC","G","SG",74,195,1.5,14.2,3.2,1.6],
+["Jaren Jackson Jr.","UTA","F-C","PF-C",82,242,7.5,16.3,5.0,2.0],
+["Jaron Pierre Jr.","NOP","G","",78,206,null,6.1,2.4,0.1],
+["Jarred Vanderbilt","LAL","F","",80,214,null,1.5,3.3,0.9],
+["Jarrett Allen","CLE","C","C",81,250,8.2,13.4,8.8,1.9],
+["Jase Richardson","ORL","G","PG-SG",74,185,5.5,4.5,1.5,1.9],
+["Javon Small","MEM","G","PG",73,190,3.8,8.3,2.9,4.1],
+["Javonte Green","DET","G","",77,205,null,7.0,2.9,0.4],
+["Jaxson Hayes","UTA","C-F","PF",84,220,5.2,9.6,6.8,1.7],
+["Jay Huff","IND","C","",85,240,null,7.4,2.8,0.6],
+["Jayden Quaintance","SAS","F","C",81,255,8.2,null,null,null],
+["Jaylen Brown","PHI","G-F","SG-SF",78,223,6.5,21.4,6.0,3.4],
+["Jaylen Clark","MIN","G","SG",77,205,5.0,4.5,2.1,0.8],
+["Jaylin Sellers","CHI","G","",76,205,null,5.0,0.9,1.7],
+["Jaylin Williams","OKC","F","C",81,240,4.2,2.9,3.3,1.4],
+["Jaylon Tyson","CLE","G-F","SF",78,224,2.5,7.4,3.5,2.3],
+["Jayson Kent","POR","F","",80,215,null,3.3,1.4,0.3],
+["Jayson Tatum","BOS","F-G","",80,229,null,26.0,7.1,6.9],
+["Jerami Grant","MEM","F","SF",79,213,8.2,10.6,1.7,1.8],
+["Jeremiah Fears","NOP","G","PG-SG",75,188,2.8,16.1,4.7,5.7],
+["Jericho Sims","MIL","C","C",82,250,6.2,1.0,1.4,0.4],
+["Jett Howard","DAL","G","",80,215,null,1.9,0.1,0.1],
+["Jevon Carter","ORL","G","PG",73,190,4.0,5.1,1.3,1.6],
+["Jimmy Butler III","GSW","F","SF",78,230,1.5,null,null,null],
+["Joan Beringer","MIN","F","C",84,230,6.5,5.5,6.4,0.6],
+["Jock Landale","ATL","C","",83,255,null,6.3,4.4,1.5],
+["Joel Embiid","PHI","C-F","",84,270,null,19.9,9.1,4.6],
+["John Collins","DET","F-C","PF",81,226,3.0,11.9,5.3,0.7],
+["John Tonje","POR","G","SG",76,218,4.2,2.3,1.2,0.7],
+["Johni Broome","MIN","F","SF-PF",81,244,3.0,0.0,1.0,0.0],
+["Johnny Furphy","IND","G","SF",80,200,0.5,null,null,null],
+["Jonas Aidoo","UTA","C","",83,240,null,0.0,1.0,0.0],
+["Jonathan Isaac","ORL","F","",82,240,null,null,null,null],
+["Jonathan Kuminga","MIN","F","",79,225,null,14.1,5.6,2.8],
+["Jonathan Mogbo","SAC","F","PF",79,225,7.8,3.0,2.2,0.8],
+["Jordan Clarkson","NYK","G","PG",77,194,4.8,4.9,1.5,0.4],
+["Jordan Goodwin","PHX","G","",75,215,null,7.7,4.4,2.8],
+["Jordan Hawkins","CHI","G","SG",76,190,2.5,6.7,1.5,1.1],
+["Jordan McLaughlin","SAS","G","",71,185,null,2.6,1.6,1.4],
+["Jordan Miller","LAC","G","SF",77,194,7.2,null,null,null],
+["Jordan Poole","NOP","G","SG",76,200,3.2,12.9,1.7,2.8],
+["Jordan Walsh","BOS","G","SF",78,210,8.0,5.2,3.0,0.4],
+["Jose Alvarado","NYK","G","",72,179,null,4.4,1.2,1.9],
+["Josh Dix","OKC","G","",77,210,null,2.9,1.6,0.9],
+["Josh Giddey","CHI","G","",80,214,null,10.3,6.3,9.2],
+["Josh Green","UTA","G","SG-SF",78,200,5.2,4.4,1.8,1.0],
+["Josh Hart","NYK","G","SG-SF",77,215,4.5,8.1,6.8,4.6],
+["Josh Minott","BKN","F","",81,215,null,2.8,1.3,0.3],
+["Josh Okogie","UTA","G","SG",76,213,9.0,4.0,2.6,1.0],
+["Joshua Jefferson","BKN","F","PF",80,250,3.0,0.0,0.0,0.0],
+["Jrue Holiday","POR","G","PG-SG",76,220,3.8,13.8,3.8,4.5],
+["Julian Champagnie","SAS","F","SF",79,217,3.8,11.0,4.5,1.7],
+["Julian Phillips","HOU","F","SF",79,205,4.8,null,null,null],
+["Julian Reese","NOP","F","",83,230,null,1.0,1.0,0.2],
+["Julian Strawther","DEN","G","SF",78,205,3.2,8.8,3.0,2.2],
+["Julius Randle","BKN","F-C","PF",81,256,4.2,21.9,5.9,4.6],
+["Justin Champagnie","WAS","G-F","PF",78,206,3.8,7.3,7.5,1.3],
+["Justin Edwards","PHI","F","SF",79,217,4.0,2.9,1.2,0.0],
+["Jusuf Nurkić","UTA","C","",84,290,null,7.0,7.6,8.4],
+["Kam Jones","MIL","G","PG",76,200,2.8,null,null,null],
+["Karim López","MEM","F","PF",80,210,3.2,1.3,0.9,0.0],
+["Karl-Anthony Towns","NYK","C-F","",84,248,null,21.4,13.3,4.2],
+["Karlo Matković","NOP","F-C","",83,255,null,5.6,3.5,0.8],
+["Kasparas Jakučionis","MIL","G","PG-SG",77,200,3.0,8.3,2.4,3.1],
+["Kawhi Leonard","TOR","F","SF",79,225,9.0,19.5,7.5,1.5],
+["Keaton Wagler","LAC","G","PG",78,175,1.2,11.2,3.2,2.6],
+["Keegan Murray","SAC","F","",80,225,null,11.2,4.6,1.6],
+["Kel'el Ware","MIL","C","C",84,230,4.8,10.5,7.5,1.2],
+["Keldon Johnson","SAS","F-G","SG",77,220,4.5,8.4,5.3,2.3],
+["Kelly Oubre Jr.","IND","F-G","SF-SG",79,210,8.5,12.8,3.5,1.1],
+["Kenrich Williams","OKC","G-F","SF",79,210,1.2,8.6,4.0,1.4],
+["Kentavious Caldwell-Pope","PHI","G","SG",77,204,3.5,6.2,2.6,1.5],
+["Keon Ellis","BKN","G","SG",76,180,5.0,4.6,1.8,1.7],
+["Keshad Johnson","MIA","F","PF",78,230,4.0,0.0,1.0,0.0],
+["Kevin Durant","HOU","F","SF-PF",83,234,7.8,20.8,5.2,3.7],
+["Kevin Huerter","DET","G-F","SG",78,190,1.2,9.9,3.1,3.0],
+["Kevin McCullar Jr.","TOR","G","SF",78,210,3.8,null,null,null],
+["Kevin Porter Jr.","ORL","G-F","SG",77,203,5.0,2.5,4.5,2.5],
+["Kevon Looney","LAL","F","PF",81,222,7.5,1.7,2.6,0.1],
+["Keyonte George","UTA","G","",77,185,null,21.0,4.0,6.3],
+["Khalifa Diop","CLE","C","",82,231,null,0.5,0.5,0.0],
+["Khaman Maluach","PHX","C","C",85,250,6.0,7.9,6.1,0.9],
+["Khris Middleton","WAS","F","SF",79,222,4.0,3.8,1.9,1.0],
+["Kingston Flemings","ATL","G","PG",75,190,1.0,7.0,3.1,4.4],
+["Klay Thompson","MIA","G-F","SG",77,200,3.2,14.9,1.9,2.2],
+["Koa Peat","PHX","F","PF",80,235,4.2,2.4,0.7,0.1],
+["Kobe Brown","IND","F","PF",79,250,6.2,3.6,1.6,0.8],
+["Kobe Bufkin","UTA","G","SG",77,195,3.5,0.0,0.0,0.0],
+["Kobe Sanders","LAC","G","SF",80,207,1.2,6.4,2.3,1.9],
+["Kon Knueppel","CHA","G-F","PG-SG",78,230,1.2,3.0,0.0,0.0],
+["Kris Dunn","LAC","G","PG",75,205,6.5,6.8,4.1,3.8],
+["Kris Murray","MEM","F","PF",80,218,4.0,4.1,2.6,1.2],
+["Kristaps Porziņģis","GSW","F-C","",86,240,null,null,null,null],
+["Kylan Boswell","CHA","G","PG",73,226,5.8,null,null,null],
+["Kyle Anderson","TOR","F-G","SF",80,230,7.2,1.5,1.3,1.5],
+["Kyle Filipowski","UTA","C","PF",83,250,-0.2,4.6,3.6,1.0],
+["Kyle Kuzma","MIL","F","SF-SG",80,221,4.2,12.9,5.1,2.3],
+["Kyrie Irving","DAL","G","PG",74,195,2.2,20.3,3.7,4.9],
+["Kyshawn George","WAS","F","SF",80,200,3.2,18.1,4.6,4.5],
+["LJ Cryer","GSW","G","",72,202,null,6.1,0.4,1.7],
+["LaMelo Ball","MIN","G","",79,180,null,17.3,4.4,5.7],
+["Labaron Philon Jr.","PHI","G","PG",75,177,3.8,3.0,0.9,0.9],
+["Landry Shamet","NYK","G","PG",77,190,2.8,11.3,2.0,2.0],
+["Larry Nance Jr.","IND","F-C","",80,245,null,4.5,2.6,0.5],
+["Lauri Markkanen","UTA","F-C","",85,240,null,18.0,6.8,2.0],
+["Lawson Lovering","MEM","C","",84,235,null,1.0,1.4,0.3],
+["LeBron James","PHI","F","SF-SG",81,250,5.0,18.1,6.8,6.7],
+["Leaky Black","SAC","F","",79,209,null,4.1,2.9,1.4],
+["Leonard Miller","CHI","F","PF",82,220,4.8,5.3,3.2,1.1],
+["Liam McNeeley","CHA","F","SF-PF",80,224,1.8,2.8,1.3,0.5],
+["Luguentz Dort","ATL","G","PG",76,220,5.8,9.8,3.0,1.3],
+["Luka Dončić","LAL","F-G","",80,230,null,35.9,6.8,7.9],
+["Luka Garza","BOS","C","C",82,252,3.5,5.1,2.6,1.1],
+["Luke Kennard","PHX","G","SG-SF",77,206,0.8,7.3,1.7,1.5],
+["Luke Kornet","SAS","C-F","",85,250,null,3.9,3.8,1.3],
+["Malachi Smith","TOR","G","",76,205,null,2.4,0.8,0.8],
+["Malevy Leons","GSW","F","",81,206,null,0.9,1.1,0.1],
+["Malik Dia","NOP","F","",81,256,null,2.0,0.5,0.5],
+["Malik Monk","SAC","G","",75,200,null,8.2,1.3,3.4],
+["Maliq Brown","SAS","F","C",80,225,4.8,0.0,0.0,0.5],
+["Marcus Sasser","DAL","G","PG",74,195,5.8,4.7,1.1,1.5],
+["Marcus Smart","HOU","G","PG",75,220,7.2,6.5,2.5,2.8],
+["Mario Hezonja","CLE","F-G","",80,255,null,8.0,5.1,1.6],
+["Mark Williams","PHX","C","C",85,240,6.5,null,null,null],
+["Marvin Bagley III","DEN","F","",82,235,null,5.9,3.7,0.5],
+["Mason Plumlee","SAC","F-C","C-PF",84,254,-0.2,1.0,1.0,0.5],
+["Matas Buzelis","CHI","F","SF",81,196,1.2,16.4,4.9,1.8],
+["Matisse Thybulle","LAL","G-F","",77,202,null,7.1,2.4,1.0],
+["Max Christie","DAL","G","SG",77,190,4.5,6.5,2.6,0.9],
+["Max Strus","LAC","G-F","",77,215,null,7.9,3.9,3.3],
+["Maxime Raynaud","SAC","C","C",85,268,1.0,5.0,2.0,3.5],
+["Meleek Thomas","CLE","G","SG",75,190,3.8,12.3,2.6,1.8],
+["Micah Peavy","OKC","G-F","SF",78,215,1.0,3.4,3.8,0.5],
+["Micah Potter","POR","C","",81,248,null,2.9,2.6,0.6],
+["Michael Ajayi","CHA","G","SF",79,245,7.0,null,null,null],
+["Michael Porter Jr.","BKN","F","SF-PF",82,232,2.8,20.3,6.8,1.9],
+["Mikal Bridges","NYK","G-F","",78,209,null,9.7,3.6,2.7],
+["Mike Conley","BOS","G","PG",72,182,6.8,5.7,1.2,1.6],
+["Mikel Brown Jr.","BKN","G","PG",76,190,4.0,12.8,2.1,3.7],
+["Miles Bridges","PHX","F","SF",79,225,4.2,14.0,7.0,3.1],
+["Miles McBride","NYK","G","PG",74,195,7.8,6.8,1.6,1.1],
+["Mitchell Robinson","BOS","C-F","",84,245,null,4.9,5.5,0.8],
+["Mo Bamba","UTA","C","C",84,231,10.8,7.6,6.2,0.9],
+["Mohamed Diawara","NYK","F","",81,225,null,3.4,1.9,1.2],
+["Morez Johnson Jr.","DAL","F","PF",82,250,6.5,6.5,4.7,1.5],
+["Moritz Wagner","BKN","F-C","C-PF",83,255,1.5,9.5,3.1,1.5],
+["Moses Moody","GSW","G","SG",77,215,8.2,null,null,null],
+["Mouhamed Gueye","ATL","F","C",83,210,5.0,null,null,null],
+["Moussa Cissé","DAL","C","",83,220,null,1.1,0.7,0.1],
+["Moussa Diabaté","CHA","F","C",82,230,5.2,9.8,10.5,2.4],
+["Myles Turner","MIL","C-F","C-PF",83,250,6.2,7.9,6.4,2.5],
+["Myron Gardner","MIA","F","",77,225,null,3.4,1.9,0.7],
+["Nae'Qwan Tomlin","CLE","F","PF",80,210,6.2,null,null,null],
+["Naji Marshall","DAL","F","SF",78,220,7.0,10.0,2.5,3.3],
+["Nate Ament","MIL","F","PF",82,207,2.0,6.1,3.0,0.6],
+["Nate Bittle","TOR","C","",84,215,null,0.0,0.0,0.0],
+["Naz Reid","CHA","C-F","PF",81,241,7.0,17.7,7.9,2.4],
+["Neemias Queta","BOS","C","C",84,270,4.8,10.6,7.3,1.9],
+["Nic Claxton","CHI","C","C",83,215,4.5,7.9,4.3,1.3],
+["Nick Martinelli","LAC","F","PF",79,220,3.5,2.8,1.3,0.3],
+["Nick Richards","MIA","C","C",83,255,3.8,1.0,0.3,0.1],
+["Nickeil Alexander-Walker","ATL","G","SG",77,205,5.2,20.4,3.3,2.8],
+["Nikola Jokić","DEN","C","",83,284,null,24.3,11.2,9.0],
+["Nikola Jović","MIA","F","SF",82,245,2.8,3.3,2.6,1.6],
+["Nikola Topić","OKC","G","PG",78,200,-0.2,2.7,1.3,1.3],
+["Nikola Vučević","ORL","C","PF-C",83,265,6.2,4.2,3.4,1.1],
+["Nique Clifford","OKC","G","PG-SG",77,210,2.8,3.3,2.0,0.7],
+["Noa Essengue","CHI","F","PF",81,194,3.0,5.8,3.1,0.6],
+["Noah Clowney","BKN","F-C","",82,240,null,8.0,4.0,1.3],
+["Noah Penda","ORL","G-F","PF",79,242,4.2,null,null,null],
+["Nolan Traore","BKN","G","PG",76,190,5.0,12.9,1.6,2.7],
+["Norchad Omier","CLE","F","",77,248,null,3.3,4.4,1.3],
+["Norman Powell","CHI","G","SG",76,215,7.8,20.8,2.8,2.4],
+["OG Anunoby","NYK","F-G","SF",79,240,8.0,16.2,5.5,2.2],
+["Obi Toppin","IND","F","",81,220,null,11.1,3.8,1.5],
+["Olivier-Maxence Prosper","MEM","F","PF",79,230,6.2,5.2,2.4,0.5],
+["Onyeka Okongwu","ATL","F-C","",82,240,null,13.5,7.9,2.4],
+["Oscar Tshiebwe","HOU","F-C","C",80,270,8.2,2.6,3.0,0.8],
+["Oso Ighodaro","PHX","F","C",83,235,1.5,6.3,5.0,3.3],
+["Ousmane Dieng","MIL","F","",81,185,null,6.1,2.6,2.6],
+["P.J. Washington","DAL","F","PF",78,230,8.0,14.0,6.8,1.3],
+["PJ Hall","CHA","C","C",81,245,5.2,0.0,1.0,1.5],
+["Pacôme Dadiet","NYK","F","SF",81,210,1.2,4.1,1.1,0.8],
+["Paolo Banchero","ORL","F","",82,250,null,24.5,6.5,7.5],
+["Pascal Siakam","IND","F","PF",81,245,7.0,22.7,5.9,3.6],
+["Pat Spencer","PHX","G","",74,205,null,1.0,1.0,0.8],
+["Patrick Williams","CHI","F","",79,235,null,6.7,3.0,1.3],
+["Paul George","BOS","F","SF",80,230,3.5,19.1,5.3,3.9],
+["Paul Reed","DET","F","PF",81,210,5.5,11.3,6.9,2.1],
+["Payton Pritchard","BOS","G","",73,212,null,13.4,2.9,4.2],
+["Pelle Larsson","MIA","G","SG",77,215,2.2,10.8,3.0,3.3],
+["Pete Nance","MIL","F","",81,225,null,5.6,2.9,1.7],
+["Peyton Watson","CLE","G","SF",79,215,5.8,11.7,4.5,2.3],
+["Precious Achiuwa","SAC","F","PF",80,243,5.2,9.6,5.4,1.2],
+["Quadir Copeland","HOU","G","",77,214,null,null,null,null],
+["Quentin Grimes","LAL","G","SG",76,207,4.0,11.9,2.9,3.0],
+["Quenton Jackson","IND","G","",76,173,null,9.1,3.2,2.6],
+["Quinten Post","MEM","C","C",84,238,2.5,3.8,2.2,0.3],
+["RJ Barrett","TOR","F-G","",78,214,null,20.9,6.4,4.3],
+["Rafael Castro","ATL","C","C",83,220,4.2,null,null,null],
+["Rasheer Fleming","PHX","F","SF-PF",81,240,9.0,1.3,1.1,0.1],
+["RayJ Dennis","ATL","G","",73,180,null,4.2,2.0,2.4],
+["Rayan Rupert","PHI","G-F","SF",79,205,8.0,2.4,2.6,0.6],
+["Reece Beekman","WAS","G","PG",73,190,5.2,0.0,0.0,0.0],
+["Reed Sheppard","HOU","G","PG",74,189,1.5,9.6,1.8,2.6],
+["Richie Saunders","MEM","G","SG",77,200,3.8,null,null,null],
+["Robert Williams III","POR","C-F","",81,249,null,6.1,6.4,1.0],
+["Rocco Zikarsky","MIN","C","C",87,227,1.8,0.0,1.0,0.0],
+["Ron Harper Jr.","BOS","G-F","SF",77,231,9.2,2.5,0.5,0.3],
+["Ronald Holland II","DET","F","SF",80,206,4.2,5.9,3.7,1.7],
+["Royce O'Neale","CHA","F","",78,220,null,4.9,3.1,0.7],
+["Rudy Gobert","MIN","C","C",85,258,8.0,8.5,10.1,1.9],
+["Rui Hachimura","LAC","F","",80,230,null,14.3,5.9,1.8],
+["Ryan Conwell","MIA","G","SG",74,215,5.0,7.5,2.0,1.5],
+["Ryan Dunn","PHX","F","PF",79,216,7.2,4.4,3.8,1.1],
+["Ryan Kalkbrenner","CHA","C","C",85,271,5.0,4.7,5.1,1.4],
+["Ryan Nembhard","DEN","G","PG",71,180,3.2,4.6,0.9,2.5],
+["Ryan Rollins","MIL","G","SG",75,180,7.8,11.5,4.5,4.3],
+["Saddiq Bey","NOP","F","",80,240,null,15.4,4.6,2.6],
+["Sam Hauser","BOS","F","SF",79,217,2.5,7.8,3.0,1.1],
+["Sam Merrill","CLE","G","",76,195,null,8.3,2.8,2.1],
+["Sandro Mamukelashvili","LAL","F-C","C",82,240,4.2,8.7,4.3,1.5],
+["Santi Aldama","DAL","F-C","",84,215,null,6.2,3.2,0.8],
+["Scoot Henderson","POR","G","",75,207,null,11.7,2.7,2.0],
+["Scottie Barnes","TOR","F-G","SF",80,237,7.8,27.5,6.6,5.2],
+["Scotty Pippen Jr.","MEM","G","PG",73,170,5.8,6.4,2.2,2.2],
+["Sean Pedulla","SAC","G","",73,197,null,null,null,null],
+["Sergio de Larrea","DAL","G","PG",78,175,3.0,5.3,2.0,1.3],
+["Shaedon Sharpe","POR","G","SG",77,210,7.2,null,null,null],
+["Shai Gilgeous-Alexander","OKC","G","PG",78,195,7.0,31.6,4.1,5.4],
+["Sidy Cissoko","POR","G","SF",78,220,4.2,7.8,3.8,1.8],
+["Simone Fontecchio","MIA","F","",79,220,null,3.6,1.7,0.5],
+["Sion James","CHA","G","SG",77,227,2.0,5.3,3.8,2.8],
+["Spencer Jones","DEN","F","",79,225,null,3.5,2.3,0.6],
+["Stephen Curry","GSW","G","PG-SG",74,205,1.5,27.8,3.7,3.9],
+["Stephon Castle","SAS","G","SG",78,215,3.5,17.5,5.6,6.5],
+["Steven Adams","HOU","C","C",83,279,5.8,3.8,4.3,1.0],
+["Svi Mykhailiuk","UTA","G-F","SG-SF",78,205,-1.8,7.2,2.5,1.7],
+["T.J. McConnell","IND","G","PG",73,190,1.5,7.9,2.2,4.2],
+["Tacko Fall","PHI","C","C",90,311,9.0,2.0,1.8,0.1],
+["Tari Eason","HOU","F","PF",80,229,7.2,10.0,5.9,1.7],
+["Tarik Biberović","DAL","F","",78,218,null,null,null,null],
+["Tarris Reed Jr.","SAS","C","C",82,265,6.5,1.9,3.2,0.3],
+["Taurean Prince","DET","F","SF",78,218,5.0,2.0,0.7,0.3],
+["Taylor Hendricks","MEM","F","PF",81,215,4.2,8.6,3.6,0.8],
+["Terance Mann","BKN","G-F","SG-SF",77,220,3.0,1.1,0.8,0.9],
+["Terrence Shannon Jr","MIN","G-F","SF",78,215,3.0,13.7,3.2,3.0],
+["Thomas Bryant","CLE","C-F","PF-C",81,260,8.5,7.5,4.1,0.6],
+["Thomas Sorber","OKC","C","C",81,250,8.8,null,null,null],
+["Tidjane Salaün","CHA","F","PF",82,230,4.8,4.8,3.1,0.2],
+["Tim Hardaway Jr.","MIA","G","SG",77,205,2.5,4.1,1.2,0.7],
+["Tobe Awaka","CHI","F","C",80,250,6.2,2.0,5.3,0.8],
+["Tobi Lawal","DAL","F","PF",79,215,3.2,1.4,1.1,0.4],
+["Tobias Harris","SAS","F","SF-PF",80,226,4.5,null,null,null],
+["Toumani Camara","POR","F","PF",79,230,5.5,12.3,4.3,1.5],
+["Trae Young","WAS","G","PG",73,164,2.5,17.2,2.6,9.0],
+["Trayce Jackson-Davis","TOR","F","C",81,245,4.8,3.3,2.9,0.5],
+["Tre Donaldson","MIA","G","",73,200,null,0.7,0.0,0.0],
+["Tre Johnson","WAS","G","PG-SG",77,190,5.5,8.2,1.8,0.9],
+["Tre Jones","CHI","G","",73,190,null,11.8,2.4,4.4],
+["Tre Mann","WAS","G","PG",76,178,0.8,1.0,0.3,0.4],
+["Trendon Watford","NOP","G-F","PF",81,244,6.8,6.2,4.0,1.3],
+["Trevon Brazile","DEN","F","PF",82,220,6.2,5.5,4.5,0.2],
+["Trey Lyles","MIN","F","PF",81,234,4.5,7.1,4.6,1.2],
+["Trey Murphy III","NOP","F","SF",81,220,4.5,17.3,4.9,2.9],
+["Tristan Vukčević","WAS","F","C",84,220,3.2,null,null,null],
+["Tristan da Silva","ORL","F","PF",80,217,2.0,14.8,3.8,1.5],
+["Ty Jerome","MEM","G-F","PG",77,195,-0.2,21.9,3.4,4.8],
+["Tyler Bilodeau","BKN","F","PF",80,230,5.5,null,null,null],
+["Tyler Herro","MIL","G","SG",77,195,-1.2,21.8,4.3,4.6],
+["Tyler Kolek","NYK","G","PG",74,195,1.5,3.5,1.8,3.6],
+["Tyler Nickel","NYK","F","SF",79,220,2.5,1.7,0.0,0.0],
+["Tyrese Haliburton","IND","G","",77,185,null,19.8,4.0,8.8],
+["Tyrese Maxey","PHI","G","",74,200,null,24.7,3.4,5.7],
+["Tyrese Proctor","CLE","G","PG-SG",76,185,3.0,8.1,2.7,2.4],
+["Tyus Jones","DEN","G","PG",73,196,4.5,2.1,0.7,2.0],
+["Ugonna Onyenso","DET","C","C",83,225,5.8,null,null,null],
+["VJ Edgecombe","PHI","G","PG-SG",77,190,3.5,14.1,6.0,4.6],
+["Victor Wembanyama","SAS","F-C","",88,235,null,31.4,12.2,3.1],
+["Vladislav Goldin","MIA","C","C",84,255,5.2,null,null,null],
+["Vít Krejčí","POR","G","",80,195,null,2.7,1.6,1.1],
+["Walker Kessler","LAL","C","C",85,245,4.0,13.0,11.1,1.9],
+["Walter Clayton Jr.","DAL","G","PG-SG",75,195,2.0,6.8,2.5,3.0],
+["Wendell Carter Jr.","ORL","C-F","C-PF",82,262,7.8,12.4,8.7,1.6],
+["Will Richard","GSW","G","",75,210,null,6.2,2.3,1.2],
+["Will Riley","WAS","F","SF-PF",81,180,0.5,3.5,1.1,0.5],
+["Yang Hansen","POR","C","C",85,270,1.8,2.9,2.3,0.8],
+["Yanic Konan Niederhäuser","LAC","C","C",83,242,4.0,3.2,2.8,0.4],
+["Yaxel Lendeborg","GSW","F","PF",81,247,6.5,19.4,7.4,3.6],
+["Yves Missi","NOP","C","C",83,236,3.2,5.0,8.9,1.4],
+["Zaccharie Risacher","DAL","F","SF",80,200,1.0,8.6,4.8,1.2],
+["Zach Collins","CHI","F-C","PF-C",81,240,2.8,3.4,2.4,1.2],
+["Zach Edey","MEM","C","C",88,305,7.0,8.6,6.9,0.8],
+["Zach LaVine","SAC","G","PG",77,200,3.8,20.3,3.8,2.6],
+["Zack Austin","CLE","G","",77,216,null,1.5,0.0,0.5],
+["Zeke Nnaji","DEN","F-C","PF-C",82,240,4.8,2.0,0.6,0.2],
+["Ziaire Williams","LAL","F","SF",81,185,2.0,9.3,2.7,1.6],
+["Zion Williamson","NOP","F","",78,277,null,22.5,5.8,3.0],
+["Zuby Ejiofor","ATL","F","C",80,240,6.5,4.9,3.3,1.4],
+["Zyon Pullin","MIN","G","",76,206,null,3.4,1.3,1.0]]};
 // Exact minimum planning plus a bounded badge improvement search under the fitted meter model and the game's rating links.
 const ThresholdPlanner = (() => {
   // Player Upgrade meter, fitted to in-game readings (research/meter-cost-plan.md): each point costs 1 from 25 to 89 and
@@ -3398,6 +3939,62 @@ function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.for
 const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>ESC[c]);
 
+// ---- NBA player match ----
+// PLAYERS (src/players.json, from research/scripts/fetch-players.py) lists each current NBA player's listed size.
+// matchPlayer turns one into the nearest legal profile: position from the combine or listed position (and size),
+// height and weight clamped to that position's range, wingspan from the combine offset clamped to the game's +0..+5,
+// body type from weight for height. Anomaly stays None. notes say what was changed or guessed.
+const PLAYER_POS={G:["PG","SG"],F:["SF","PF"],C:["C"],"G-F":["SG","SF"],"F-G":["SF","SG"],"F-C":["PF","C"],"C-F":["C","PF"]};
+// Wingspan offset (inches over height) used when a player has no combine measurement: the median of those who do.
+let playerStats=null;
+function playerFit(){
+  if(playerStats)return playerStats;
+  const rows=PLAYERS.players,offs=rows.map(r=>r[6]).filter(x=>x!==null).sort((a,b)=>a-b);
+  // least-squares weight on height across all players, for the body type guess
+  const n=rows.length,mh=rows.reduce((s,r)=>s+r[4],0)/n,mw=rows.reduce((s,r)=>s+r[5],0)/n;
+  let sxy=0,sxx=0;for(const r of rows){sxy+=(r[4]-mh)*(r[5]-mw);sxx+=(r[4]-mh)**2;}
+  const slope=sxx?sxy/sxx:0;
+  return playerStats={wing:offs.length?offs[offs.length>>1]:4,weightFor:h=>mw+slope*(h-mh)};
+}
+const playerRow=r=>({name:r[0],team:r[1],pos:r[2],combinePos:r[3],H:r[4],W:r[5],wing:r[6],pts:r[7],reb:r[8],ast:r[9]});
+// Candidate game positions in order of preference, with the reason.
+function playerPositions(p){
+  const fromCombine=(p.combinePos||"").split("-").filter(x=>POSN[x]);
+  const cands=fromCombine.length?fromCombine:(PLAYER_POS[p.pos]||Object.keys(POSN));
+  const dist=(x,[lo,hi])=>x<lo?lo-x:x>hi?x-hi:0;
+  // Fit of height and weight to each position's range, measured from the range's middle;
+  // assists this season (if any) push a guard toward Point Guard.
+  const score=pos=>{const R=RANGE[pos];return 2*dist(p.H,R.h)+Math.abs(p.H-(R.h[0]+R.h[1])/2)+Math.abs(p.W-(R.w[0]+R.w[1])/2)/20
+    -(pos==="PG"&&p.ast?0.9*Math.max(-2,Math.min(4,p.ast-3.5)):0);};
+  const order=cands.length>1?[...cands].sort((a,b)=>score(a)-score(b)):cands;
+  return {order,from:fromCombine.length?"combine":"listed"};
+}
+function matchPlayer(p,pos){
+  const fit=playerFit(),notes=[],{order,from}=playerPositions(p);
+  pos=pos&&POSN[pos]?pos:order[0];
+  const label=from==="combine"?`combine position ${p.combinePos}`:`listed position ${p.pos||"none"}`;
+  notes.push(pos!==order[0]?`${POSN[pos]} chosen instead of ${POSN[order[0]]}`
+    :order.length>1?`${POSN[pos]} picked from ${label} by size${order.includes("PG")&&p.ast?" and assists":""}`:`${POSN[pos]} from ${label}`);
+  const R=RANGE[pos],H=Math.min(R.h[1],Math.max(R.h[0],p.H));
+  if(H!==p.H)notes.push(`height ${ft(p.H)} is ${p.H>H?"above":"below"} the ${POSN[pos]} range, so ${ft(H)}`);
+  const rawW=Math.round(p.W/5)*5,W=Math.min(R.w[1],Math.max(R.w[0],rawW));
+  if(W!==rawW)notes.push(`weight ${p.W} lb is ${p.W>W?"above":"below"} the ${POSN[pos]} range, so ${W}`);
+  const off=p.wing===null?fit.wing:p.wing,d=Math.min(5,Math.max(0,Math.round(off)));
+  if(p.wing===null)notes.push(`no combine wingspan, so the typical +${fit.wing}" is assumed`);
+  else if(d!==Math.round(off))notes.push(`combine wingspan is ${off>0?"+":""}${off}" over height; the game allows +0 to +5`);
+  const r=p.W-fit.weightFor(p.H),B=r<-22?"Narrow":r<-9?"Slim":r<=9?"Normal":r<=22?"Built":"Bulky";
+  notes.push(`${B} body type guessed from weight for height`);
+  return {build:{pos,H,WS:H+d,W,A:"None",B},notes,positions:order};
+}
+// Search by name: accents and punctuation ignored, every typed word must start a word of the name.
+const plainName=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g,"");
+function findPlayers(q,limit=8){
+  const words=plainName(q).split(/\s+/).filter(Boolean);if(!words.length)return [];
+  const hits=[];
+  for(const r of PLAYERS.players){const parts=plainName(r[0]).split(/\s+/);if(words.every(w=>parts.some(x=>x.startsWith(w))))hits.push(playerRow(r));}
+  return hits.sort((a,b)=>b.pts-a.pts).slice(0,limit);
+}
+
 
 // ---- state ----
 // Saved settings may come from an older version of the page or be hand-edited, so each is checked on load.
@@ -3483,12 +4080,40 @@ function renderBadges(res){
   }
   if(!el.children.length)el.innerHTML=`<p class="status">No badges at this build. Tick "Show locked badges" to see what each one needs.</p>`;
 }
-function update(){store.set("build",build);renderControls();renderBadges(renderBoard());planChanged();}
+function update(){store.set("build",build);renderControls();renderPlayerMatch();renderBadges(renderBoard());planChanged();}
 // Marker details: hover shows nothing on phones, so a tap (or Enter) on anything with data-tip shows its text.
 let tipTimer=0;
 function showTip(el){const tip=document.getElementById("tip");clearTimeout(tipTimer);if(!el){tip.hidden=true;return;}tip.textContent=el.dataset.tip;tip.hidden=false;tipTimer=setTimeout(()=>{tip.hidden=true;},6000);}
 document.addEventListener("click",event=>showTip(event.target.closest("[data-tip]")));
 document.addEventListener("keydown",event=>{if(event.key==="Escape")showTip(null);else if(event.key==="Enter"&&event.target.dataset?.tip)showTip(event.target);});
+// ---- NBA player match ----
+// matched = the player the build was started from, the build it gave and its notes; the notes show while the build is unchanged.
+let matched=null;
+const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
+document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season: listed size from NBA.com, wingspan from the draft combine where measured. A starting point, not how the game would rate them.`;
+const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
+function renderPlayerHits(){
+  const hits=findPlayers(pSearch.value);
+  pHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
+    +(pSearch.value.trim()&&!hits.length?`<span class="status">No current NBA player matches.</span>`:"");
+  pHits.onclick=e=>{const b=e.target.closest(".phit");if(b)usePlayer(hits[+b.dataset.i]);};
+}
+pSearch.oninput=renderPlayerHits;
+pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+function usePlayer(p,pos){
+  const m=matchPlayer(p,pos);matched={p,...m};build={...m.build};
+  pSearch.value="";pHits.innerHTML="";clampBuild();update();
+}
+const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+function renderPlayerMatch(){
+  const el=document.getElementById("playerMatch");
+  if(!matched){el.innerHTML="";return;}
+  const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
+  if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;return;}
+  el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}<li>Anomaly left at None</li></ul>`
+    +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
+  el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+}
 // (finder) a pick counts as borderline when it is met only because of a ±1 value
 document.getElementById("showAll").onchange=update;
 

@@ -302,6 +302,21 @@ async function main() {
     v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer Silver+');
       assert.equal(v.lims, 1); assert.deepEqual(v.size, ['', '', '', '']); assert.equal(v.dunk, null); assert.equal(v.safe, true);
       assert.deepEqual(v.floors, ['plan-floor-PA']); assert.equal(v.ceilings, 0); assert.match(v.status, /Pass Accuracy minimum is empty/); });
+    await step('an NBA player search fills in a legal build and explains it until the build is edited', `
+      click('#tab-calc'); const input = $('#playerSearch');
+      const name = PLAYERS.players.find(r => r[3] === 'C' && r[4] >= 84)[0];
+      input.value = name.split(' ').at(-1).toLowerCase(); input.dispatchEvent(new Event('input'));
+      const hits = $$('#playerHits .phit').map(b => b.textContent);
+      click($$('#playerHits .phit').find(b => b.textContent.startsWith(name)));
+      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerMatch li').length, position: $('#s0v').textContent,
+        saved: JSON.parse(localStorage.getItem('ppc-build')), hitsLeft: $$('#playerHits .phit').length };
+      click('#s3r'); const edited = $('#playerMatch').textContent;
+      input.value = 'zzzz nobody'; input.dispatchEvent(new Event('input'));
+      return { name, hits, matched, edited, none: $('#playerHits').textContent, source: $('#playerSource').textContent };`,
+    v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
+      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
+      assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
+      assert.match(v.source, /players, 20\d\d-\d\d season/); });
 
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
