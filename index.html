@@ -202,7 +202,8 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <div class="phits" id="styleHits" role="list"></div>
           <p class="status" id="styleHead" style="margin:0;font-size:12px">Minimums for this build, out of its caps. Tap a name for the stats behind it.</p>
           <div id="styleTraits"></div>
-          <button class="btn" id="stylePlan">Plan with this style</button>
+          <button class="btn ghost" id="styleMore" style="padding:5px 12px;justify-self:start" hidden></button>
+          <button class="btn" id="stylePlan">Plan with these minimums</button>
         </div>
       </div>
       <div class="card ctl" id="controls"></div>
@@ -4254,6 +4255,8 @@ const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
 // After a player pick, badge goals above this build's predicted caps drop to the highest tier the caps reach, or go if
 // none; matched.goals keeps the earlier goals for Undo and the list of changes to show.
 function fitGoals(){
+  // Goals never saved are the page's starting examples, not the user's: a player pick clears them quietly.
+  if(!matched.goals&&store.get("picks",null,cleanPicks)===null){setPicks({});return;}
   const base=matched.goals?matched.goals.before:{...picks},v=compute(build).v,next={},changes=[];
   for(const [name,t] of Object.entries(base)){const b=BADGES.find(x=>x.name===name),have=tierOf(v,b);
     if(have>=t)next[name]=t;else if(have){next[name]=have;changes.push(`${name} ${TIER[t]} → ${TIER[have]}`);}else changes.push(`${name} ${TIER[t]} removed`);}
@@ -4292,16 +4295,22 @@ function renderStyle(){
 }
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
 function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);return caps;}
+// The strongest STYLE_TOP minimums show by default, so the build controls stay near the top; the rest behind "Show all".
+const STYLE_TOP=6;let styleAll=false;
 function renderStyleTraits(){
   const el=document.getElementById("styleTraits"),total=styleMix.reduce((s,[,w])=>s+w,0);
   document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=total?Math.round(100*styleMix[+x.dataset.share][1]/total)+"%":"–";});
   const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
-  if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";return;}
+  if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
+  renderOpenPlan();
   const caps=styleCaps(),t=styleTargets(sc,caps,build.pos);
-  el.innerHTML=Object.entries(sc).sort((a,b)=>t.targets[b[0]]-t.targets[a[0]]||b[1]-a[1]).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
+  const rows=Object.entries(sc).sort((a,b)=>t.targets[b[0]]-t.targets[a[0]]||b[1]-a[1]),more=document.getElementById("styleMore");
+  more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
+  el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
     const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
+document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};
 document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();});
 document.getElementById("styleMix").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i===undefined)return;styleMix.splice(+i,1);store.set("style",styleMix);renderStyle();});
 const sSearch=document.getElementById("styleSearch"),sHits=document.getElementById("styleHits");
@@ -4319,7 +4328,13 @@ const cleanPlanStyle=v=>v===null?null:isObject(v)&&cleanStyle(v.mix)?.length&&is
   ?{mix:cleanStyle(v.mix),floors:Object.fromEntries(Object.entries(v.floors).filter(([k,n])=>STYLE_MAP[k]&&validRating(n))),build:cleanBuild(v.build)}:undefined;
 let planStyle=store.get("plan-style",null,cleanPlanStyle);
 const mixWords=mix=>{const total=mix.reduce((s,[,w])=>s+w,0);return mix.filter(([,w])=>w>0).map(([n,w])=>`<b>${esc(n)}</b>${mix.length>1?` ${Math.round(100*w/total)}%`:""}`).join(", ");};
+// "Next: plan this build" goes to Plan as it is; with a style shown whose minimums aren't in the plan, it says so.
+function renderOpenPlan(){
+  const pending=styleMix.length&&!(planStyle&&sameBuild(planStyle.build,build)&&JSON.stringify(planStyle.mix)===JSON.stringify(styleMix));
+  document.getElementById("openPlan").textContent=pending?"Plan without style minimums":"Next: plan this build";
+}
 function renderPlanStyle(){
+  renderOpenPlan();
   const el=document.getElementById("planStyle");el.hidden=!planStyle;if(!planStyle)return;
   const n=Object.keys(planStyle.floors).filter(k=>planFloors[k]!==undefined).length;
   // Every style minimum removed by hand: the style no longer shapes the plan.
@@ -4626,7 +4641,7 @@ function renderPlanResult(){
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge tiers it can find (a bounded search, not a proven maximum), whichever badges they are; add minimums for ratings you need.`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
-    if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift("Your minimum");
+    if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
   }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
