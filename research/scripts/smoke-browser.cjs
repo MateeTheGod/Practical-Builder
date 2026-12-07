@@ -416,10 +416,15 @@ async function main() {
         floors: $$('#planFloors input').length, styleRows: $$('#planFloors small').filter(x => /style/.test(x.textContent)).length,
         banner: !$('#planStyle').hidden && $('#planStyle span').textContent, openAfter: $('#openPlan').textContent,
         kept: $$('#planOutput .plan-table td.status').map(td => td.textContent).filter(t => /minimum/.test(t)),
+        // changing the mix after planning: the banner and the Build tab's button say the plan has the earlier minimums
+        changed: (() => { const r = $('#styleMix [data-sw="1"]'); r.value = '100'; r.dispatchEvent(new Event('input', { bubbles: true }));
+          const out = { banner: $('#planStyle span').textContent, openPlan: $('#openPlan').textContent };
+          r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); return { ...out, back: $('#openPlan').textContent }; })(),
         cleared: (click('#planStyleClear'), { hidden: $('#planStyle').hidden, floors: $$('#planFloors input').length, saved: localStorage.getItem('ppc-plan-style') }) };`,
-    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 16);
+    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 18);
       assert.equal(v.one.openPlan, 'Plan without style minimums'); assert.equal(v.openAfter, 'Next: plan this build');
-      assert.deepEqual(v.shares, ['67%', '33%']); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
+      assert.deepEqual(v.shares, ['100%', '50%']);
+      assert.match(v.changed.banner, /style has changed since/); assert.equal(v.changed.openPlan, 'Plan with earlier style minimums'); assert.equal(v.changed.back, 'Next: plan this build'); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
       assert.equal(v.one.overCap, 0); assert.ok(v.floors > 0); assert.equal(v.styleRows, v.floors);
       assert.ok(v.kept.length && v.kept.every(t => !/Your minimum/.test(t)), v.kept.join(' | '));
       assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));

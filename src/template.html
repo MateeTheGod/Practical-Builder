@@ -479,13 +479,13 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
   .slice(0,4).map(x=>[x[0],x[1]]):undefined;
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
-document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. No public stat measures Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength or Vertical; the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. Only strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows. Mixed players add their strengths instead of being averaged; a lower weight keeps fewer of them. Perimeter Defense and Lateral Speed are only hinted at by deflections and contested threes; no public stat measures Speed, Acceleration, Strength or Vertical, and the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
 function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");
   box.hidden=!styleMix.length&&!(matched&&!playerStyle(matched.p));
   if(!styleMix.length){mix.innerHTML=matched?`<span class="status">No style stats for ${esc(matched.p.name)}: under 200 minutes played. Mix in another player's style below.</span>`:"";renderStyleTraits();return;}
-  mix.innerHTML=styleMix.map(([n,w],i)=>`<div class="srow"><span>${esc(n)}</span><input type="range" min="0" max="100" step="5" value="${w}" data-sw="${i}" aria-label="Weight of ${esc(n)}"><span class="status" data-share="${i}"></span><button class="x" data-sx="${i}" aria-label="Remove ${esc(n)}">×</button></div>`).join("");
+  mix.innerHTML=styleMix.map(([n,w],i)=>`<div class="srow"><span>${esc(n)}</span><input type="range" min="0" max="100" step="5" value="${w}" data-sw="${i}" aria-label="Weight of ${esc(n)}"><span class="status" data-share="${i}" title="How much of this player's strengths count: the highest weight counts in full"></span><button class="x" data-sx="${i}" aria-label="Remove ${esc(n)}">×</button></div>`).join("");
   document.getElementById("styleSearch").disabled=styleMix.length>=STYLE_MAX;
   renderStyleTraits();
 }
@@ -494,25 +494,25 @@ function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of
 // The strongest STYLE_TOP minimums show by default, so the build controls stay near the top; the rest behind "Show all".
 const STYLE_TOP=6;let styleAll=false;
 function renderStyleTraits(){
-  const el=document.getElementById("styleTraits"),total=styleMix.reduce((s,[,w])=>s+w,0);
-  document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=total?Math.round(100*styleMix[+x.dataset.share][1]/total)+"%":"–";});
+  const el=document.getElementById("styleTraits"),top=Math.max(0,...styleMix.map(([,w])=>w));
+  document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=top?Math.round(100*styleMix[+x.dataset.share][1]/top)+"%":"–";});
   const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
   document.getElementById("styleGap").hidden=!sc;
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=styleTargets(sc,caps,build.pos,base);
-  document.getElementById("styleGap").textContent=`No public stat measures Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
-  const rows=Object.entries(sc).sort((a,b)=>t.targets[b[0]]-t.targets[a[0]]||b[1]-a[1]),more=document.getElementById("styleMore");
+  document.getElementById("styleGap").textContent=`Only strengths get a minimum; middling traits are left to the badges. No public stat measures Speed, Acceleration, Strength or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
+  const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
-    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:base[k]?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
+    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:base[k]?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`Not a strength (under ${Math.round(100*STYLE_FIT.strong)}), so no minimum.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};
-document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();});
-document.getElementById("styleMix").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i===undefined)return;styleMix.splice(+i,1);store.set("style",styleMix);renderStyle();});
+document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();renderPlanStyle();});
+document.getElementById("styleMix").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i===undefined)return;styleMix.splice(+i,1);store.set("style",styleMix);renderStyle();renderPlanStyle();});
 const sSearch=document.getElementById("styleSearch"),sHits=document.getElementById("styleHits");
-function addStyle(p){if(!p||styleMix.some(([n])=>n===p.name)||styleMix.length>=STYLE_MAX)return;styleMix.push([p.name,styleMix.length?50:100]);store.set("style",styleMix);sSearch.value="";sHits.innerHTML="";renderStyle();}
+function addStyle(p){if(!p||styleMix.some(([n])=>n===p.name)||styleMix.length>=STYLE_MAX)return;styleMix.push([p.name,styleMix.length?50:100]);store.set("style",styleMix);sSearch.value="";sHits.innerHTML="";renderStyle();renderPlanStyle();}
 sSearch.oninput=()=>{const hits=findPlayers(sSearch.value,20).filter(p=>playerStyle(p)&&!styleMix.some(([n])=>n===p.name)).slice(0,6);
   sHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
     +(sSearch.value.trim()&&!hits.length?`<span class="status">No player with style stats matches.</span>`:"");
@@ -525,11 +525,13 @@ sSearch.onkeydown=e=>{if(e.key==="Enter")addStyle(findPlayers(sSearch.value,20).
 const cleanPlanStyle=v=>v===null?null:isObject(v)&&cleanStyle(v.mix)?.length&&isObject(v.floors)&&cleanBuild(v.build)
   ?{mix:cleanStyle(v.mix),floors:Object.fromEntries(Object.entries(v.floors).filter(([k,n])=>STYLE_MAP[k]&&validRating(n))),build:cleanBuild(v.build)}:undefined;
 let planStyle=store.get("plan-style",null,cleanPlanStyle);
-const mixWords=mix=>{const total=mix.reduce((s,[,w])=>s+w,0);return mix.filter(([,w])=>w>0).map(([n,w])=>`<b>${esc(n)}</b>${mix.length>1?` ${Math.round(100*w/total)}%`:""}`).join(", ");};
-// "Next: plan this build" goes to Plan as it is; with a style shown whose minimums aren't in the plan, it says so.
+const mixWords=mix=>{const top=Math.max(0,...mix.map(([,w])=>w));return mix.filter(([,w])=>w>0).map(([n,w])=>`<b>${esc(n)}</b>${mix.length>1?` ${Math.round(100*w/top)}%`:""}`).join(", ");};
+const sameMix=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// "Next: plan this build" goes to Plan as it is; with a style shown whose minimums aren't in the plan, it says which
+// minimums the plan has: an earlier style's, or none.
 function renderOpenPlan(){
-  const pending=styleMix.length&&!(planStyle&&sameBuild(planStyle.build,build)&&JSON.stringify(planStyle.mix)===JSON.stringify(styleMix));
-  document.getElementById("openPlan").textContent=pending?"Plan without style minimums":"Next: plan this build";
+  const applied=planStyle&&sameBuild(planStyle.build,build)&&sameMix(planStyle.mix,styleMix);
+  document.getElementById("openPlan").textContent=!styleMix.length||applied?"Next: plan this build":planStyle?"Plan with earlier style minimums":"Plan without style minimums";
 }
 function renderPlanStyle(){
   renderOpenPlan();
@@ -538,7 +540,8 @@ function renderPlanStyle(){
   // Every style minimum removed by hand: the style no longer shapes the plan.
   if(!n){planStyle=null;store.set("plan-style",null);el.hidden=true;return;}
   el.querySelector("span").innerHTML=`${n} rating minimum${n===1?"":"s"} below come from the playing style of ${mixWords(planStyle.mix)}.`
-    +(sameBuild(planStyle.build,build)?"":` They were set for a different build: go back and plan with the style again to fit this one.`);
+    +(sameBuild(planStyle.build,build)?"":` They were set for a different build: go back and plan with the style again to fit this one.`)
+    +(styleMix.length&&!sameMix(planStyle.mix,styleMix)?` The Build tab's style has changed since (now ${mixWords(styleMix)}): go back and press “Plan with these minimums” to use it.`:"");
 }
 document.getElementById("stylePlan").onclick=()=>{
   const sc=currentStyle();if(!sc)return;

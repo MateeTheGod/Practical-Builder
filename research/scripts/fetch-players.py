@@ -11,6 +11,7 @@ Sources (stats.nba.com, the data behind nba.com/stats):
   leaguedashplayerstats        per-game box score (Base) and rates (Advanced: AST%, USG%, OREB%, DREB%)
   leaguedashplayershotlocations  attempts and accuracy by zone: restricted area, paint, mid-range
   leaguedashptstats            tracking: post touches (PostTouch) and drives (Drives)
+  leaguehustlestatsplayer      hustle: deflections and contested three-point shots
 Style stats come from the last complete season when the player played at least 500 minutes in it, otherwise
 from the season in progress if at least 200, otherwise none. Shooting percentages are pulled toward the league
 average by a fixed number of attempts (SHRINK), so a 3-for-3 shooter doesn't rank first.
@@ -56,7 +57,8 @@ DASH = dict(College="", Conference="", Country="", DateFrom="", DateTo="", Divis
             ShotClockRange="", StarterBench="", TeamID=0, TwoWay=0, VsConference="", VsDivision="", Weight="")
 # Style fields, per 36 minutes unless a percentage. Order matters: the page reads them by name from "styleFields".
 STYLE = ["mpg", "fg3a36", "fg3pct", "fta36", "ftpct", "astpct", "usg", "orebpct", "drebpct", "stl36", "blk36",
-         "ra36", "rapct", "paint36", "paintpct", "mid36", "midpct", "post36", "drive36"]
+         "ra36", "rapct", "paint36", "paintpct", "mid36", "midpct", "post36", "drive36",
+         "defl36", "con3_36"]
 SHRINK = {"fg3": 60, "ft": 40, "ra": 40, "paint": 40, "mid": 40}  # attempts of league-average shooting added
 ZONES = {"Restricted Area": "ra", "In The Paint (Non-RA)": "paint", "Mid-Range": "mid"}
 
@@ -84,6 +86,11 @@ def season_stats(season):
         for r in get("leaguedashptstats", **{k: v for k, v in DASH.items() if k not in ("GameSegment", "PaceAdjust", "Period", "PlusMinus", "Rank", "ShotClockRange", "TwoWay")},
                      Season=season, PlayerOrTeam="Player", PtMeasureType=kind, PerMode="PerGame"):
             track.setdefault(r["PLAYER_ID"], {}).update(r)
+    hustle_params = {k: v for k, v in DASH.items() if k in ("College", "Conference", "Country", "DateFrom", "DateTo", "Division",
+                     "DraftPick", "DraftYear", "Height", "LeagueID", "Location", "OpponentTeamID", "Outcome", "PORound",
+                     "PlayerExperience", "PlayerPosition", "SeasonSegment", "SeasonType", "TeamID", "VsConference", "VsDivision", "Weight")}
+    for r in get("leaguehustlestatsplayer", **hustle_params, Month="", Season=season, PerMode="Totals"):
+        track.setdefault(r["PLAYER_ID"], {}).update(HUSTLE_MIN=r["MIN"], DEFLECTIONS=r["DEFLECTIONS"], CONTESTED_SHOTS_3PT=r["CONTESTED_SHOTS_3PT"])
     zones = shot_zones(season)
     print(f"  stats {season}: {len(base)} players", file=sys.stderr)
     return base, adv, track, zones
@@ -120,8 +127,15 @@ def style_rows(base, adv, track, zones):
             per36(zm("ra")[1]), pct("ra", zm("ra")[0] * gp, zm("ra")[1] * gp),
             per36(zm("paint")[1]), pct("paint", zm("paint")[0] * gp, zm("paint")[1] * gp),
             per36(zm("mid")[1]), pct("mid", zm("mid")[0] * gp, zm("mid")[1] * gp),
-            per36(t.get("POST_TOUCHES")), per36(t.get("DRIVES"))])
+            per36(t.get("POST_TOUCHES")), per36(t.get("DRIVES")),
+            hustle36(t, "DEFLECTIONS"), hustle36(t, "CONTESTED_SHOTS_3PT")])
     return out
+
+
+def hustle36(t, key):
+    """Hustle stats are season totals with their own minutes."""
+    m = t.get("HUSTLE_MIN") or 0
+    return round((t.get(key) or 0) * 36 / m, 2) if m else 0
 
 
 def inches(s):
