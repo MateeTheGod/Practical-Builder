@@ -125,8 +125,17 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .smix input[type=range]{width:100%;accent-color:var(--accent)}
 .smix .x{height:30px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:16px;cursor:pointer}
 #styleTraits .attr .v{font-size:17px}
-#playerAbout summary{font-weight:600;color:var(--fg)}
-#playerAbout ul{margin:.4em 0 0;padding-left:18px}
+#playerAbout{padding:12px 16px;font-size:13px;color:var(--muted)}
+#playerAbout summary{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+#playerAbout[open] summary{margin-bottom:10px}
+.pnow{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.pnow b{color:var(--fg);font-weight:600}
+.pnow ul{margin:4px 0 0;padding-left:16px;line-height:1.4}
+.pdl{display:grid;grid-template-columns:72px minmax(0,1fr);margin:0;line-height:1.4}
+.pdl dt,.pdl dd{padding:6px 0;border-top:1px solid var(--line);margin:0}
+.pdl dt:first-of-type,.pdl dt:first-of-type+dd{border-top:0;padding-top:0}
+.pdl dt{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--fg);padding-top:8px}
+.pdl dt:first-of-type{padding-top:2px}
 #playerMatch b{color:var(--fg)}
 .foot{color:var(--muted);font-size:13px;max-width:80ch}
 .foot p{margin:.4em 0}
@@ -194,12 +203,16 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         </div>
       </div>
       <div class="card ctl" id="controls"></div>
-      <details class="card more status" id="playerAbout"><summary>How NBA player starts work</summary>
+      <details class="card more" id="playerAbout"><summary>How NBA player starts work</summary>
         <div id="playerAboutNow"></div>
-        <p id="playerSource"></p>
-        <p>Position: the draft combine's position when the player was measured, otherwise the NBA.com listing (G, F, C, G-F ...). When that allows two game positions, the one whose height and weight range fits best is picked; assists this season lean guards toward Point Guard. "Try as" switches to the other one.</p>
-        <p>Height and weight are clamped to the position's range, and weight is rounded to 5 lb. Wingspan is the combine's measurement over height, clamped to the game's +0 to +5; players never measured get the typical offset. Body type is guessed from weight for height, and the anomaly is left at None.</p>
-        <p id="styleAbout"></p>
+        <dl class="pdl">
+          <dt>Data</dt><dd id="playerSource"></dd>
+          <dt>Position</dt><dd>Combine position, else the NBA.com listing. With two options, the best height and weight fit; assists lean guards to PG.</dd>
+          <dt>Size</dt><dd>Clamped to the position's range; weight rounded to 5 lb.</dd>
+          <dt>Wingspan</dt><dd>Combine reach over height, kept within +0 to +5. Typical offset if never measured.</dd>
+          <dt>Body</dt><dd>Guessed from weight for height. Anomaly stays None.</dd>
+          <dt>Style</dt><dd id="styleAbout"></dd>
+        </dl>
       </details>
     </div>
     <div class="ctl" style="min-width:0">
@@ -410,7 +423,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape")showTip(null
 // matched = the player the build was started from, the build it gave and its notes; the notes show while the build is unchanged.
 let matched=null;
 const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
-document.getElementById("playerSource").textContent=`Data: ${num(PLAYERS.players.length)} players, ${PLAYERS.season} season. Listed size from NBA.com, wingspan from the draft combine where measured. A starting point, not how the game would rate them.`;
+document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season. Size from NBA.com, wingspan from the draft combine. A starting point, not how the game rates them.`;
 const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
 function renderPlayerHits(){
   const hits=findPlayers(pSearch.value);
@@ -433,7 +446,7 @@ function renderPlayerMatch(){
   if(!matched){el.innerHTML="";now.innerHTML="";return;}
   const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
   if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;now.innerHTML="";return;}
-  now.innerHTML=`<p>For <b>${esc(p.name)}</b>:</p><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join("")}<li>Anomaly left at None</li></ul>`;
+  now.innerHTML=`<div class="pnow"><b>${esc(p.name)}</b><ul>${notes.map(n=>`<li>${esc(n[0].toUpperCase()+n.slice(1))}</li>`).join("")}</ul></div>`;
   el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
@@ -444,7 +457,7 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
   .slice(0,4).map(x=>[x[0],x[1]]):undefined;
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
-document.getElementById("styleAbout").textContent=`Playing style: a guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players), not how the game rates anyone: each score is the player's percentile against players at the same position. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat, so the plan leaves them to you.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat and are left to you.`;
 function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");

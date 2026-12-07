@@ -381,7 +381,7 @@ async function main() {
     v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
       assert.ok(v.matched.notes >= 2); assert.equal(v.matched.cardNotes, 0); assert.equal(v.editedNotes, 0); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
-      assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /Playing style: a guess/); });
+      assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
 
     await step('a player playing style can be mixed with another and turned into plan minimums', `
       click('#tab-calc'); const input = $('#playerSearch');
