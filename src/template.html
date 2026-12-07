@@ -479,7 +479,7 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
   .slice(0,4).map(x=>[x[0],x[1]]):undefined;
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
-document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position. Only strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows. Mixed players add their strengths instead of being averaged; a lower weight keeps fewer of them. Perimeter Defense and Lateral Speed are only hinted at by deflections and contested threes; no public stat measures Speed, Acceleration, Strength or Vertical, and the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position (blocks, interior defense and strength against the whole league). Only strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows. Mixed players add their strengths instead of being averaged; a lower weight keeps them lower. Perimeter Defense and Lateral Speed are only hinted at by deflections and contested threes, Strength by listed weight, free throws drawn and rim attempts; no public stat measures Speed, Acceleration or Vertical, and the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
 function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");
@@ -491,6 +491,15 @@ function renderStyle(){
 }
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
 function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);return caps;}
+// Why minimums sit under the cap when the meter can't fit every strength at full height ("" when it can).
+function styleSqueeze(t){
+  const gone=Object.keys(t.targets).filter(k=>t.floors[k]===undefined&&t.targets[k]<STYLE_FIT.least).map(k=>NAMES[k]);
+  const dropped=gone.length?` Dropped: ${gone.join(", ")}; lower another player's weight to make room.`:"";
+  if(t.scale<1)return `These strengths together cost more than this build's meter allows, so every minimum is lowered and the lesser strengths dropped.${dropped} `;
+  return t.power>1?`The meter can't fit every strength at full height, so the lesser strengths are lowered; elite ones stay at the cap.${dropped} `:"";
+}
+// Scores show rounded down, so a score shown as 75 is always a strength.
+const scoreText=s=>Math.floor(100*s+1e-9);
 // The strongest STYLE_TOP minimums show by default, so the build controls stay near the top; the rest behind "Show all".
 const STYLE_TOP=6;let styleAll=false;
 function renderStyleTraits(){
@@ -501,11 +510,11 @@ function renderStyleTraits(){
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=styleTargets(sc,caps,build.pos,base);
-  document.getElementById("styleGap").textContent=`Only strengths get a minimum; middling traits are left to the badges. No public stat measures Speed, Acceleration, Strength or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
+  document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Only strengths get a minimum; middling traits are left to the badges. No public stat measures Speed, Acceleration or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined;
-    const tip=`${NAMES[k]}: style score ${Math.round(100*s)} of 100 (percentile against the same position) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:base[k]?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`Not a strength (under ${Math.round(100*STYLE_FIT.strong)}), so no minimum.`:`Under ${STYLE_FIT.least}, so no minimum.`}`;
+    const tip=`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${on?`Minimum ${n} of this build's ${caps[k]} cap.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`Not a strength (under ${Math.round(100*STYLE_FIT.strong)}), so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Lowered under ${STYLE_FIT.least} to fit the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};

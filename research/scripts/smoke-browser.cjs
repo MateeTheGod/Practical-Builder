@@ -421,7 +421,7 @@ async function main() {
           const out = { banner: $('#planStyle span').textContent, openPlan: $('#openPlan').textContent };
           r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); return { ...out, back: $('#openPlan').textContent }; })(),
         cleared: (click('#planStyleClear'), { hidden: $('#planStyle').hidden, floors: $$('#planFloors input').length, saved: localStorage.getItem('ppc-plan-style') }) };`,
-    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 18);
+    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 19);
       assert.equal(v.one.openPlan, 'Plan without style minimums'); assert.equal(v.openAfter, 'Next: plan this build');
       assert.deepEqual(v.shares, ['100%', '50%']);
       assert.match(v.changed.banner, /style has changed since/); assert.equal(v.changed.openPlan, 'Plan with earlier style minimums'); assert.equal(v.changed.back, 'Next: plan this build'); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');

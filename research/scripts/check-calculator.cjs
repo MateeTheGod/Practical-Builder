@@ -240,12 +240,17 @@ for (const r of PLAYERS.players) {
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
 }
 assert.ok(styled > 300, 'most players should have style stats');
-// Blending by strengths: a zero weight drops a player, equal weights take the better score, a lower weight lowers
-// that player's scores by drop × (1 − w / top weight), and the top player's scores never get diluted.
+// Blending by strengths: a zero weight drops a player, equal weights take the better score, the top player's scores
+// never get diluted, and a lower-weighted player keeps every strength (pulled toward the cutoff); other scores drop.
 const two = PLAYERS.players.filter(r => r[10]).slice(0, 2).map(r => playerStyle(playerRow(r)));
 assert.deepEqual(blendStyles([[two[0], 70], [two[1], 0]]), two[0]);
 for (const k of styleKeys) assert.equal(blendStyles([[two[0], 1], [two[1], 1]])[k], Math.max(two[0][k], two[1][k]));
-for (const k of styleKeys) assert.ok(Math.abs(blendStyles([[two[0], 100], [two[1], 50]])[k] - Math.max(two[0][k], two[1][k] - STYLE_FIT.drop / 2)) < 1e-12);
+const { strong, drop } = STYLE_FIT;
+for (const w of [5, 50, 95]) for (const k of styleKeys) {
+  const s = two[1][k], low = s >= strong ? strong + (s - strong) * w / 100 : s - drop * (1 - w / 100);
+  assert.ok(Math.abs(blendStyles([[two[0], 100], [two[1], w]])[k] - Math.max(two[0][k], low)) < 1e-12);
+  if (s >= strong) assert.ok(blendStyles([[two[0], 100], [two[1], w]])[k] >= strong, `a mixed-in strength stays a strength at weight ${w}`);
+}
 assert.equal(blendStyles([[two[0], 0]]), null);
 // A style scoring 1 everywhere on a low budget is squeezed: higher power or a scale below 1, still within budget.
 const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));

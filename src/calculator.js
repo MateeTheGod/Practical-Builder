@@ -241,12 +241,13 @@ function findPlayers(q,limit=8){
 
 // ---- NBA player style ----
 // A hand-made guess, not fitted to the game: each attribute is scored from public NBA stats (src/players.json, "style"),
-// as the weighted mean of the player's percentiles among players matched to the same game position. Speed, Acceleration,
-// Strength and Vertical have no public stat that measures them, so they get no score.
-// proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested threes stand in
-// for perimeter defense and lateral quickness).
+// as the weighted mean of the player's percentiles among players matched to the same game position (league = among all
+// styled players, where comparing within a position misleads: a forward's blocks, a guard's weight). Speed,
+// Acceleration and Vertical have no public stat that measures them, so they get no score.
+// proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested shots stand in
+// for defense and lateral quickness; listed weight, free throws drawn and rim attempts for Strength).
 const STYLE_MAP={
-  CS:{from:[["paint36",.5],["paintpct",.5]]},
+  CS:{from:[["close36",.5],["closepct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
   DD:{from:[["ra36",.5],["rapct",.5]],proxy:true},
   SD:{from:[["orebpct",.5],["rapct",.5]],proxy:true},
@@ -257,27 +258,36 @@ const STYLE_MAP={
   PA:{from:[["astpct",1]]},
   BH:{from:[["usg",.4],["astpct",.3],["drive36",.3]],proxy:true},
   PC:{from:[["post36",.7],["paintpct",.3]]},
-  ID:{from:[["blk36",.5],["drebpct",.5]],proxy:true},
+  ID:{from:[["blk36",.35],["con2_36",.35],["drebpct",.3]],proxy:true,league:true},
   PD:{from:[["defl36",.4],["con3_36",.3],["stl36",.3]],proxy:true},
   LS:{from:[["defl36",.5],["con3_36",.5]],proxy:true},
   ST:{from:[["stl36",1]]},
-  BL:{from:[["blk36",1]]},
+  BL:{from:[["blk36",.7],["con2_36",.3]],league:true},
   RB:{from:[["orebpct",.5],["drebpct",.5]]},
+  STR:{from:[["weight",.5],["fta36",.25],["ra36",.25]],proxy:true,league:true},
   STA:{from:[["mpg",1]]}};
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
-  post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes"};
+  post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes",
+  con2_36:"contested twos",weight:"listed weight",close36:"shots near the rim",closepct:"accuracy near the rim"};
+// A player's style stats by name, with derived fields: weight, and shots near the rim (restricted area and the rest of
+// the paint together, since Close Shot covers both).
+function styleStats(r){
+  const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];
+  s.close36=s.ra36+s.paint36;s.closepct=s.close36?(s.ra36*s.rapct+s.paint36*s.paintpct)/s.close36:0;
+  return s;
+}
 // Players with style stats, each with its matched game position; per position, every field's values sorted.
 let styleGroups=null;
 function styleData(){
   if(styleGroups)return styleGroups;
-  const F=PLAYERS.styleFields,by={};
-  for(const r of PLAYERS.players){if(!r[10])continue;const p=playerRow(r),pos=matchPlayer(p).build.pos;
-    (by[pos]=by[pos]||[]).push(Object.fromEntries(F.map((f,i)=>[f,r[10][i]])));}
-  const sorted={};
-  for(const [pos,rows] of Object.entries(by))sorted[pos]=Object.fromEntries(F.slice(1).map(f=>[f,rows.map(x=>x[f]).sort((a,b)=>a-b)]));
-  return styleGroups={fields:F,sorted,count:Object.fromEntries(Object.entries(by).map(([k,v])=>[k,v.length]))};
+  const by={},all=[];
+  for(const r of PLAYERS.players){if(!r[10])continue;const p=playerRow(r),pos=matchPlayer(p).build.pos,s=styleStats(r);
+    (by[pos]=by[pos]||[]).push(s);all.push(s);}
+  const F=Object.keys(all[0]).filter(f=>f!=="season"),sort=rows=>Object.fromEntries(F.map(f=>[f,rows.map(x=>x[f]).sort((a,b)=>a-b)]));
+  const sorted=Object.fromEntries(Object.entries(by).map(([pos,rows])=>[pos,sort(rows)]));
+  return styleGroups={fields:F,sorted,league:sort(all),count:Object.fromEntries(Object.entries(by).map(([k,v])=>[k,v.length]))};
 }
 // Share of the position's players below x, counting ties as half.
 function percentile(list,x){let lo=0,hi=0;for(const y of list){if(y<x)lo++;else if(y===x)hi++;}return (lo+hi/2)/list.length;}
@@ -285,18 +295,20 @@ function percentile(list,x){let lo=0,hi=0;for(const y of list){if(y<x)lo++;else 
 function playerStyle(p,pos){
   const r=PLAYERS.players.find(x=>x[0]===p.name);if(!r||!r[10])return null;
   const D=styleData(),g=D.sorted[pos||matchPlayer(p).build.pos];if(!g)return null;
-  const s=Object.fromEntries(D.fields.map((f,i)=>[f,r[10][i]])),out={};
-  for(const [k,{from}] of Object.entries(STYLE_MAP))out[k]=from.reduce((sum,[f,w])=>sum+w*percentile(g[f],s[f]),0);
+  const s=styleStats(r),out={};
+  for(const [k,{from,league}] of Object.entries(STYLE_MAP))out[k]=from.reduce((sum,[f,w])=>sum+w*percentile((league?D.league:g)[f],s[f]),0);
   return out;
 }
 // Blend several players by strengths, not by averaging, so adding a defender doesn't water down a shooter's shooting:
-// each attribute takes its best score over the players, after lowering each player's scores by STYLE_FIT.drop × (1 − w/max w).
-// The highest-weighted player's scores count in full; a player at half weight keeps only its clear strengths.
+// each attribute takes its best score over the players. The highest-weighted player's scores count in full. A player
+// at a lower weight r (share of the top weight) keeps every strength, pulled toward the cutoff: strong + (s − strong) × r,
+// so mixing someone in for their jumper always brings the jumper; their other scores drop by STYLE_FIT.drop × (1 − r).
 // mix = [[scores, weight], ...]; weights need not add up to anything; weight 0 drops a player.
 function blendStyles(mix){
   mix=mix.filter(([,w])=>w>0);if(!mix.length)return null;
-  const top=Math.max(...mix.map(([,w])=>w));
-  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,Math.max(...mix.map(([sc,w])=>sc[k]-STYLE_FIT.drop*(1-w/top)))]));
+  const top=Math.max(...mix.map(([,w])=>w)),{strong,drop}=STYLE_FIT;
+  const lower=(s,r)=>r===1?s:s>=strong?strong+(s-strong)*r:s-drop*(1-r);
+  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,Math.max(...mix.map(([sc,w])=>lower(sc[k],w/top)))]));
 }
 // Rating minimums for a style on a build, for its strengths only (score ≥ `strong`; a middling trait gets no minimum).
 // A strength's level g runs from `low` at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised
