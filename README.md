@@ -8,6 +8,7 @@ Open `index.html` in any browser. It's a single file with nothing to install. To
 
 - **Calculator:** every position (PG, SG, SF, PF, C) with the game's real limits: height and weight ranges, wingspan from height to height + 5", all five body types, and each position's anomalies.
 - **Start from an NBA player:** search current NBA players by name to fill in the nearest legal profile. Height and weight are their NBA.com listings and wingspan comes from the draft combine where they were measured (otherwise a typical +4" is assumed). Everything is clamped to the game's limits, and the page lists every change or guess: the position (when a player is listed as G, F or G-F, it is picked by size, with assists favouring Point Guard), the body type (from weight for height) and the anomaly (left at None). It copies a player's size, not how the game would rate them.
+- **Playing style:** after picking a player, their NBA stats score 16 attributes. Each score is a percentile against players matched to the same position, from stats like 3-point attempts and accuracy, assist %, rebound %, blocks, restricted-area and post-up volume. Mix up to four players' styles with weights (for example one player's body with another's shooting). **Plan with this style** turns the blend into Optimizer rating minimums: each target is scaled between 25 and the build's cap by its score, and the strongest traits keep the most when the predicted meter runs short. It's a hand-made mapping, not fitted to the game. Speed, Acceleration, Lateral Speed, Perimeter Defense, Strength and Vertical have no public stat, so they are left to you. Stats come from the last full season (500+ minutes), or the current one for newer players (200+).
 - **±1 flag:** marks values that sit on a rounding edge, where the game may show one higher or lower.
 - **Badge goals:** the Badge Finder and the Optimizer share one list of badge goals (a minimum tier per badge), saved in the browser. Pick a tier in either tool and the other uses it; both have a search box for badge names. In the Optimizer, tiers above what the profile's caps and your maximums allow are drawn dashed.
 - **Badge Finder:** searches every legal build (about 45,000) for your badge goals, optionally within a height and wingspan range. Tiers are shown by name and colour (Bronze, Silver, Gold, Diamond, Amethyst) in every tool.
@@ -47,7 +48,7 @@ The model was fitted to 5,110 recorded values below the cap. It reproduces 4,939
 | `src/template.html` | Page source (markup, styles, UI); `build.py` fills in the model, optimizer and calculator |
 | `src/calculator.js` | Cap formula, badge table and tier rules |
 | `src/model.json` | Fitted coefficients |
-| `src/players.json` | Current NBA players' listed size and combine wingspans (`python -I research/scripts/fetch-players.py src/players.json`, needs network) |
+| `src/players.json` | Current NBA players' listed size, combine wingspans and style stats (`python -I research/scripts/fetch-players.py src/players.json`, needs network) |
 | `src/build.py` | Rebuilds `index.html` (`python src/build.py`) |
 | `research/data/` | Recorded attribute values (video reads and one-setting-at-a-time sweeps) |
 | `research/scripts/` | Fitting, cross-validation and evaluation scripts (plain Python, no dependencies) |

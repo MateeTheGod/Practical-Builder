@@ -208,3 +208,37 @@ assert.equal(findPlayers('').length, 0);
 const anyone = playerRow(PLAYERS.players[0]);
 assert.ok(findPlayers(anyone.name.toUpperCase()).some(p => p.name === anyone.name));
 console.log(`NBA player match: all ${PLAYERS.players.length} players give legal profiles: PASS`);
+
+// ---- NBA player style ----
+const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, percentile, ThresholdPlanner: TP } = fixture;
+assert.equal(percentile([1, 2, 3, 4], 3), 0.625);
+assert.equal(percentile([5, 5], 5), 0.5);
+const styleKeys = Object.keys(STYLE_MAP).sort();
+let styled = 0;
+for (const r of PLAYERS.players) {
+  const p = playerRow(r), sc = playerStyle(p);
+  assert.equal(sc === null, r[10] === null, `${p.name}: style exists exactly when stats do`);
+  if (!sc) continue;
+  styled++;
+  assert.deepEqual(Object.keys(sc).sort(), styleKeys);
+  assert.ok(Object.values(sc).every(s => s >= 0 && s <= 1), p.name);
+  const m = matchPlayer(p), res = compute(m.build), caps = { ...res.v };
+  for (const [k, a] of Object.entries(res.alt)) caps[k] = Math.min(caps[k], a);
+  const t = styleTargets(sc, caps, m.build.pos);
+  assert.ok(t.cost <= t.budget && t.budget <= TP.meterFor(caps, m.build.pos).maxCost, `${p.name}: style must fit the meter`);
+  for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k], `${p.name} ${k} ${n}`);
+  const meter = TP.meterFor(res.v, m.build.pos);
+  const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: t.floors, meter, budget: meter.maxCost, position: m.build.pos });
+  assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
+}
+assert.ok(styled > 300, 'most players should have style stats');
+// Blending: a zero weight drops a player, equal weights average.
+const two = PLAYERS.players.filter(r => r[10]).slice(0, 2).map(r => playerStyle(playerRow(r)));
+assert.deepEqual(blendStyles([[two[0], 70], [two[1], 0]]), two[0]);
+for (const k of styleKeys) assert.ok(Math.abs(blendStyles([[two[0], 1], [two[1], 1]])[k] - (two[0][k] + two[1][k]) / 2) < 1e-12);
+assert.equal(blendStyles([[two[0], 0]]), null);
+// A style scoring 1 everywhere on a low budget is squeezed: higher power or a scale below 1, still within budget.
+const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));
+const squeezed = styleTargets(full, caps99, 'C');
+assert.ok(squeezed.scale < 1 && squeezed.cost <= squeezed.budget);
+console.log(`NBA player style: ${styled} players scored, every style plan fits its build's meter and caps and solves: PASS`);
