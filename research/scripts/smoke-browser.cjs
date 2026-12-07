@@ -383,6 +383,18 @@ async function main() {
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
       assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
 
+    await step('picking a player fits badge goals to the new caps, with an undo', `
+      click('#tab-calc'); localStorage.setItem('ppc-picks', JSON.stringify({ 'Limitless Shooter': 3 }));
+      setPicks({ 'Limitless Shooter': 3, 'Quick Handles': 2 });
+      const big = PLAYERS.players.find(r => r[2] === 'C' && r[4] >= 84 && r[5] >= 270)[0], input = $('#playerSearch');
+      input.value = big; input.dispatchEvent(new Event('input'));
+      click($$('#playerHits .phit').find(b => b.textContent.startsWith(big)));
+      const fitted = { note: $('#playerMatch .goalfit')?.textContent || '', picks: JSON.parse(localStorage.getItem('ppc-picks')) };
+      click('#goalUndo');
+      return { fitted, undone: JSON.parse(localStorage.getItem('ppc-picks')), noteAfter: $$('#playerMatch .goalfit').length };`,
+    v => { assert.match(v.fitted.note, /out of this build's reach/); assert.notDeepEqual(v.fitted.picks, { 'Limitless Shooter': 3, 'Quick Handles': 2 });
+      assert.deepEqual(v.undone, { 'Limitless Shooter': 3, 'Quick Handles': 2 }); assert.equal(v.noteAfter, 0); });
+
     await step('a player playing style can be mixed with another and turned into plan minimums', `
       click('#tab-calc'); const input = $('#playerSearch');
       const styled = PLAYERS.players.filter(r => r[10]), first = styled[0][0], second = styled[1][0];

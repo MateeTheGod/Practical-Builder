@@ -127,6 +127,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #styleTraits .attr .v{font-size:17px}
 #styleTraits .attr .d{color:var(--muted)}
 #styleTraits .attr.off span:first-child,#styleTraits .attr.off .v{color:var(--muted)}
+.goalfit{margin-top:6px;padding:6px 10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 6px 6px 0;font-size:13px}
 #playerAbout{padding:12px 16px;font-size:13px;color:var(--muted)}
 #playerAbout summary{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 #playerAbout[open] summary{margin-bottom:10px}
@@ -437,12 +438,23 @@ function renderPlayerHits(){
 pSearch.oninput=renderPlayerHits;
 pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
 function usePlayer(p,pos){
-  const m=matchPlayer(p,pos);matched={p,...m};build={...m.build};
+  // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
+  const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
   // A new body player also starts a new style mix; trying another position keeps the mix.
   if(!pos){styleMix=playerStyle(p)?[[p.name,100]]:[];store.set("style",styleMix);}
-  pSearch.value="";pHits.innerHTML="";clampBuild();update();
+  pSearch.value="";pHits.innerHTML="";clampBuild();update();fitGoals();
 }
 const sameBuild=(a,b)=>Object.keys(a).every(k=>a[k]===b[k]);
+// After a player pick, badge goals above this build's predicted caps drop to the highest tier the caps reach, or go if
+// none; matched.goals keeps the earlier goals for Undo and the list of changes to show.
+function fitGoals(){
+  const base=matched.goals?matched.goals.before:{...picks},v=compute(build).v,next={},changes=[];
+  for(const [name,t] of Object.entries(base)){const b=BADGES.find(x=>x.name===name),have=tierOf(v,b);
+    if(have>=t)next[name]=t;else if(have){next[name]=have;changes.push(`${name} ${TIER[t]} → ${TIER[have]}`);}else changes.push(`${name} ${TIER[t]} removed`);}
+  matched.goals=changes.length?{before:base,changes}:null;
+  if(JSON.stringify(next)!==JSON.stringify(picks))setPicks(next);
+  renderPlayerMatch();
+}
 // The card shows only the player; what was clamped or guessed is in "How NBA player starts work" under the controls.
 function renderPlayerMatch(){
   const el=document.getElementById("playerMatch"),now=document.getElementById("playerAboutNow");
@@ -451,8 +463,10 @@ function renderPlayerMatch(){
   if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;now.innerHTML="";return;}
   now.innerHTML=`<div class="pnow"><b>${esc(p.name)}</b><ul>${notes.map(n=>`<li>${esc(n[0].toUpperCase()+n.slice(1))}</li>`).join("")}</ul></div>`;
   el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
+    +(matched.goals?`<div class="goalfit">Badge goals out of this build's reach: ${matched.goals.changes.map(esc).join(", ")}. <button class="btn ghost" style="padding:3px 10px" id="goalUndo">Undo</button></div>`:"")
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+  const u=el.querySelector("#goalUndo");if(u)u.onclick=()=>{const before=matched.goals.before;matched.goals=null;setPicks(before);renderPlayerMatch();};
 }
 // ---- NBA player style ----
 // styleMix = [[player name, weight 0..100], ...]: whose stats shape the style, blended by weight. Saved as ppc-style.
