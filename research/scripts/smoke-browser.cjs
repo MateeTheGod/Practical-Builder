@@ -384,15 +384,19 @@ async function main() {
       assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
 
     await step('picking a player fits badge goals to the new caps, with an undo', `
-      click('#tab-calc'); localStorage.setItem('ppc-picks', JSON.stringify({ 'Limitless Shooter': 3 }));
+      click('#tab-calc');
+      // Goals never saved are the page's examples: a player pick clears them without a note.
+      picks = { 'Limitless Shooter': 3, 'Quick Handles': 2 }; localStorage.removeItem('ppc-picks');
+      usePlayer(findPlayers(PLAYERS.players[0][0], 1)[0]);
+      const defaults = { picks: JSON.parse(localStorage.getItem('ppc-picks')), notes: $$('#playerMatch .goalfit').length };
       setPicks({ 'Limitless Shooter': 3, 'Quick Handles': 2 });
       const big = PLAYERS.players.find(r => r[2] === 'C' && r[4] >= 84 && r[5] >= 270)[0], input = $('#playerSearch');
       input.value = big; input.dispatchEvent(new Event('input'));
       click($$('#playerHits .phit').find(b => b.textContent.startsWith(big)));
       const fitted = { note: $('#playerMatch .goalfit')?.textContent || '', picks: JSON.parse(localStorage.getItem('ppc-picks')) };
       click('#goalUndo');
-      return { fitted, undone: JSON.parse(localStorage.getItem('ppc-picks')), noteAfter: $$('#playerMatch .goalfit').length };`,
-    v => { assert.match(v.fitted.note, /out of this build's reach/); assert.notDeepEqual(v.fitted.picks, { 'Limitless Shooter': 3, 'Quick Handles': 2 });
+      return { defaults, fitted, undone: JSON.parse(localStorage.getItem('ppc-picks')), noteAfter: $$('#playerMatch .goalfit').length };`,
+    v => { assert.deepEqual(v.defaults, { picks: {}, notes: 0 }); assert.match(v.fitted.note, /out of this build's reach/); assert.notDeepEqual(v.fitted.picks, { 'Limitless Shooter': 3, 'Quick Handles': 2 });
       assert.deepEqual(v.undone, { 'Limitless Shooter': 3, 'Quick Handles': 2 }); assert.equal(v.noteAfter, 0); });
 
     await step('a player playing style can be mixed with another and turned into plan minimums', `
@@ -401,6 +405,7 @@ async function main() {
       input.value = first; input.dispatchEvent(new Event('input'));
       click($$('#playerHits .phit').find(b => b.textContent.startsWith(first)));
       const one = { shown: !$('#styleBox').hidden, rows: $$('#styleMix .srow').length, traits: $$('#styleTraits .attr').length,
+        openPlan: $('#openPlan').textContent, all: (click('#styleMore'), $$('#styleTraits .attr').length),
         // each shown minimum is a rating at or under this build's cap, not a percentile
         overCap: $$('#styleTraits .attr:not(.off)').filter(r => +r.querySelector('.v').textContent > +r.querySelector('.d').textContent.replace('/', '')).length };
       const s = $('#styleSearch'); s.value = second; s.dispatchEvent(new Event('input'));
@@ -409,11 +414,14 @@ async function main() {
       click('#stylePlan');
       return { one, shares, saved: JSON.parse(localStorage.getItem('ppc-style')), tab: $('[aria-selected="true"]').id,
         floors: $$('#planFloors input').length, styleRows: $$('#planFloors small').filter(x => /style/.test(x.textContent)).length,
-        banner: !$('#planStyle').hidden && $('#planStyle span').textContent,
+        banner: !$('#planStyle').hidden && $('#planStyle span').textContent, openAfter: $('#openPlan').textContent,
+        kept: $$('#planOutput .plan-table td.status').map(td => td.textContent).filter(t => /minimum/.test(t)),
         cleared: (click('#planStyleClear'), { hidden: $('#planStyle').hidden, floors: $$('#planFloors input').length, saved: localStorage.getItem('ppc-plan-style') }) };`,
-    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 16);
+    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 16);
+      assert.equal(v.one.openPlan, 'Plan without style minimums'); assert.equal(v.openAfter, 'Next: plan this build');
       assert.deepEqual(v.shares, ['67%', '33%']); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
       assert.equal(v.one.overCap, 0); assert.ok(v.floors > 0); assert.equal(v.styleRows, v.floors);
+      assert.ok(v.kept.length && v.kept.every(t => !/Your minimum/.test(t)), v.kept.join(' | '));
       assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));
       assert.ok(v.cleared.hidden); assert.equal(v.cleared.floors, 0); assert.equal(v.cleared.saved, 'null'); });
 
