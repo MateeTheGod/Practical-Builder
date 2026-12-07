@@ -182,3 +182,59 @@ function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.for
 // Escape text for innerHTML and attribute values (badge names contain "&").
 const ESC={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>ESC[c]);
+
+// ---- NBA player match ----
+// PLAYERS (src/players.json, from research/scripts/fetch-players.py) lists each current NBA player's listed size.
+// matchPlayer turns one into the nearest legal profile: position from the combine or listed position (and size),
+// height and weight clamped to that position's range, wingspan from the combine offset clamped to the game's +0..+5,
+// body type from weight for height. Anomaly stays None. notes say what was changed or guessed.
+const PLAYER_POS={G:["PG","SG"],F:["SF","PF"],C:["C"],"G-F":["SG","SF"],"F-G":["SF","SG"],"F-C":["PF","C"],"C-F":["C","PF"]};
+// Wingspan offset (inches over height) used when a player has no combine measurement: the median of those who do.
+let playerStats=null;
+function playerFit(){
+  if(playerStats)return playerStats;
+  const rows=PLAYERS.players,offs=rows.map(r=>r[6]).filter(x=>x!==null).sort((a,b)=>a-b);
+  // least-squares weight on height across all players, for the body type guess
+  const n=rows.length,mh=rows.reduce((s,r)=>s+r[4],0)/n,mw=rows.reduce((s,r)=>s+r[5],0)/n;
+  let sxy=0,sxx=0;for(const r of rows){sxy+=(r[4]-mh)*(r[5]-mw);sxx+=(r[4]-mh)**2;}
+  const slope=sxx?sxy/sxx:0;
+  return playerStats={wing:offs.length?offs[offs.length>>1]:4,weightFor:h=>mw+slope*(h-mh)};
+}
+const playerRow=r=>({name:r[0],team:r[1],pos:r[2],combinePos:r[3],H:r[4],W:r[5],wing:r[6],pts:r[7],reb:r[8],ast:r[9]});
+// Candidate game positions in order of preference, with the reason.
+function playerPositions(p){
+  const fromCombine=(p.combinePos||"").split("-").filter(x=>POSN[x]);
+  const cands=fromCombine.length?fromCombine:(PLAYER_POS[p.pos]||Object.keys(POSN));
+  const dist=(x,[lo,hi])=>x<lo?lo-x:x>hi?x-hi:0;
+  // Fit of height and weight to each position's range, measured from the range's middle;
+  // assists this season (if any) push a guard toward Point Guard.
+  const score=pos=>{const R=RANGE[pos];return 2*dist(p.H,R.h)+Math.abs(p.H-(R.h[0]+R.h[1])/2)+Math.abs(p.W-(R.w[0]+R.w[1])/2)/20
+    -(pos==="PG"&&p.ast?0.9*Math.max(-2,Math.min(4,p.ast-3.5)):0);};
+  const order=cands.length>1?[...cands].sort((a,b)=>score(a)-score(b)):cands;
+  return {order,from:fromCombine.length?"combine":"listed"};
+}
+function matchPlayer(p,pos){
+  const fit=playerFit(),notes=[],{order,from}=playerPositions(p);
+  pos=pos&&POSN[pos]?pos:order[0];
+  const label=from==="combine"?`combine position ${p.combinePos}`:`listed position ${p.pos||"none"}`;
+  notes.push(pos!==order[0]?`${POSN[pos]} chosen instead of ${POSN[order[0]]}`
+    :order.length>1?`${POSN[pos]} picked from ${label} by size${order.includes("PG")&&p.ast?" and assists":""}`:`${POSN[pos]} from ${label}`);
+  const R=RANGE[pos],H=Math.min(R.h[1],Math.max(R.h[0],p.H));
+  if(H!==p.H)notes.push(`height ${ft(p.H)} is ${p.H>H?"above":"below"} the ${POSN[pos]} range, so ${ft(H)}`);
+  const rawW=Math.round(p.W/5)*5,W=Math.min(R.w[1],Math.max(R.w[0],rawW));
+  if(W!==rawW)notes.push(`weight ${p.W} lb is ${p.W>W?"above":"below"} the ${POSN[pos]} range, so ${W}`);
+  const off=p.wing===null?fit.wing:p.wing,d=Math.min(5,Math.max(0,Math.round(off)));
+  if(p.wing===null)notes.push(`no combine wingspan, so the typical +${fit.wing}" is assumed`);
+  else if(d!==Math.round(off))notes.push(`combine wingspan is ${off>0?"+":""}${off}" over height; the game allows +0 to +5`);
+  const r=p.W-fit.weightFor(p.H),B=r<-22?"Narrow":r<-9?"Slim":r<=9?"Normal":r<=22?"Built":"Bulky";
+  notes.push(`${B} body type guessed from weight for height`);
+  return {build:{pos,H,WS:H+d,W,A:"None",B},notes,positions:order};
+}
+// Search by name: accents and punctuation ignored, every typed word must start a word of the name.
+const plainName=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g,"");
+function findPlayers(q,limit=8){
+  const words=plainName(q).split(/\s+/).filter(Boolean);if(!words.length)return [];
+  const hits=[];
+  for(const r of PLAYERS.players){const parts=plainName(r[0]).split(/\s+/);if(words.every(w=>parts.some(x=>x.startsWith(w))))hits.push(playerRow(r));}
+  return hits.sort((a,b)=>b.pts-a.pts).slice(0,limit);
+}

@@ -210,5 +210,6 @@ const template=fs.readFileSync(path.join(root,'src/template.html'),'utf8');
 const model=fs.readFileSync(path.join(root,'src/model.json'),'utf8').trim();
 const planner=fs.readFileSync(path.join(root,'src/threshold-planner.js'),'utf8');
 const calculator=fs.readFileSync(path.join(root,'src/calculator.js'),'utf8');
-assert.equal(html,template.replace('/*MODEL*/',model).replace('/*PLANNER*/',planner).replace('/*CALCULATOR*/',calculator),'index.html is out of date: run python src/build.py');
+const players=fs.readFileSync(path.join(root,'src/players.json'),'utf8').trim();
+assert.equal(html,template.replace('/*MODEL*/',model).replace('/*PLAYERS*/',()=>players).replace('/*PLANNER*/',planner).replace('/*CALCULATOR*/',calculator),'index.html is out of date: run python src/build.py');
 console.log('Real badge dataset, screenshot profile, built-script syntax and generated file parity: PASS');

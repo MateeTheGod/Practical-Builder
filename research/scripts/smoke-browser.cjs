@@ -169,9 +169,17 @@ async function main() {
       click('#tab-plan'); const plan = !$('#view-plan').hidden && $('#view-calc').hidden;
       $('#tab-plan').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       const find = $('#tab-find').getAttribute('aria-selected') === 'true' && !$('#view-find').hidden;
-      $('#tab-find').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-      return { plan, find, home: document.activeElement.id };`,
-    v => { assert.ok(v.plan); assert.ok(v.find); assert.equal(v.home, 'tab-calc'); });
+      // Steps run Goals (find), Build (calc), Plan; ArrowRight from Plan wraps to Goals.
+      $('#tab-find').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const next = document.activeElement.id;
+      $('#tab-calc').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+      const end = document.activeElement.id;
+      $('#tab-plan').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      const home = document.activeElement.id;
+      click('#tab-calc');
+      return { plan, find, next, end, home, order: $$('[role="tab"]').map(t => t.id) };`,
+    v => { assert.ok(v.plan); assert.ok(v.find); assert.equal(v.next, 'tab-calc'); assert.equal(v.end, 'tab-plan'); assert.equal(v.home, 'tab-find');
+      assert.deepEqual(v.order, ['tab-find', 'tab-calc', 'tab-plan']); });
 
     await step('optimizer plans only while visible and picks up calculator changes when opened', `
       const hiddenBefore = $('#planProfile').textContent;
@@ -192,8 +200,9 @@ async function main() {
 
     await step('optimizer builds a plan within the meter for a few badge picks', `
       click('#planClear');
-      for (const select of $$('#planTargets select[data-badge]').slice(0, 3)) {
-        select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+      // Each pick redraws the list, so look each badge up again by name.
+      for (const name of $$('#planTargets [data-badge]').slice(0, 3).map(row => row.dataset.badge))
+        click($$('#planTargets [data-badge]').find(row => row.dataset.badge === name).querySelector('button[data-tier="1"]'));
       const report = { rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent, errors: $$('.plan-error').length,
         meter: $('#planOutput').textContent.match(/Predicted meter: (\\d+) \\/ 99 · cost (\\d+) of about (\\d+) for this build/) };
       click('#planClear');
@@ -256,10 +265,55 @@ async function main() {
     v => { assert.ok(v.fresh.results > 0); assert.match(v.fresh.title, /reach every pick/); assert.equal(v.fresh.open, false);
       assert.match(v.stale.message, /search again/); assert.equal(v.stale.open, true); assert.equal(v.restored, false); });
 
-    await step('opening a result loads that build in the calculator', `
-      const label = $('#results .res .b').textContent; click('#results button');
-      return { label, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent };`,
-    v => { assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position)); });
+    await step('badge goals are one list shared by the finder and the optimizer', `
+      click('#tab-find'); click('#clear');
+      click($$('#picker button[aria-label="Dimer Silver"]')[0]);
+      click('#tab-plan');
+      const inPlan = $$('#planTargets button[aria-label="Dimer Silver"]')[0].getAttribute('aria-pressed');
+      click($$('#planTargets button[aria-label="Glove Bronze"]')[0]);
+      click('#tab-find');
+      const result = { inPlan, inFinder: $$('#picker button[aria-label="Glove Bronze"]')[0].getAttribute('aria-pressed'),
+        summary: $('#pickSummary').textContent, stale: $('#searchState').textContent, saved: JSON.parse(localStorage.getItem('ppc-picks')),
+        oldKey: localStorage.getItem('ppc-plan-picks'), importButton: $$('#planImport').length };
+      $('#findFilter').value = 'glo'; $('#findFilter').dispatchEvent(new Event('input'));
+      result.filtered = $$('#picker .brow').filter(r => !r.hidden).map(r => r.dataset.badge);
+      $('#findFilter').value = ''; $('#findFilter').dispatchEvent(new Event('input'));
+      click('#clear'); click($$('#picker button[aria-label="Corner Spot-Up Gold"]')[0]); click('#run'); await searchDone();
+      return result;`,
+    v => { assert.equal(v.inPlan, 'true'); assert.equal(v.inFinder, 'true'); assert.match(v.summary, /2 badges picked/);
+      assert.match(v.stale, /search again/); assert.deepEqual(v.saved, { Dimer: 2, Glove: 1 });
+      assert.equal(v.oldKey, null); assert.equal(v.importButton, 0); assert.deepEqual(v.filtered, ['Glove']); });
+
+    await step('a result opens straight in the plan, or in the build step with goal progress', `
+      const label = $('#results .res .b').textContent; click('#results button[data-open="plan"]');
+      const plan = { tab: $('[aria-selected="true"]').id, profile: $('#planProfile').textContent, rows: $$('#planOutput tbody tr').length };
+      click('#tab-find'); click('#results button[data-open="calc"]');
+      return { label, plan, tab: $('[aria-selected="true"]').id, position: $('#s0v').textContent,
+        goals: $('#goalCheck .label').textContent, chips: $$('#goalCheck .chip').map(c => c.textContent) };`,
+    v => { assert.equal(v.plan.tab, 'tab-plan'); assert.equal(v.plan.profile, v.label); assert.equal(v.plan.rows, 22);
+      assert.equal(v.tab, 'tab-calc'); assert.ok(v.label.startsWith(v.position));
+      assert.equal(v.goals, 'Goals: 1 of 1 within these caps'); assert.equal(v.chips.length, 1); assert.match(v.chips[0], /^Corner Spot-Up (Gold|Diamond|Amethyst)/); });
+
+    await step('a share link restores the build and goals, can be undone, and ignores what it cannot read', `
+      const wait = () => new Promise(resolve => setTimeout(resolve, 200));
+      click('#share'); const url = $('#shareBox input').value, hash = url.split('#')[1], savedBuild = localStorage.getItem('ppc-build');
+      click('#clear'); click($('#s3l').disabled ? '#s3r' : '#s3l');
+      location.hash = hash; await wait();
+      const loaded = { picks: JSON.parse(localStorage.getItem('ppc-picks')), same: localStorage.getItem('ppc-build') === savedBuild,
+        note: $('#shareNote span').textContent, shown: !$('#shareNote').hidden, hash: location.hash, tab: $('[aria-selected="true"]').id };
+      click('#shareUndo');
+      const undone = { picks: JSON.parse(localStorage.getItem('ppc-picks')), same: localStorage.getItem('ppc-build') === savedBuild, shown: !$('#shareNote').hidden };
+      const beforeBad = localStorage.getItem('ppc-build');
+      location.hash = 'b=XX.1.2.3.None.Normal&g=Retired%20Badge:3,Dimer:2,Glove:9'; await wait();
+      const bad = { picks: JSON.parse(localStorage.getItem('ppc-picks')), same: localStorage.getItem('ppc-build') === beforeBad, note: $('#shareNote span').textContent };
+      location.hash = hash; await wait(); click('#shareNote [data-close]');
+      return { hash, loaded, undone, bad, restored: JSON.parse(localStorage.getItem('ppc-picks')) };`,
+    v => { assert.match(v.hash, /^b=[A-Z]+\.\d+\.\d+\.\d+\.\w+\.\w+&g=Corner\+Spot-Up%3A3&min=&max=&tab=calc$/, v.hash);
+      assert.deepEqual(v.loaded.picks, { 'Corner Spot-Up': 3 }); assert.ok(v.loaded.same); assert.ok(v.loaded.shown);
+      assert.match(v.loaded.note, /replaced your build, badge goals and rating limits/); assert.equal(v.loaded.hash, ''); assert.equal(v.loaded.tab, 'tab-calc');
+      assert.deepEqual(v.undone.picks, {}); assert.ok(!v.undone.same, 'undo should bring back the edited build'); assert.ok(!v.undone.shown);
+      assert.deepEqual(v.bad.picks, { Dimer: 2 }); assert.ok(v.bad.same); assert.match(v.bad.note, /replaced your badge goals\./);
+      assert.deepEqual(v.restored, { 'Corner Spot-Up': 3 }); });
 
     await step('badge tiers show by name, and a height and wingspan range narrows the finder', `
       click('#tab-calc');
@@ -302,6 +356,32 @@ async function main() {
     v => { assert.equal(v.position, 'Point Guard'); assert.equal(v.caps, 22); assert.equal(v.picks, '1 badge picked: Dimer Silver+');
       assert.equal(v.lims, 1); assert.deepEqual(v.size, ['', '', '', '']); assert.equal(v.dunk, null); assert.equal(v.safe, true);
       assert.deepEqual(v.floors, ['plan-floor-PA']); assert.equal(v.ceilings, 0); assert.match(v.status, /Pass Accuracy minimum is empty/); });
+
+    // The Optimizer's old separate targets join the shared goal list once, at the higher tier.
+    await evaluate(`(() => { localStorage.setItem('ppc-picks', JSON.stringify({ Dimer: 2, Glove: 1 }));
+      localStorage.setItem('ppc-plan-picks', JSON.stringify({ Glove: 3, 'Aerial Assault': 1 })); })()`);
+    const reloadedAgain = new Promise(resolve => cdp.on(m => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') resolve(); }));
+    await call('Page.reload');
+    await withTimeout(reloadedAgain, 60000, 'page reload');
+    await step('old optimizer targets merge into the badge goals', `
+      return { saved: JSON.parse(localStorage.getItem('ppc-picks')), old: localStorage.getItem('ppc-plan-picks') };`,
+    v => { assert.deepEqual(v.saved, { Dimer: 2, Glove: 3, 'Aerial Assault': 1 }); assert.equal(v.old, null); });
+
+    await step('an NBA player search fills in a legal build and explains it until the build is edited', `
+      click('#tab-calc'); const input = $('#playerSearch');
+      const name = PLAYERS.players.find(r => r[3] === 'C' && r[4] >= 84)[0];
+      input.value = name.split(' ').at(-1).toLowerCase(); input.dispatchEvent(new Event('input'));
+      const hits = $$('#playerHits .phit').map(b => b.textContent);
+      click($$('#playerHits .phit').find(b => b.textContent.startsWith(name)));
+      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerMatch li').length, position: $('#s0v').textContent,
+        saved: JSON.parse(localStorage.getItem('ppc-build')), hitsLeft: $$('#playerHits .phit').length };
+      click('#s3r'); const edited = $('#playerMatch').textContent;
+      input.value = 'zzzz nobody'; input.dispatchEvent(new Event('input'));
+      return { name, hits, matched, edited, none: $('#playerHits').textContent, source: $('#playerSource').textContent };`,
+    v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
+      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
+      assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
+      assert.match(v.source, /players, 20\d\d-\d\d season/); });
 
     assert.deepEqual(problems, [], 'Page reported errors');
     console.log('Browser smoke test: PASS');
