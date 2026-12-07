@@ -373,15 +373,15 @@ async function main() {
       input.value = name.split(' ').at(-1).toLowerCase(); input.dispatchEvent(new Event('input'));
       const hits = $$('#playerHits .phit').map(b => b.textContent);
       click($$('#playerHits .phit').find(b => b.textContent.startsWith(name)));
-      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerMatch li').length, position: $('#s0v').textContent,
+      const matched = { text: $('#playerMatch').textContent, notes: $$('#playerAboutNow li').length, cardNotes: $$('#playerMatch li').length, position: $('#s0v').textContent,
         saved: JSON.parse(localStorage.getItem('ppc-build')), hitsLeft: $$('#playerHits .phit').length };
-      click('#s3r'); const edited = $('#playerMatch').textContent;
+      click('#s3r'); const edited = $('#playerMatch').textContent, editedNotes = $$('#playerAboutNow li').length;
       input.value = 'zzzz nobody'; input.dispatchEvent(new Event('input'));
-      return { name, hits, matched, edited, none: $('#playerHits').textContent, source: $('#playerSource').textContent };`,
+      return { name, hits, matched, edited, editedNotes, none: $('#playerHits').textContent, source: $('#playerSource').textContent, about: $('#styleAbout').textContent };`,
     v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
-      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
+      assert.ok(v.matched.notes >= 2); assert.equal(v.matched.cardNotes, 0); assert.equal(v.editedNotes, 0); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
-      assert.match(v.source, /players, 20\d\d-\d\d season/); });
+      assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /Playing style: a guess/); });
 
     await step('a player playing style can be mixed with another and turned into plan minimums', `
       click('#tab-calc'); const input = $('#playerSearch');
