@@ -117,6 +117,8 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #capStatus{margin:0 0 10px}
 .phits{display:grid;gap:4px}
 .phits:empty{display:none}
+.psuggest{max-height:320px;overflow-y:auto;padding-right:4px}
+.phead{margin:6px 0 2px}
 .phit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
 .phit:hover{border-color:var(--accent)}
 .phit small{color:var(--muted);font-size:12px;white-space:nowrap}
@@ -200,6 +202,8 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div id="styleBox" class="ctl" hidden>
           <div class="label">Playing style</div>
           <div id="styleMix" class="smix"></div>
+          <p class="status" id="styleEarly" style="margin:0;font-size:12px" hidden></p>
+          <div id="styleFit" class="goalfit" hidden></div>
           <div class="row"><label for="styleSearch" class="status">Mix in another player's style</label>
             <input id="styleSearch" class="search" type="search" placeholder="Player name" autocomplete="off"></div>
           <div class="phits" id="styleHits" role="list"></div>
@@ -435,14 +439,35 @@ let matched=null;
 const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
 document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season. Size from NBA.com, wingspan from the draft combine. A starting point, not how the game rates them.`;
 const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
+// An empty search suggests players to start from: current players, then the past stars, by points per game in their
+// prime season (the style's season; this season's for players without one). The list scrolls; arrow keys move
+// through it, and Escape or a click elsewhere closes it.
+const SUGGEST_NOW=40,primePts=p=>PLAYERS.players.find(r=>r[0]===p.name)?.[11]??p.pts;
+function playerSuggestions(){
+  const all=PLAYERS.players.map(playerRow),by=(a,b)=>primePts(b)-primePts(a);
+  return [["Top players now",all.filter(p=>p.team!=="Retired").sort(by).slice(0,SUGGEST_NOW)],[`Past stars, ${PLAYERS.styleSeasons[0]} on`,all.filter(p=>p.team==="Retired").sort(by)]];
+}
 function renderPlayerHits(){
-  const hits=findPlayers(pSearch.value);
-  pHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
-    +(pSearch.value.trim()&&!hits.length?`<span class="status">No current NBA player matches.</span>`:"");
+  const q=pSearch.value.trim(),groups=q?[[null,findPlayers(q)]]:playerSuggestions(),hits=groups.flatMap(([,g])=>g);let i=0;
+  pHits.classList.toggle("psuggest",!q);
+  pHits.innerHTML=groups.map(([head,g])=>(head?`<div class="label phead">${head}</div>`:"")+g.map(p=>`<button class="phit" role="listitem" data-i="${i++}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")).join("")
+    +(q&&!hits.length?`<span class="status">No NBA player matches. Past stars start in ${PLAYERS.styleSeasons[0]}, the first season with tracking stats, so earlier players aren't here.</span>`:"");
   pHits.onclick=e=>{const b=e.target.closest(".phit");if(b)usePlayer(hits[+b.dataset.i]);};
 }
 pSearch.oninput=renderPlayerHits;
-pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+pSearch.onfocus=()=>{if(!pSearch.value.trim())renderPlayerHits();};
+pSearch.onclick=pSearch.onfocus;
+pSearch.onkeydown=e=>{if(e.key==="Escape"){pHits.innerHTML="";return;}
+  if(e.key==="ArrowDown"){if(!pHits.querySelector(".phit"))renderPlayerHits();pHits.querySelector(".phit")?.focus();e.preventDefault();return;}
+  if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+// In the list: up and down move between players (up from the first goes back to the box), Enter picks, Escape closes.
+pHits.onkeydown=e=>{const all=[...pHits.querySelectorAll(".phit")],i=all.indexOf(document.activeElement);
+  if(e.key==="Escape"){pHits.innerHTML="";pSearch.focus();}
+  else if(e.key==="ArrowDown"&&i>=0){all[Math.min(all.length-1,i+1)].focus();}
+  else if(e.key==="ArrowUp"&&i>=0){(i?all[i-1]:pSearch).focus();}
+  else return;
+  e.preventDefault();};
+document.addEventListener("click",e=>{if(!pSearch.value.trim()&&e.target!==pSearch&&!pHits.contains(e.target))pHits.innerHTML="";});
 function usePlayer(p,pos){
   // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
   const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
@@ -499,6 +524,9 @@ function renderStyle(){
   if(!styleMix.length){mix.innerHTML=matched?`<span class="status">No style stats for ${esc(matched.p.name)}: no season since ${PLAYERS.styleSeasons[0]} with 500+ minutes, and under 200 this season. Mix in another player's style below.</span>`:"";renderStyleTraits();return;}
   mix.innerHTML=styleMix.map(([n,w],i)=>`<div class="srow"><span>${esc(n)} <small class="src" title="The season this style comes from: the player's prime">${esc(styleSeason(n))}</small></span><input type="range" min="0" max="100" step="5" value="${w}" data-sw="${i}" aria-label="Weight of ${esc(n)}"><span class="status" data-share="${i}" title="How much of this player's strengths count: the highest weight counts in full"></span><button class="x" data-sx="${i}" aria-label="Remove ${esc(n)}">×</button></div>`).join("");
   document.getElementById("styleSearch").disabled=styleMix.length>=STYLE_MAX;
+  // Tracking stats start in the first style season, so a player whose style comes from it may have peaked earlier.
+  const early=styleMix.map(([n])=>n).filter(n=>styleSeason(n)===PLAYERS.styleSeasons[0]),eb=document.getElementById("styleEarly");
+  eb.hidden=!early.length;eb.textContent=early.length?`${early.join(", ")}: ${PLAYERS.styleSeasons[0]} is the first season with tracking stats, so ${early.length>1?"these styles come":"this style comes"} from then, which may be after the real prime.`:"";
   renderStyleTraits();
 }
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
@@ -524,7 +552,7 @@ function renderStyleTraits(){
   const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
   document.getElementById("styleGap").hidden=!sc;
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
-  renderOpenPlan();
+  renderOpenPlan();renderStyleFit(sc);
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=mixTargets(styleOf(styleMix),caps,build.pos,base);
   document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Strengths get a minimum first; middling traits get a smaller one only from the meter left over, and weaker ones are left to the badges. ${planBase?`The plan also keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan).`:"The movement baseline is off in Plan."}`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
@@ -535,6 +563,19 @@ function renderStyleTraits(){
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined,mid=t.middling.includes(k),from=src(k);
     const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap${mid?", a smaller one for a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}${from?`<small class="src"> · ${esc(from)}</small>`:""}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
+}
+// A nearby build whose caps suit the style better (styleBuild): another anomaly, a little more or less height or
+// wingspan, or the player's other position. One click uses it; while the build is the player's match, the player card
+// keeps showing the player, with the change in the notes.
+function renderStyleFit(sc){
+  const el=document.getElementById("styleFit"),own=matched&&sameBuild(matched.build,build)?matched.positions:[build.pos],s=sc&&styleBuild(sc,build,own);
+  el.hidden=!s;if(!s){el.innerHTML="";return;}
+  const b=s.build,what=[b.pos!==build.pos&&POSN[b.pos],b.A!==build.A&&(b.A==="None"?"no anomaly":`the ${ANOM.find(([k])=>k===b.A)[1]} anomaly`),
+    b.H!==build.H&&`height ${ft(b.H)}`,b.WS!==build.WS&&`wingspan ${ft(b.WS)}`].filter(Boolean),list=a=>a.slice(0,4).map(([k,n])=>`${NAMES[k]} ${n>0?"+":"−"}${Math.abs(n)}`).join(", ");
+  el.innerHTML=`This style suits ${esc(what.join(", "))}: ${list(s.gains)}${s.losses.length?`; lower ${list(s.losses)}`:""}. <button class="btn ghost" style="padding:3px 10px" id="styleFitUse">Use it</button>`;
+  el.querySelector("#styleFitUse").onclick=()=>{
+    if(matched&&sameBuild(matched.build,build)){matched.build={...b};matched.notes=[...matched.notes,`${what.join(", ")} picked to suit the playing style`];}
+    build={...b};clampBuild();update();if(matched)fitGoals();};
 }
 document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};
 document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();renderPlanStyle();});

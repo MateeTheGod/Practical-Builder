@@ -210,7 +210,7 @@ assert.ok(findPlayers(anyone.name.toUpperCase()).some(p => p.name === anyone.nam
 console.log(`NBA player match: all ${PLAYERS.players.length} players give legal profiles: PASS`);
 
 // ---- NBA player style ----
-const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, mixTargets, percentile, ThresholdPlanner: TP, MOVEMENT, baseFloors } = fixture;
+const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, mixTargets, styleBuild, FIT_BUILD, percentile, ThresholdPlanner: TP, MOVEMENT, baseFloors } = fixture;
 // Movement baseline: Speed, Acceleration and Stamina keep MOVEMENT.value or the cap, unless the user set a minimum or a lower maximum.
 assert.deepEqual({ ...baseFloors({ SP: 64, AC: 55, STA: 97 }) }, { SP: 60, AC: 55, STA: 60 });
 assert.deepEqual({ ...baseFloors({ SP: 80, AC: 80, STA: 80 }, { SP: 40 }, { AC: 50 }) }, { AC: 50, STA: 60 });
@@ -236,7 +236,7 @@ for (const r of PLAYERS.players) {
   for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k] && n > (base[k] ?? 0), `${p.name} ${k} ${n}`);
   // Only strengths get a minimum; an elite trait reaches the cap whenever the style was not squeezed (power 1, scale 1).
   for (const k of Object.keys(t.targets)) assert.ok(sc[k] >= STYLE_FIT.strong, `${p.name} ${k}: not a strength`);
-  if (t.power === 1 && t.scale === 1) for (const [k, n] of Object.entries(t.targets)) if (sc[k] >= STYLE_FIT.elite) assert.equal(n, caps[k], `${p.name} ${k}: elite should reach the cap`);
+  if (t.power === 1 && t.scale === 1) for (const [k, n] of Object.entries(t.targets)) if (sc[k] >= STYLE_FIT.elite) assert.equal(n, Math.min(caps[k], STYLE_MAP[k].max ?? 99), `${p.name} ${k}: elite should reach the cap`);
   // Middling traits come after the strengths and never lower them; the full set still fits and solves.
   const full = mixTargets([[sc, 100]], caps, m.build.pos, base);
   for (const [k, n] of Object.entries(t.targets)) assert.equal(full.targets[k], n, `${p.name} ${k}: middling pass changed a strength`);
@@ -245,8 +245,34 @@ for (const r of PLAYERS.players) {
   const meter = TP.meterFor(res.v, m.build.pos);
   const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: { ...base, ...full.floors }, meter, budget: meter.maxCost, position: m.build.pos });
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
+  // Stamina's minimum stops at its style maximum: every star plays big minutes.
+  assert.ok((full.targets.STA ?? 25) <= STYLE_MAP.STA.max, `${p.name}: Stamina minimum ${full.targets.STA}`);
+  // A suggested build for the style is legal, near the match and keeps weight and body type.
+  const better = styleBuild(sc, m.build, m.positions);
+  if (better) {
+    const b = better.build;
+    assert.ok(legal(b) && b.W === m.build.W && b.B === m.build.B && m.positions.includes(b.pos), `${p.name}: suggested ${JSON.stringify(b)}`);
+    assert.ok(Math.abs(b.H - m.build.H) <= FIT_BUILD.inches && Math.abs(b.WS - m.build.WS) <= FIT_BUILD.inches && better.gains.length, `${p.name}: suggestion`);
+    assert.equal(styleBuild(sc, b, m.positions)?.build.A ?? b.A, b.A, `${p.name}: the suggestion is stable`);
+  }
 }
 assert.ok(styled > 300, 'most players should have style stats');
+// A 6'11 shooter at Power Forward is pointed to the Shooting anomaly, with higher shooting caps.
+const kd = playerRow(PLAYERS.players.find(r => r[0] === 'Kevin Durant')), kdm = matchPlayer(kd), kdFit = styleBuild(playerStyle(kd), kdm.build, kdm.positions);
+assert.equal(kdFit.build.A, 'Shoot');
+assert.ok(kdFit.gains.some(([k, n]) => k === 'TP' && n >= 8), JSON.stringify(kdFit.gains));
+// With a style, extra tiers are not chased for badges that need a rating the style is weak at; goals still are.
+{
+  const wade = playerRow(PLAYERS.players.find(r => r[0] === 'Dwyane Wade')), m = matchPlayer(wade), sc = playerStyle(wade), res = compute(m.build);
+  const caps = { ...res.v }, meter = TP.meterFor(res.v, m.build.pos), attrs = Array.from(MODEL.attrs);
+  const floors = { ...baseFloors(caps), ...mixTargets([[sc, 100]], caps, m.build.pos, baseFloors(caps)).floors };
+  assert.ok(sc.TP < 0.4, 'Wade 2013-14 is a weak three-point shooter');
+  const styled = TP.maximize({ attrs, caps, badges: BADGES, targets: {}, floors, meter, prefer: sc });
+  const plain = TP.maximize({ attrs, caps, badges: BADGES, targets: {}, floors, meter });
+  assert.ok(styled.ok && plain.ok && styled.ratings.TP < plain.ratings.TP, `TP ${styled.ratings.TP} vs ${plain.ratings.TP}`);
+  const goal = TP.maximize({ attrs, caps, badges: BADGES, targets: { 'Corner Spot-Up': 3 }, floors, meter, prefer: sc });
+  assert.ok(goal.ok && tierOf(goal.ratings, BADGES.find(b => b.name === 'Corner Spot-Up')) >= 3, 'a goal on a weak rating is still met');
+}
 // Blending by strengths: a zero weight drops a player, equal weights take the better score, the top player's scores
 // never get diluted, and a lower-weighted player keeps every strength (pulled toward the cutoff); other scores drop.
 const two = PLAYERS.players.filter(r => r[10] && r[10][0] >= '2016').slice(0, 2).map(r => playerStyle(playerRow(r)));

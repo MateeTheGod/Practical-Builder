@@ -247,7 +247,8 @@ function findPlayers(q,limit=8){
 // proxy = the stats only hint at the attribute (no dunk or athletic testing is public; deflections and contested shots
 // stand in for defense and lateral quickness; weight, weight for height, free throws drawn and rim attempts for
 // Strength; fast-break points and drives for Speed and Acceleration; rim attempts, offensive rebounds and blocks for
-// Vertical).
+// Vertical). max = the highest minimum the style sets (Stamina: every star plays big minutes, so minutes alone would
+// put nearly every star at 99; the movement baseline and badges decide the rest).
 const STYLE_MAP={
   CS:{from:[["close36",.5],["closepct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
@@ -270,7 +271,7 @@ const STYLE_MAP={
   SP:{from:[["fb36",.5],["drive36",.5]],proxy:true},
   AC:{from:[["drive36",.6],["fb36",.4]],proxy:true},
   VE:{from:[["ra36",.4],["orebpct",.3],["blk36",.3]],proxy:true},
-  STA:{from:[["mpg",1]]}};
+  STA:{from:[["mpg",1]],max:80}};
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
@@ -331,9 +332,9 @@ function styleTargets(scores,caps,pos,base={},fixed={},middle=false){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor((middle?STYLE_FIT.midShare:STYLE_FIT.share)*meter.maxCost);
   const strong=Object.entries(scores).filter(([k,s])=>middle?s>=STYLE_FIT.mid&&s<STYLE_FIT.strong&&fixed[k]===undefined:s>=STYLE_FIT.strong),level=middle?midLevel:styleLevel;
   // A target can't pull a linked rating past its cap (Driving Dunk 20 over Vertical's cap, say), so it stops there.
-  const reach=Object.fromEntries(MODEL.attrs.map(k=>[k,caps[k]]));
+  const reach=Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],STYLE_MAP[k]?.max??99)]));
   for(let i=0;i<3;i++)for(const [src,tgt,gap] of P.LINKS)reach[src]=Math.min(reach[src],reach[tgt]+gap);
-  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.min(reach[k],Math.round(25+l*(caps[k]-25)*Math.pow(level(s),p))));return t;};
+  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.min(reach[k],Math.round(25+l*(Math.min(caps[k],STYLE_MAP[k].max??99)-25)*Math.pow(level(s),p))));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
@@ -358,6 +359,34 @@ function mixTargets(mix,caps,pos,base={}){
   const last=styleTargets(scores,caps,pos,base,strong.targets,true);
   const middling=Object.keys(last.floors).filter(k=>strong.targets[k]===undefined);
   return {...strong,targets:last.targets,floors:last.floors,cost:last.cost,mainPower:first.power,mainScale:first.scale,scores,main,added,middling};
+}
+
+// ---- A build for a style ----
+// The game trades skills for size: a taller, longer build gets higher inside and defense caps and lower shooting and
+// handling caps, and the anomaly shifts caps too. A player's real size can leave their strengths under low caps (a 6'11
+// shooter at Power Forward), so this tries the given positions (those whose range takes the build's weight), every
+// anomaly, and height and wingspan each within FIT_BUILD.inches, keeping weight and body type. Each is scored by its
+// caps weighted by the style: an attribute scoring above FIT_BUILD.from counts by the square of its place between
+// there and a perfect score (0 to 1), so strengths count most and middling traits a little; less FIT_BUILD.move per inch of height or wingspan
+// moved and FIT_BUILD.pos for another position.
+// Returns {build, gains, losses} (each [[attr, change]], largest first) when the best beats the build's score by
+// FIT_BUILD.gain or more (about that many cap points on strengths) and raises a strength, else null. gains list
+// strengths only.
+const FIT_BUILD={from:0.5,inches:2,move:2,pos:4,gain:8};
+function styleBuild(scores,build,positions=[build.pos]){
+  const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
+  const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
+  const fitOf=v=>Object.entries(w).reduce((s,[k,x])=>s+x*v[k],0),now=compute(build).v;
+  let best={b:build,v:now,score:fitOf(now)};
+  for(const pos of new Set([build.pos,...positions])){const R=RANGE[pos],W=build.W;if(W<R.w[0]||W>R.w[1])continue;
+    for(let H=Math.max(R.h[0],build.H-FIT_BUILD.inches);H<=Math.min(R.h[1],build.H+FIT_BUILD.inches);H++)
+      for(let WS=Math.max(H,build.WS-FIT_BUILD.inches);WS<=Math.min(H+5,build.WS+FIT_BUILD.inches);WS++)for(const A of ANOM_BY_POS[pos]){
+        const b={pos,H,WS,W,A,B:build.B},v=compute(b).v,score=fitOf(v)-FIT_BUILD.move*(Math.abs(H-build.H)+Math.abs(WS-build.WS))-(pos===build.pos?0:FIT_BUILD.pos);
+        if(score>best.score+1e-9)best={b,v,score};}}
+  if(best.b===build||best.score-fitOf(now)<FIT_BUILD.gain)return null;
+  const delta=MODEL.attrs.map(k=>[k,best.v[k]-now[k]]);
+  const gains=delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((a,b)=>b[1]-a[1]);
+  return gains.length?{build:best.b,gains,losses:delta.filter(([,n])=>n<0).sort((a,b)=>a[1]-b[1])}:null;
 }
 
 // ---- Movement baseline ----

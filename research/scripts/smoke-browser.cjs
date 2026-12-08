@@ -381,8 +381,33 @@ async function main() {
       return { name, hits, matched, edited, editedNotes, none: $('#playerHits').textContent, source: $('#playerSource').textContent, about: $('#styleAbout').textContent };`,
     v => { assert.ok(v.hits.some(h => h.startsWith(v.name)), v.hits.join(' | ')); assert.ok(v.matched.text.includes(v.name));
       assert.ok(v.matched.notes >= 2); assert.equal(v.matched.cardNotes, 0); assert.equal(v.editedNotes, 0); assert.equal(v.matched.position, 'Center'); assert.equal(v.matched.saved.pos, 'C');
-      assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
+      assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No NBA player matches/);
       assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
+
+    await step('an empty player search suggests top current players and past stars, and closes on Escape', `
+      click('#tab-calc'); const input = $('#playerSearch'); input.value = ''; input.dispatchEvent(new Event('focus'));
+      const heads = $$('#playerHits .phead').map(h => h.textContent), names = $$('#playerHits .phit span').map(s => s.textContent),
+        scrolls = getComputedStyle($('#playerHits')).overflowY, past = $$('#playerHits .phit').find(b => b.textContent.includes('Retired'));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); const closed = $$('#playerHits .phit').length;
+      input.focus(); input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); const first = document.activeElement.textContent;
+      $('#playerHits').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); const second = document.activeElement.textContent;
+      $('#playerHits').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); $('#playerHits').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      const back = document.activeElement === input;
+      input.dispatchEvent(new Event('focus')); click($$('#playerHits .phit').find(b => b.textContent.includes('Retired')));
+      const picked = $('#playerMatch').textContent, left = $$('#playerHits .phit').length;
+      input.value = 'kobe bryant'; input.dispatchEvent(new Event('input')); const none = $('#playerHits').textContent;
+      return { heads, names, count: names.length, scrolls, closed, first, second, back, none, picked, left };`,
+    v => { assert.equal(v.heads[0], 'Top players now'); assert.match(v.heads[1], /^Past stars, 20\d\d-\d\d on$/); assert.ok(v.count > 50, String(v.count)); assert.equal(v.scrolls, 'auto');
+      assert.equal(v.closed, 0); assert.ok(v.first.startsWith(v.names[0]) && v.second.startsWith(v.names[1]), v.first + ' / ' + v.second); assert.ok(v.back);
+      assert.match(v.none, /first season with tracking stats/); assert.match(v.picked, /Retired/); assert.equal(v.left, 0); });
+
+    await step('a style whose strengths sit under low caps suggests a build that suits it, used in one click', `
+      click('#tab-calc'); usePlayer(findPlayers('Kevin Durant', 1)[0]);
+      const text = $('#styleFit').hidden ? '' : $('#styleFit').textContent, before = compute(build).v.TP;
+      click('#styleFitUse');
+      return { text, before, b: { ...build }, tp: compute(build).v.TP, hidden: $('#styleFit').hidden, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };`,
+    v => { assert.match(v.text, /Shooting anomaly/); assert.ok(v.tp > v.before, v.before + ' -> ' + v.tp); assert.equal(v.b.A, 'Shoot');
+      assert.ok(v.hidden); assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked to suit the playing style/); });
 
     await step('a player outside the game size range gets a one-line note with a Why link', `
       click('#tab-calc'); const tall = PLAYERS.players.reduce((a, r) => r[4] > a[4] ? r : a)[0];
