@@ -401,12 +401,16 @@ async function main() {
       assert.equal(v.closed, 0); assert.ok(v.first.startsWith(v.names[0]) && v.second.startsWith(v.names[1]), v.first + ' / ' + v.second); assert.ok(v.back);
       assert.match(v.none, /first season with tracking stats/); assert.match(v.picked, /Retired/); assert.equal(v.left, 0); });
 
-    await step('a style whose strengths sit under low caps suggests a build that suits it, used in one click', `
+    await step('a player pick takes the anomaly the style suits, and a better nearby build is one click away', `
       click('#tab-calc'); usePlayer(findPlayers('Kevin Durant', 1)[0]);
-      const text = $('#styleFit').hidden ? '' : $('#styleFit').textContent, before = compute(build).v.TP;
+      const kd = { A: build.A, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };
+      // A player whose style suits a nearby build better still gets the suggestion; Use it applies it.
+      const row = PLAYERS.players.filter(r => r[10]).find(r => { usePlayer(playerRow(r)); return !$('#styleFit').hidden; });
+      const text = $('#styleFit').textContent, before = { ...build };
       click('#styleFitUse');
-      return { text, before, b: { ...build }, tp: compute(build).v.TP, hidden: $('#styleFit').hidden, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };`,
-    v => { assert.match(v.text, /Shooting anomaly/); assert.ok(v.tp > v.before, v.before + ' -> ' + v.tp); assert.equal(v.b.A, 'Shoot');
+      return { kd, name: row && row[0], text, before, b: { ...build }, hidden: $('#styleFit').hidden, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };`,
+    v => { assert.equal(v.kd.A, 'Shoot'); assert.match(v.kd.card, /Shooting anomaly picked for the playing style/); assert.match(v.kd.notes, /Shooting anomaly picked/);
+      assert.ok(v.name, 'some player gets a build suggestion'); assert.match(v.text, /This style suits/); assert.notDeepEqual(v.b, v.before);
       assert.ok(v.hidden); assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked to suit the playing style/); });
 
     await step('a player outside the game size range gets a one-line note with a Why link', `

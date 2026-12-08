@@ -365,7 +365,7 @@ function mixTargets(mix,caps,pos,base={}){
 // The game trades skills for size: a taller, longer build gets higher inside and defense caps and lower shooting and
 // handling caps, and the anomaly shifts caps too. A player's real size can leave their strengths under low caps (a 6'11
 // shooter at Power Forward), so this tries the given positions (those whose range takes the build's weight), every
-// anomaly, and height and wingspan each within FIT_BUILD.inches, keeping weight and body type. Each is scored by its
+// anomaly, and height and wingspan each within `inches` (FIT_BUILD.inches by default), keeping weight and body type. Each is scored by its
 // caps weighted by the style: an attribute scoring above FIT_BUILD.from counts by the square of its place between
 // there and a perfect score (0 to 1), so strengths count most and middling traits a little; less FIT_BUILD.move per inch of height or wingspan
 // moved and FIT_BUILD.pos for another position.
@@ -373,20 +373,30 @@ function mixTargets(mix,caps,pos,base={}){
 // FIT_BUILD.gain or more (about that many cap points on strengths) and raises a strength, else null. gains list
 // strengths only.
 const FIT_BUILD={from:0.5,inches:2,move:2,pos:4,gain:8};
-function styleBuild(scores,build,positions=[build.pos]){
+function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
   const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
   const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
   const fitOf=v=>Object.entries(w).reduce((s,[k,x])=>s+x*v[k],0),now=compute(build).v;
   let best={b:build,v:now,score:fitOf(now)};
   for(const pos of new Set([build.pos,...positions])){const R=RANGE[pos],W=build.W;if(W<R.w[0]||W>R.w[1])continue;
-    for(let H=Math.max(R.h[0],build.H-FIT_BUILD.inches);H<=Math.min(R.h[1],build.H+FIT_BUILD.inches);H++)
-      for(let WS=Math.max(H,build.WS-FIT_BUILD.inches);WS<=Math.min(H+5,build.WS+FIT_BUILD.inches);WS++)for(const A of ANOM_BY_POS[pos]){
+    for(let H=Math.max(R.h[0],build.H-inches);H<=Math.min(R.h[1],build.H+inches);H++)
+      for(let WS=Math.max(H,build.WS-inches);WS<=Math.min(H+5,build.WS+inches);WS++)for(const A of ANOM_BY_POS[pos]){
         const b={pos,H,WS,W,A,B:build.B},v=compute(b).v,score=fitOf(v)-FIT_BUILD.move*(Math.abs(H-build.H)+Math.abs(WS-build.WS))-(pos===build.pos?0:FIT_BUILD.pos);
         if(score>best.score+1e-9)best={b,v,score};}}
   if(best.b===build||best.score-fitOf(now)<FIT_BUILD.gain)return null;
   const delta=MODEL.attrs.map(k=>[k,best.v[k]-now[k]]);
   const gains=delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((a,b)=>b[1]-a[1]);
   return gains.length?{build:best.b,gains,losses:delta.filter(([,n])=>n<0).sort((a,b)=>a[1]-b[1])}:null;
+}
+
+// A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,
+// same position and size, so the player's body is still copied. Players without style stats, or whose style no
+// anomaly suits clearly enough, keep None. The pick is added to the notes.
+function matchPlayerStyled(p,pos){
+  const m=matchPlayer(p,pos),sc=playerStyle(p),fit=sc&&styleBuild(sc,m.build,[m.build.pos],0);
+  if(!fit)return {...m,notes:[...m.notes,sc?"anomaly left at None: no anomaly suits the playing style clearly better":"anomaly left at None: no playing style to pick one from"]};
+  const name=ANOM.find(([k])=>k===fit.build.A)[1],list=a=>a.slice(0,3).map(([k,n])=>`${NAMES[k]} ${n>0?"+":"−"}${Math.abs(n)}`).join(", ");
+  return {...m,build:fit.build,notes:[...m.notes,`${name} anomaly picked for the playing style (${list(fit.gains)}${fit.losses.length?`; ${list(fit.losses)}`:""})`]};
 }
 
 // ---- Movement baseline ----
