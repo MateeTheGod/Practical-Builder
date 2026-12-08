@@ -210,7 +210,7 @@ assert.ok(findPlayers(anyone.name.toUpperCase()).some(p => p.name === anyone.nam
 console.log(`NBA player match: all ${PLAYERS.players.length} players give legal profiles: PASS`);
 
 // ---- NBA player style ----
-const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, percentile, ThresholdPlanner: TP, MOVEMENT, baseFloors } = fixture;
+const { STYLE_MAP, STYLE_FIT, playerStyle, blendStyles, styleTargets, mixTargets, percentile, ThresholdPlanner: TP, MOVEMENT, baseFloors } = fixture;
 // Movement baseline: Speed, Acceleration and Stamina keep MOVEMENT.value or the cap, unless the user set a minimum or a lower maximum.
 assert.deepEqual({ ...baseFloors({ SP: 64, AC: 55, STA: 97 }) }, { SP: 60, AC: 55, STA: 60 });
 assert.deepEqual({ ...baseFloors({ SP: 80, AC: 80, STA: 80 }, { SP: 40 }, { AC: 50 }) }, { AC: 50, STA: 60 });
@@ -240,13 +240,31 @@ for (const r of PLAYERS.players) {
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
 }
 assert.ok(styled > 300, 'most players should have style stats');
-// Blending by strengths: a zero weight drops a player, equal weights take the better score, a lower weight lowers
-// that player's scores by drop × (1 − w / top weight), and the top player's scores never get diluted.
+// Blending by strengths: a zero weight drops a player, equal weights take the better score, the top player's scores
+// never get diluted, and a lower-weighted player keeps every strength (pulled toward the cutoff); other scores drop.
 const two = PLAYERS.players.filter(r => r[10]).slice(0, 2).map(r => playerStyle(playerRow(r)));
 assert.deepEqual(blendStyles([[two[0], 70], [two[1], 0]]), two[0]);
 for (const k of styleKeys) assert.equal(blendStyles([[two[0], 1], [two[1], 1]])[k], Math.max(two[0][k], two[1][k]));
-for (const k of styleKeys) assert.ok(Math.abs(blendStyles([[two[0], 100], [two[1], 50]])[k] - Math.max(two[0][k], two[1][k] - STYLE_FIT.drop / 2)) < 1e-12);
+const { strong, drop } = STYLE_FIT;
+for (const w of [5, 50, 95]) for (const k of styleKeys) {
+  const s = two[1][k], low = s >= strong ? strong + (s - strong) * w / 100 : s - drop * (1 - w / 100);
+  assert.ok(Math.abs(blendStyles([[two[0], 100], [two[1], w]])[k] - Math.max(two[0][k], low)) < 1e-12);
+  if (s >= strong) assert.ok(blendStyles([[two[0], 100], [two[1], w]])[k] >= strong, `a mixed-in strength stays a strength at weight ${w}`);
+}
 assert.equal(blendStyles([[two[0], 0]]), null);
+// Mixing someone in never lowers the main player's targets, and the mix still fits the meter.
+const styledRows = PLAYERS.players.filter(r => r[10]);
+for (let i = 0; i < styledRows.length; i += 37) {
+  const a = playerRow(styledRows[i]), b = playerRow(styledRows[(i * 7 + 11) % styledRows.length]);
+  const m = matchPlayer(a), res = compute(m.build), caps = { ...res.v };
+  for (const [k, x] of Object.entries(res.alt)) caps[k] = Math.min(caps[k], x);
+  const base = baseFloors(caps), alone = mixTargets([[playerStyle(a), 100]], caps, m.build.pos, base);
+  for (const w of [30, 100]) {
+    const both = mixTargets([[playerStyle(a), 100], [playerStyle(b), w]], caps, m.build.pos, base);
+    assert.ok(both.cost <= both.budget, `${a.name} + ${b.name}: fits the meter`);
+    for (const [k, n] of Object.entries(alone.targets)) assert.ok(both.targets[k] >= n, `${a.name} + ${b.name} ${w}: ${k} ${both.targets[k]} < ${n}`);
+  }
+}
 // A style scoring 1 everywhere on a low budget is squeezed: higher power or a scale below 1, still within budget.
 const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));
 const squeezed = styleTargets(full, caps99, 'C');

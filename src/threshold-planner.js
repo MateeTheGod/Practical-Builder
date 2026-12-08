@@ -155,10 +155,21 @@ const ThresholdPlanner = (() => {
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
+    // prefer = {attr: 0..1} (a playing style's scores): extra tiers count more for badges built on preferred ratings,
+    // weight 0.5 + the best score among the ratings a badge uses (0.5 for unscored ratings). Without prefer, all count 1.
+    const prefer = input.prefer;
+    const weightOf = b => {
+      if (!prefer) return 1;
+      const used = new Set();
+      for (const rules of b.tiers) for (const rule of rules) for (const option of alternatives(rule, dunkMode)) for (const k of Object.keys(option)) used.add(k);
+      return 0.5 + Math.max(0, ...[...used].map(k => prefer[k] ?? 0.5));
+    };
+    const weights = new Map(badges.map(b => [b, weightOf(b)]));
+    const rankScore = v => badges.reduce((sum, b) => sum + weights.get(b) * tier(v, b), 0);
     const cost = v => attrs.reduce((sum, k) => sum + stepCost(v[k]), 0);
     const seed = required.ratings;
     const rank = (a, b) => b.score - a.score || a.cost - b.cost;
-    const state = v => ({ v, score: score(v), cost: cost(v) });
+    const state = v => ({ v, score: rankScore(v), cost: cost(v) });
     let best = state(seed), beam = [best];
     const visited = new Set([attrs.map(k => seed[k]).join(',')]);
     // Keep several paths per band of 30 cost (about 3 meter points) so a cheap shared upgrade can beat a

@@ -191,6 +191,15 @@ const fullPlan=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotPr
 assert.equal(fullPlan.ok,true);assert.ok(fullPlan.meterCost<=fullPlan.meterLimit);assert.ok(fullPlan.meter<=99);assert.ok(fullPlan.addedTiers>0);assert.ok(fullPlan.ratings.FT>=70);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(fullPlan.ratings,BADGES.find(b=>b.name===name))>=t);
 console.log(`Screenshot targets: minimum cost ${fullPlan.minimumMeterCost}, final cost ${fullPlan.meterCost}/${fullPlan.meterLimit} (meter ${fullPlan.meter}), +${fullPlan.addedTiers} badge tiers (${Math.round(performance.now()-beforeMax)} ms)`);
+// prefer: with no goals, extra tiers lean toward badges on the preferred ratings (here rebounding over shooting).
+{
+  const input={attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:{}};
+  const sum=(plan,keys)=>BADGES.filter(b=>b.tiers.flat().some(r=>keys.some(k=>JSON.stringify(r).includes(k)))).reduce((n,b)=>n+tierOf(plan.ratings,b),0);
+  const plain=maximize(input),rebound=maximize({...input,prefer:{RB:1,TP:0,MR:0,MS:0}});
+  assert.ok(rebound.ok&&rebound.meterCost<=rebound.meterLimit);
+  assert.ok(rebound.ratings.RB>=plain.ratings.RB,`preferring Rebound keeps it at least as high: ${rebound.ratings.RB} vs ${plain.ratings.RB}`);
+  assert.ok(sum(rebound,['"RB"'])>=sum(plain,['"RB"']));
+}
 const freeThrowLimited=maximize({attrs:Array.from(MODEL.attrs),caps:compute(screenshotProfile).v,badges:BADGES,targets:screenshotTargets,floors:{FT:70},ceilings:{FT:70,DD:80}});
 assert.equal(freeThrowLimited.ok,true);assert.equal(freeThrowLimited.ratings.FT,70);assert.ok(freeThrowLimited.ratings.DD<=80);
 for(const [name,t] of Object.entries(screenshotTargets))assert.ok(tierOf(freeThrowLimited.ratings,BADGES.find(b=>b.name===name))>=t);
