@@ -427,7 +427,7 @@ async function main() {
           const out = { banner: $('#planStyle span').textContent, openPlan: $('#openPlan').textContent };
           r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); return { ...out, back: $('#openPlan').textContent }; })(),
         cleared: (click('#planStyleClear'), { hidden: $('#planStyle').hidden, floors: $$('#planFloors input').length, saved: localStorage.getItem('ppc-plan-style') }) };`,
-    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 19);
+    v => { assert.ok(v.one.shown); assert.equal(v.one.rows, 1); assert.equal(v.one.traits, 6); assert.equal(v.one.all, 22);
       assert.equal(v.one.openPlan, 'Plan without style minimums'); assert.equal(v.openAfter, 'Next: plan this build');
       assert.deepEqual(v.shares, ['100%', '50%']);
       assert.match(v.changed.banner, /style has changed since/); assert.equal(v.changed.openPlan, 'Plan with earlier style minimums'); assert.equal(v.changed.back, 'Next: plan this build'); assert.equal(v.saved.length, 2); assert.equal(v.tab, 'tab-plan');
@@ -435,6 +435,14 @@ async function main() {
       assert.ok(v.kept.length && v.kept.every(t => !/Your minimum/.test(t)), v.kept.join(' | '));
       assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));
       assert.ok(v.cleared.hidden); assert.equal(v.cleared.floors, 0); assert.equal(v.cleared.saved, 'null'); });
+
+    await step('editing the build after planning with a style refits the style minimums', `
+      click('#tab-calc'); usePlayer(findPlayers(PLAYERS.players.filter(r => r[10])[5][0], 1)[0]); click('#stylePlan');
+      const before = JSON.stringify(planStyle.floors);
+      click('#tab-calc'); click('#controls [aria-label="Next Anomaly"]'); click('#tab-plan');
+      return { before, after: JSON.stringify(planStyle.floors), same: sameBuild(planStyle.build, build), errors: $$('#planOutput .plan-error').map(e => e.textContent), picks: JSON.stringify(picks),
+        banner: $('#planStyle span').textContent, open: (click('#tab-calc'), $('#openPlan').textContent) };`,
+    v => { assert.ok(v.same); assert.deepEqual(v.errors.filter(e => /minimum/.test(e)), []); assert.match(v.banner, /Refitted to this build/); assert.equal(v.open, 'Next: plan this build'); });
 
     await step('plans keep Speed, Acceleration and Stamina at the movement baseline unless it is turned off', `
       click('#tab-calc'); usePlayer(findPlayers(PLAYERS.players.find(r => r[2] === 'C' && r[10])[0], 1)[0]);

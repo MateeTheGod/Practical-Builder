@@ -8,7 +8,8 @@ Sources (stats.nba.com, the data behind nba.com/stats):
                                and per-game points, rebounds and assists
   draftcombineplayeranthro     combine measurements by year since 2000: finer position (PG, SG ...),
                                height without shoes and wingspan
-  leaguedashplayerstats        per-game box score (Base) and rates (Advanced: AST%, USG%, OREB%, DREB%)
+  leaguedashplayerstats        per-game box score (Base), rates (Advanced: AST%, USG%, OREB%, DREB%) and
+                               fast-break points (Misc)
   leaguedashplayershotlocations  attempts and accuracy by zone: restricted area, paint, mid-range
   leaguedashptstats            tracking: post touches (PostTouch) and drives (Drives)
   leaguehustlestatsplayer      hustle: deflections and contested two- and three-point shots
@@ -58,7 +59,7 @@ DASH = dict(College="", Conference="", Country="", DateFrom="", DateTo="", Divis
 # Style fields, per 36 minutes unless a percentage. Order matters: the page reads them by name from "styleFields".
 STYLE = ["mpg", "fg3a36", "fg3pct", "fta36", "ftpct", "astpct", "usg", "orebpct", "drebpct", "stl36", "blk36",
          "ra36", "rapct", "paint36", "paintpct", "mid36", "midpct", "post36", "drive36",
-         "defl36", "con3_36", "con2_36"]
+         "defl36", "con3_36", "con2_36", "fb36"]
 SHRINK = {"fg3": 60, "ft": 40, "ra": 40, "paint": 40, "mid": 40}  # attempts of league-average shooting added
 ZONES = {"Restricted Area": "ra", "In The Paint (Non-RA)": "paint", "Mid-Range": "mid"}
 
@@ -81,6 +82,8 @@ def shot_zones(season):
 def season_stats(season):
     base = {r["PLAYER_ID"]: r for r in get("leaguedashplayerstats", **DASH, Season=season, MeasureType="Base", PerMode="PerGame")}
     adv = {r["PLAYER_ID"]: r for r in get("leaguedashplayerstats", **DASH, Season=season, MeasureType="Advanced", PerMode="PerGame")}
+    for r in get("leaguedashplayerstats", **DASH, Season=season, MeasureType="Misc", PerMode="PerGame"):
+        adv.setdefault(r["PLAYER_ID"], {})["PTS_FB"] = r["PTS_FB"]
     track = {}
     for kind in ("PostTouch", "Drives"):
         for r in get("leaguedashptstats", **{k: v for k, v in DASH.items() if k not in ("GameSegment", "PaceAdjust", "Period", "PlusMinus", "Rank", "ShotClockRange", "TwoWay")},
@@ -129,7 +132,8 @@ def style_rows(base, adv, track, zones):
             per36(zm("paint")[1]), pct("paint", zm("paint")[0] * gp, zm("paint")[1] * gp),
             per36(zm("mid")[1]), pct("mid", zm("mid")[0] * gp, zm("mid")[1] * gp),
             per36(t.get("POST_TOUCHES")), per36(t.get("DRIVES")),
-            hustle36(t, "DEFLECTIONS"), hustle36(t, "CONTESTED_SHOTS_3PT"), hustle36(t, "CONTESTED_SHOTS_2PT")])
+            hustle36(t, "DEFLECTIONS"), hustle36(t, "CONTESTED_SHOTS_3PT"), hustle36(t, "CONTESTED_SHOTS_2PT"),
+            per36(a.get("PTS_FB"))])
     return out
 
 
