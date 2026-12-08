@@ -222,7 +222,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <dt>Position</dt><dd>Combine position, else the NBA.com listing. With two options, the best height and weight fit; assists lean guards to PG.</dd>
           <dt>Size</dt><dd>Clamped to the position's range; weight rounded to 5 lb.</dd>
           <dt>Wingspan</dt><dd>Combine reach over height, kept within +0 to +5. Typical offset if never measured.</dd>
-          <dt>Body</dt><dd>Guessed from weight for height. Anomaly stays None.</dd>
+          <dt>Body</dt><dd>Guessed from weight for height. The anomaly is picked from the playing style when one clearly suits it (Shooting for a long-range big, say), else None; the size stays the player's.</dd>
           <dt>Style</dt><dd id="styleAbout"></dd>
         </dl>
       </details>
@@ -470,7 +470,7 @@ pHits.onkeydown=e=>{const all=[...pHits.querySelectorAll(".phit")],i=all.indexOf
 document.addEventListener("click",e=>{if(!pSearch.value.trim()&&e.target!==pSearch&&!pHits.contains(e.target))pHits.innerHTML="";});
 function usePlayer(p,pos){
   // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
-  const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
+  const m=matchPlayerStyled(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
   // A new body player also starts a new style mix; trying another position keeps the mix.
   if(!pos){styleMix=playerStyle(p)?[[p.name,100]]:[];store.set("style",styleMix);}
   pSearch.value="";pHits.innerHTML="";clampBuild();update();fitGoals();
@@ -500,6 +500,7 @@ function renderPlayerMatch(){
     has(/wingspan/)&&(p.wing===null?"wingspan guessed":"wingspan adjusted")].filter(Boolean);
   el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
     +(adj.length?`<div class="status padj">Changed to fit the game: ${esc(adj.join(", "))}. <button class="linkbtn" id="playerWhy">Why</button></div>`:"")
+    +(b.A!=="None"?`<div class="status padj">${esc(ANOM.find(([k])=>k===b.A)[1])} anomaly picked for the playing style.${adj.length?"":` <button class="linkbtn" id="playerWhy">Why</button>`}</div>`:"")
     +(matched.goals?`<div class="goalfit">Badge goals out of this build's reach: ${matched.goals.changes.map(esc).join(", ")}. <button class="btn ghost" style="padding:3px 10px" id="goalUndo">Undo</button></div>`:"")
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
@@ -1024,7 +1025,7 @@ function applyShare(){
   if(q.has("g")){if(had("picks")&&Object.keys(picks).length)got.push("badge goals");picks=cleanPicks(unpairs(q.get("g")))||{};}
   if(q.has("min")||q.has("max")){if((had("plan-floors")||had("plan-ceilings"))&&(Object.keys(planFloors).length||Object.keys(planCeilings).length))got.push("rating limits");planFloors=validBounds(unpairs(q.get("min")||""));planCeilings=validBounds(unpairs(q.get("max")||""));}
   const mixOf=text=>cleanStyle(Object.entries(unpairs(text||"")))||[];
-  const row=PLAYERS.players.find(r=>r[0]===q.get("p"));matched=row?{p:playerRow(row),...matchPlayer(playerRow(row),build.pos),goals:null}:null;
+  const row=PLAYERS.players.find(r=>r[0]===q.get("p"));matched=row?{p:playerRow(row),...matchPlayerStyled(playerRow(row),build.pos),goals:null}:null;
   if(q.has("s")||styleMix.length){if(had("style")&&styleMix.length)got.push("playing style");styleMix=mixOf(q.get("s"));store.set("style",styleMix);}
   const psMix=mixOf(q.get("ps")),sf=(q.get("sf")||"").split(",").filter(k=>planFloors[k]!==undefined);
   planStyle=psMix.length&&sf.length?{mix:psMix,floors:Object.fromEntries(sf.map(k=>[k,planFloors[k]])),build:{...build}}:null;store.set("plan-style",planStyle);

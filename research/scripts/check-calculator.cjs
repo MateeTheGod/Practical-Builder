@@ -257,6 +257,14 @@ for (const r of PLAYERS.players) {
   }
 }
 assert.ok(styled > 300, 'most players should have style stats');
+// Player picks keep the matched size and position and take the anomaly the style suits, or None.
+for (const r of PLAYERS.players) {
+  const p = playerRow(r), m = matchPlayer(p), s = fixture.matchPlayerStyled(p);
+  for (const k of ['pos', 'H', 'WS', 'W', 'B']) assert.equal(s.build[k], m.build[k], `${p.name} ${k}`);
+  assert.ok(legal(s.build) && s.notes.some(n => /anomaly/i.test(n)), p.name);
+  if (!r[10]) assert.equal(s.build.A, 'None', p.name);
+}
+assert.equal(fixture.matchPlayerStyled(playerRow(PLAYERS.players.find(r => r[0] === 'Kevin Durant'))).build.A, 'Shoot');
 // A 6'11 shooter at Power Forward is pointed to the Shooting anomaly, with higher shooting caps.
 const kd = playerRow(PLAYERS.players.find(r => r[0] === 'Kevin Durant')), kdm = matchPlayer(kd), kdFit = styleBuild(playerStyle(kd), kdm.build, kdm.positions);
 assert.equal(kdFit.build.A, 'Shoot');

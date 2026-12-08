@@ -222,7 +222,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <dt>Position</dt><dd>Combine position, else the NBA.com listing. With two options, the best height and weight fit; assists lean guards to PG.</dd>
           <dt>Size</dt><dd>Clamped to the position's range; weight rounded to 5 lb.</dd>
           <dt>Wingspan</dt><dd>Combine reach over height, kept within +0 to +5. Typical offset if never measured.</dd>
-          <dt>Body</dt><dd>Guessed from weight for height. Anomaly stays None.</dd>
+          <dt>Body</dt><dd>Guessed from weight for height. The anomaly is picked from the playing style when one clearly suits it (Shooting for a long-range big, say), else None; the size stays the player's.</dd>
           <dt>Style</dt><dd id="styleAbout"></dd>
         </dl>
       </details>
@@ -4245,7 +4245,7 @@ function mixTargets(mix,caps,pos,base={}){
 // The game trades skills for size: a taller, longer build gets higher inside and defense caps and lower shooting and
 // handling caps, and the anomaly shifts caps too. A player's real size can leave their strengths under low caps (a 6'11
 // shooter at Power Forward), so this tries the given positions (those whose range takes the build's weight), every
-// anomaly, and height and wingspan each within FIT_BUILD.inches, keeping weight and body type. Each is scored by its
+// anomaly, and height and wingspan each within `inches` (FIT_BUILD.inches by default), keeping weight and body type. Each is scored by its
 // caps weighted by the style: an attribute scoring above FIT_BUILD.from counts by the square of its place between
 // there and a perfect score (0 to 1), so strengths count most and middling traits a little; less FIT_BUILD.move per inch of height or wingspan
 // moved and FIT_BUILD.pos for another position.
@@ -4253,20 +4253,30 @@ function mixTargets(mix,caps,pos,base={}){
 // FIT_BUILD.gain or more (about that many cap points on strengths) and raises a strength, else null. gains list
 // strengths only.
 const FIT_BUILD={from:0.5,inches:2,move:2,pos:4,gain:8};
-function styleBuild(scores,build,positions=[build.pos]){
+function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
   const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
   const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
   const fitOf=v=>Object.entries(w).reduce((s,[k,x])=>s+x*v[k],0),now=compute(build).v;
   let best={b:build,v:now,score:fitOf(now)};
   for(const pos of new Set([build.pos,...positions])){const R=RANGE[pos],W=build.W;if(W<R.w[0]||W>R.w[1])continue;
-    for(let H=Math.max(R.h[0],build.H-FIT_BUILD.inches);H<=Math.min(R.h[1],build.H+FIT_BUILD.inches);H++)
-      for(let WS=Math.max(H,build.WS-FIT_BUILD.inches);WS<=Math.min(H+5,build.WS+FIT_BUILD.inches);WS++)for(const A of ANOM_BY_POS[pos]){
+    for(let H=Math.max(R.h[0],build.H-inches);H<=Math.min(R.h[1],build.H+inches);H++)
+      for(let WS=Math.max(H,build.WS-inches);WS<=Math.min(H+5,build.WS+inches);WS++)for(const A of ANOM_BY_POS[pos]){
         const b={pos,H,WS,W,A,B:build.B},v=compute(b).v,score=fitOf(v)-FIT_BUILD.move*(Math.abs(H-build.H)+Math.abs(WS-build.WS))-(pos===build.pos?0:FIT_BUILD.pos);
         if(score>best.score+1e-9)best={b,v,score};}}
   if(best.b===build||best.score-fitOf(now)<FIT_BUILD.gain)return null;
   const delta=MODEL.attrs.map(k=>[k,best.v[k]-now[k]]);
   const gains=delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((a,b)=>b[1]-a[1]);
   return gains.length?{build:best.b,gains,losses:delta.filter(([,n])=>n<0).sort((a,b)=>a[1]-b[1])}:null;
+}
+
+// A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,
+// same position and size, so the player's body is still copied. Players without style stats, or whose style no
+// anomaly suits clearly enough, keep None. The pick is added to the notes.
+function matchPlayerStyled(p,pos){
+  const m=matchPlayer(p,pos),sc=playerStyle(p),fit=sc&&styleBuild(sc,m.build,[m.build.pos],0);
+  if(!fit)return {...m,notes:[...m.notes,sc?"anomaly left at None: no anomaly suits the playing style clearly better":"anomaly left at None: no playing style to pick one from"]};
+  const name=ANOM.find(([k])=>k===fit.build.A)[1],list=a=>a.slice(0,3).map(([k,n])=>`${NAMES[k]} ${n>0?"+":"−"}${Math.abs(n)}`).join(", ");
+  return {...m,build:fit.build,notes:[...m.notes,`${name} anomaly picked for the playing style (${list(fit.gains)}${fit.losses.length?`; ${list(fit.losses)}`:""})`]};
 }
 
 // ---- Movement baseline ----
@@ -4424,7 +4434,7 @@ pHits.onkeydown=e=>{const all=[...pHits.querySelectorAll(".phit")],i=all.indexOf
 document.addEventListener("click",e=>{if(!pSearch.value.trim()&&e.target!==pSearch&&!pHits.contains(e.target))pHits.innerHTML="";});
 function usePlayer(p,pos){
   // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
-  const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
+  const m=matchPlayerStyled(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
   // A new body player also starts a new style mix; trying another position keeps the mix.
   if(!pos){styleMix=playerStyle(p)?[[p.name,100]]:[];store.set("style",styleMix);}
   pSearch.value="";pHits.innerHTML="";clampBuild();update();fitGoals();
@@ -4454,6 +4464,7 @@ function renderPlayerMatch(){
     has(/wingspan/)&&(p.wing===null?"wingspan guessed":"wingspan adjusted")].filter(Boolean);
   el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
     +(adj.length?`<div class="status padj">Changed to fit the game: ${esc(adj.join(", "))}. <button class="linkbtn" id="playerWhy">Why</button></div>`:"")
+    +(b.A!=="None"?`<div class="status padj">${esc(ANOM.find(([k])=>k===b.A)[1])} anomaly picked for the playing style.${adj.length?"":` <button class="linkbtn" id="playerWhy">Why</button>`}</div>`:"")
     +(matched.goals?`<div class="goalfit">Badge goals out of this build's reach: ${matched.goals.changes.map(esc).join(", ")}. <button class="btn ghost" style="padding:3px 10px" id="goalUndo">Undo</button></div>`:"")
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
@@ -4978,7 +4989,7 @@ function applyShare(){
   if(q.has("g")){if(had("picks")&&Object.keys(picks).length)got.push("badge goals");picks=cleanPicks(unpairs(q.get("g")))||{};}
   if(q.has("min")||q.has("max")){if((had("plan-floors")||had("plan-ceilings"))&&(Object.keys(planFloors).length||Object.keys(planCeilings).length))got.push("rating limits");planFloors=validBounds(unpairs(q.get("min")||""));planCeilings=validBounds(unpairs(q.get("max")||""));}
   const mixOf=text=>cleanStyle(Object.entries(unpairs(text||"")))||[];
-  const row=PLAYERS.players.find(r=>r[0]===q.get("p"));matched=row?{p:playerRow(row),...matchPlayer(playerRow(row),build.pos),goals:null}:null;
+  const row=PLAYERS.players.find(r=>r[0]===q.get("p"));matched=row?{p:playerRow(row),...matchPlayerStyled(playerRow(row),build.pos),goals:null}:null;
   if(q.has("s")||styleMix.length){if(had("style")&&styleMix.length)got.push("playing style");styleMix=mixOf(q.get("s"));store.set("style",styleMix);}
   const psMix=mixOf(q.get("ps")),sf=(q.get("sf")||"").split(",").filter(k=>planFloors[k]!==undefined);
   planStyle=psMix.length&&sf.length?{mix:psMix,floors:Object.fromEntries(sf.map(k=>[k,planFloors[k]])),build:{...build}}:null;store.set("plan-style",planStyle);
