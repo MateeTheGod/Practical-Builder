@@ -8,18 +8,21 @@ Sources (stats.nba.com, the data behind nba.com/stats):
                                and per-game points, rebounds and assists
   draftcombineplayeranthro     combine measurements by year since 2000: finer position (PG, SG ...),
                                height without shoes and wingspan
-  leaguedashplayerstats        per-game box score (Base), rates (Advanced: AST%, USG%, OREB%, DREB%) and
+  leaguedashplayerstats        per-game box score (Base), rates (Advanced: AST%, USG%, OREB%, DREB%, PIE) and
                                fast-break points (Misc)
   leaguedashplayershotlocations  attempts and accuracy by zone: restricted area, paint, mid-range
   leaguedashptstats            tracking: post touches (PostTouch) and drives (Drives)
-  leaguehustlestatsplayer      hustle: deflections and contested two- and three-point shots
-Style stats come from the last complete season when the player played at least 500 minutes in it, otherwise
-from the season in progress if at least 200, otherwise none. Shooting percentages are pulled toward the league
-average by a fixed number of attempts (SHRINK), so a 3-for-3 shooter doesn't rank first.
+  leaguehustlestatsplayer      hustle: deflections and contested two- and three-point shots (from 2016-17)
+Style stats come from each player's prime: of the seasons since FIRST_STYLE (when tracking data starts), the one
+with the highest PIE (NBA.com's player impact estimate) among seasons of at least 1000 minutes, else 500; a player
+with neither uses the season in progress if at least 200 minutes, otherwise none. Shooting percentages are pulled
+toward the league average by a fixed number of attempts (SHRINK), so a 3-for-3 shooter doesn't rank first. Every
+field is then stored as a percentile within its own season (against players with 500+ minutes), so a 2015 season
+is judged against 2015's league, not today's three-point volume; hustle fields are null before 2016-17.
 
 Output: one row per player, [name, team, listed position, combine position or "", height in inches,
 weight in lb, wingspan minus combine height (inches, 1 decimal) or null, pts, reb, ast, style], where style is
-null or [season, then the STYLE fields in order]. Combine wingspan is
+null or [season, then the STYLE fields in order, each a 0..1 percentile within that season or null]. Combine wingspan is
 kept as an offset from the combine height, because players grow after the combine and listed heights are
 measured without shoes like the combine's."""
 import datetime, json, pathlib, subprocess, sys, time, urllib.parse
@@ -59,7 +62,9 @@ DASH = dict(College="", Conference="", Country="", DateFrom="", DateTo="", Divis
 # Style fields, per 36 minutes unless a percentage. Order matters: the page reads them by name from "styleFields".
 STYLE = ["mpg", "fg3a36", "fg3pct", "fta36", "ftpct", "astpct", "usg", "orebpct", "drebpct", "stl36", "blk36",
          "ra36", "rapct", "paint36", "paintpct", "mid36", "midpct", "post36", "drive36",
-         "defl36", "con3_36", "con2_36", "fb36"]
+         "defl36", "con3_36", "con2_36", "fb36", "close36", "closepct"]
+FIRST_STYLE, FIRST_HUSTLE = 2013, 2016  # first seasons with tracking (drives, post touches) and full hustle stats
+POOL_MIN = 500  # minutes a season needs to be in the percentile pool
 SHRINK = {"fg3": 60, "ft": 40, "ra": 40, "paint": 40, "mid": 40}  # attempts of league-average shooting added
 ZONES = {"Restricted Area": "ra", "In The Paint (Non-RA)": "paint", "Mid-Range": "mid"}
 
@@ -89,10 +94,10 @@ def season_stats(season):
         for r in get("leaguedashptstats", **{k: v for k, v in DASH.items() if k not in ("GameSegment", "PaceAdjust", "Period", "PlusMinus", "Rank", "ShotClockRange", "TwoWay")},
                      Season=season, PlayerOrTeam="Player", PtMeasureType=kind, PerMode="PerGame"):
             track.setdefault(r["PLAYER_ID"], {}).update(r)
-    hustle_params = {k: v for k, v in DASH.items() if k in ("College", "Conference", "Country", "DateFrom", "DateTo", "Division",
+    hustle_params = {} if int(season[:4]) < FIRST_HUSTLE else {k: v for k, v in DASH.items() if k in ("College", "Conference", "Country", "DateFrom", "DateTo", "Division",
                      "DraftPick", "DraftYear", "Height", "LeagueID", "Location", "OpponentTeamID", "Outcome", "PORound",
                      "PlayerExperience", "PlayerPosition", "SeasonSegment", "SeasonType", "TeamID", "VsConference", "VsDivision", "Weight")}
-    for r in get("leaguehustlestatsplayer", **hustle_params, Month="", Season=season, PerMode="Totals"):
+    for r in (get("leaguehustlestatsplayer", **hustle_params, Month="", Season=season, PerMode="Totals") if hustle_params else []):
         track.setdefault(r["PLAYER_ID"], {}).update(HUSTLE_MIN=r["MIN"], DEFLECTIONS=r["DEFLECTIONS"], CONTESTED_SHOTS_3PT=r["CONTESTED_SHOTS_3PT"],
                                                      CONTESTED_SHOTS_2PT=r["CONTESTED_SHOTS_2PT"])
     zones = shot_zones(season)
@@ -101,7 +106,8 @@ def season_stats(season):
 
 
 def style_rows(base, adv, track, zones):
-    """Style fields for every player in one season, with shooting percentages shrunk toward the league average."""
+    """{player id: (minutes, PIE, raw style fields)} for one season, with shooting percentages shrunk toward the
+    league average; hustle fields are None in seasons without hustle stats."""
     made, tried = {}, {}
     def add(key, m, a):
         made[key] = made.get(key, 0) + m
@@ -116,7 +122,7 @@ def style_rows(base, adv, track, zones):
     def pct(key, m, a):
         k = SHRINK[key]
         return round((m + league[key] * k) / (a + k), 3)
-    out = {}
+    out, hustled = {}, any("HUSTLE_MIN" in x for x in track.values())
     for pid, b in base.items():
         gp, mpg = b["GP"] or 0, b["MIN"] or 0
         if not gp or not mpg:
@@ -124,7 +130,9 @@ def style_rows(base, adv, track, zones):
         per36 = lambda x: round((x or 0) * 36 / mpg, 2)
         a, t, z = adv.get(pid, {}), track.get(pid, {}), zones.get(pid, {})
         zm = lambda key: z.get(key, (0, 0))
-        out[pid] = (gp * mpg, [
+        h36 = lambda key: hustle36(t, key) if hustled else None
+        ra_m, ra_a, pt_m, pt_a = zm("ra")[0] * gp, zm("ra")[1] * gp, zm("paint")[0] * gp, zm("paint")[1] * gp
+        out[pid] = (gp * mpg, a.get("PIE") or 0, [
             round(mpg, 1), per36(b["FG3A"]), pct("fg3", b["FG3M"] * gp, b["FG3A"] * gp), per36(b["FTA"]),
             pct("ft", b["FTM"] * gp, b["FTA"] * gp), round(a.get("AST_PCT") or 0, 3), round(a.get("USG_PCT") or 0, 3),
             round(a.get("OREB_PCT") or 0, 3), round(a.get("DREB_PCT") or 0, 3), per36(b["STL"]), per36(b["BLK"]),
@@ -132,9 +140,24 @@ def style_rows(base, adv, track, zones):
             per36(zm("paint")[1]), pct("paint", zm("paint")[0] * gp, zm("paint")[1] * gp),
             per36(zm("mid")[1]), pct("mid", zm("mid")[0] * gp, zm("mid")[1] * gp),
             per36(t.get("POST_TOUCHES")), per36(t.get("DRIVES")),
-            hustle36(t, "DEFLECTIONS"), hustle36(t, "CONTESTED_SHOTS_3PT"), hustle36(t, "CONTESTED_SHOTS_2PT"),
-            per36(a.get("PTS_FB"))])
+            h36("DEFLECTIONS"), h36("CONTESTED_SHOTS_3PT"), h36("CONTESTED_SHOTS_2PT"),
+            per36(a.get("PTS_FB")), per36(zm("ra")[1] + zm("paint")[1]),
+            round(((ra_m + pt_m) + (league["ra"] + league["paint"]) / 2 * 40) / (ra_a + pt_a + 40), 3)])
     return out
+
+
+def season_ranks(rows):
+    """Replace each raw field by its percentile within the season, against players with POOL_MIN+ minutes
+    (ties count half); None stays None."""
+    pool = [v for m, _, v in rows.values() if m >= POOL_MIN]
+    cols = [sorted(v[i] for v in pool if v[i] is not None) for i in range(len(STYLE))]
+    def rank(i, x):
+        if x is None or not cols[i]:
+            return None
+        lo = sum(1 for y in cols[i] if y < x)
+        same = sum(1 for y in cols[i] if y == x)
+        return round((lo + same / 2) / len(cols[i]), 3)
+    return {pid: (m, pie, [rank(i, x) for i, x in enumerate(v)]) for pid, (m, pie, v) in rows.items()}
 
 
 def hustle36(t, key):
@@ -171,15 +194,19 @@ def main():
         print(f"  combine {y}: {len(rows)}", file=sys.stderr)
         time.sleep(1)
 
-    last = f"{first - 1}-{first % 100:02d}"
-    styles = {s: style_rows(*season_stats(s)) for s in (last, season)}
+    seasons = [f"{y}-{(y + 1) % 100:02d}" for y in range(FIRST_STYLE, first + 1)]
+    styles = {s: season_ranks(style_rows(*season_stats(s))) for s in seasons}
 
     def style(pid):
-        for s, need in ((last, 500), (season, 200)):
-            got = styles[s].get(pid)
-            if got and got[0] >= need:
-                return [s] + got[1]
-        return None
+        """The prime season: highest PIE among 1000+ minute seasons, else 500+, else the current one if 200+."""
+        got = [(s, *styles[s][pid]) for s in seasons if pid in styles[s]]
+        for need in (1000, 500):
+            ok = [g for g in got if g[1] >= need]
+            if ok:
+                best = max(ok, key=lambda g: g[2])
+                return [best[0]] + best[3]
+        cur = styles[season].get(pid)
+        return [season] + cur[2] if cur and cur[0] >= 200 else None
 
     players = []
     for p in index:
@@ -196,7 +223,7 @@ def main():
     styled = sum(r[10] is not None for r in players)
     data = {"season": season, "fetched": today.isoformat(), "source": "stats.nba.com player index, draft combine and league dashboards",
             "fields": ["name", "team", "pos", "combinePos", "height", "weight", "wingOffset", "pts", "reb", "ast", "style"],
-            "styleFields": ["season"] + STYLE, "styleSeasons": [last, season],
+            "styleFields": ["season"] + STYLE, "styleSeasons": [seasons[0], season],
             "players": players}
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('],[', '],\n[') + "\n",
                    encoding="utf-8", newline="\n")

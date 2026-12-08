@@ -226,7 +226,9 @@ for (const r of PLAYERS.players) {
   if (!sc) continue;
   styled++;
   assert.deepEqual(Object.keys(sc).sort(), styleKeys);
-  assert.ok(Object.values(sc).every(s => s >= 0 && s <= 1), p.name);
+  // Scores are 0..1; null only where the prime season predates hustle stats and the attribute has no other stat.
+  assert.ok(Object.values(sc).every(s => s === null || (s >= 0 && s <= 1)), p.name);
+  for (const [k, s] of Object.entries(sc)) if (s === null) assert.ok(r[10][0] < '2016' && STYLE_MAP[k].from.every(([f]) => /^(defl|con)/.test(f)), `${p.name} ${k}: null score`);
   const m = matchPlayer(p), res = compute(m.build), caps = { ...res.v };
   for (const [k, a] of Object.entries(res.alt)) caps[k] = Math.min(caps[k], a);
   const base = baseFloors(caps), t = styleTargets(sc, caps, m.build.pos, base);
@@ -247,7 +249,10 @@ for (const r of PLAYERS.players) {
 assert.ok(styled > 300, 'most players should have style stats');
 // Blending by strengths: a zero weight drops a player, equal weights take the better score, the top player's scores
 // never get diluted, and a lower-weighted player keeps every strength (pulled toward the cutoff); other scores drop.
-const two = PLAYERS.players.filter(r => r[10]).slice(0, 2).map(r => playerStyle(playerRow(r)));
+const two = PLAYERS.players.filter(r => r[10] && r[10][0] >= '2016').slice(0, 2).map(r => playerStyle(playerRow(r)));
+// A null score (no stat in that season) takes the other player's score in a blend.
+const old = PLAYERS.players.find(r => r[10] && r[10][0] < '2016');
+if (old) { const o = playerStyle(playerRow(old)); for (const k of styleKeys) if (o[k] === null) assert.equal(blendStyles([[o, 100], [two[0], 100]])[k], two[0][k]); }
 assert.deepEqual(blendStyles([[two[0], 70], [two[1], 0]]), two[0]);
 for (const k of styleKeys) assert.equal(blendStyles([[two[0], 1], [two[1], 1]])[k], Math.max(two[0][k], two[1][k]));
 const { strong, drop } = STYLE_FIT;
