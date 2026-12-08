@@ -127,6 +127,8 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #styleTraits .attr .v{font-size:17px}
 #styleTraits .attr .d{color:var(--muted)}
 #styleTraits .attr.off span:first-child,#styleTraits .attr.off .v{color:var(--muted)}
+.padj{margin-top:4px;font-size:12px}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
 .goalfit{margin-top:6px;padding:6px 10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 6px 6px 0;font-size:13px}
 #playerAbout{padding:12px 16px;font-size:13px;color:var(--muted)}
 #playerAbout summary{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -3727,10 +3729,21 @@ const ThresholdPlanner = (() => {
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
+    // prefer = {attr: 0..1} (a playing style's scores): extra tiers count more for badges built on preferred ratings,
+    // weight 0.5 + the best score among the ratings a badge uses (0.5 for unscored ratings). Without prefer, all count 1.
+    const prefer = input.prefer;
+    const weightOf = b => {
+      if (!prefer) return 1;
+      const used = new Set();
+      for (const rules of b.tiers) for (const rule of rules) for (const option of alternatives(rule, dunkMode)) for (const k of Object.keys(option)) used.add(k);
+      return 0.5 + Math.max(0, ...[...used].map(k => prefer[k] ?? 0.5));
+    };
+    const weights = new Map(badges.map(b => [b, weightOf(b)]));
+    const rankScore = v => badges.reduce((sum, b) => sum + weights.get(b) * tier(v, b), 0);
     const cost = v => attrs.reduce((sum, k) => sum + stepCost(v[k]), 0);
     const seed = required.ratings;
     const rank = (a, b) => b.score - a.score || a.cost - b.cost;
-    const state = v => ({ v, score: score(v), cost: cost(v) });
+    const state = v => ({ v, score: rankScore(v), cost: cost(v) });
     let best = state(seed), beam = [best];
     const visited = new Set([attrs.map(k => seed[k]).join(',')]);
     // Keep several paths per band of 30 cost (about 3 meter points) so a cheap shared upgrade can beat a
@@ -4059,15 +4072,15 @@ function findPlayers(q,limit=8){
 // ---- NBA player style ----
 // A hand-made guess, not fitted to the game: each attribute is scored from public NBA stats (src/players.json, "style"),
 // as the weighted mean of the player's percentiles among players matched to the same game position (league = among all
-// styled players, where comparing within a position misleads: a forward's blocks, a guard's weight). Speed,
+// styled players, where comparing within a position misleads: a forward's blocks, a center's rebounds, a guard's weight). Speed,
 // Acceleration and Vertical have no public stat that measures them, so they get no score.
 // proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested shots stand in
-// for defense and lateral quickness; listed weight, free throws drawn and rim attempts for Strength).
+// for defense and lateral quickness; weight, weight for height, free throws drawn and rim attempts for Strength).
 const STYLE_MAP={
   CS:{from:[["close36",.5],["closepct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
   DD:{from:[["ra36",.5],["rapct",.5]],proxy:true},
-  SD:{from:[["orebpct",.5],["rapct",.5]],proxy:true},
+  SD:{from:[["orebpct",.5],["rapct",.5]],proxy:true,league:true},
   MR:{from:[["mid36",.5],["midpct",.5]]},
   TP:{from:[["fg3a36",.5],["fg3pct",.5]]},
   MS:{from:[["fg3a36",.35],["mid36",.3],["usg",.35]],proxy:true},
@@ -4080,18 +4093,18 @@ const STYLE_MAP={
   LS:{from:[["defl36",.5],["con3_36",.5]],proxy:true},
   ST:{from:[["stl36",1]]},
   BL:{from:[["blk36",.7],["con2_36",.3]],league:true},
-  RB:{from:[["orebpct",.5],["drebpct",.5]]},
-  STR:{from:[["weight",.5],["fta36",.25],["ra36",.25]],proxy:true,league:true},
+  RB:{from:[["orebpct",.5],["drebpct",.5]],league:true},
+  STR:{from:[["weight",.25],["bulk",.35],["fta36",.2],["ra36",.2]],proxy:true,league:true},
   STA:{from:[["mpg",1]]}};
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
   post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes",
-  con2_36:"contested twos",weight:"listed weight",close36:"shots near the rim",closepct:"accuracy near the rim"};
+  con2_36:"contested twos",weight:"listed weight",bulk:"weight for height",close36:"shots near the rim",closepct:"accuracy near the rim"};
 // A player's style stats by name, with derived fields: weight, and shots near the rim (restricted area and the rest of
 // the paint together, since Close Shot covers both).
 function styleStats(r){
-  const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];
+  const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];s.bulk=Math.round(7030*r[5]/(r[4]*r[4]))/10;
   s.close36=s.ra36+s.paint36;s.closepct=s.close36?(s.ra36*s.rapct+s.paint36*s.paintpct)/s.close36:0;
   return s;
 }
@@ -4135,10 +4148,11 @@ function blendStyles(mix){
 const STYLE_FIT={share:0.9,least:40,strong:0.75,elite:0.9,low:0.6,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
 const styleLevel=s=>STYLE_FIT.low+(1-STYLE_FIT.low)*Math.min(1,(s-STYLE_FIT.strong)/(STYLE_FIT.elite-STYLE_FIT.strong));
 // base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
-function styleTargets(scores,caps,pos,base={}){
+// fixed = targets that must stay (the main player's, when fitting mixed-in players' strengths around them).
+function styleTargets(scores,caps,pos,base={},fixed={}){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
   const strong=Object.entries(scores).filter(([,s])=>s>=STYLE_FIT.strong);
-  const make=(p,l=1)=>Object.fromEntries(strong.map(([k,s])=>[k,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p))]));
+  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p)));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
@@ -4147,6 +4161,20 @@ function styleTargets(scores,caps,pos,base={}){
   // A target at or under the baseline adds nothing: the baseline keeps that attribute anyway.
   const floors=Object.fromEntries(Object.entries(t).filter(([k,n])=>n>=STYLE_FIT.least&&n>(base[k]??0)));
   return {floors,targets:t,power:p,scale,cost:cost(t),budget};
+}
+
+// Targets for a mix of players, main player first: the highest-weighted player's own style is fitted alone, then the
+// other players' strengths are fitted in the room that is left, so mixing someone in never lowers the main player's
+// targets. mix = [[scores, weight], ...]. Returns styleTargets' result plus scores (the blend), main and added
+// (attributes the other players raise).
+function mixTargets(mix,caps,pos,base={}){
+  const scores=blendStyles(mix);if(!scores)return null;
+  const live=mix.filter(([,w])=>w>0),main=live.reduce((a,b)=>b[1]>a[1]?b:a)[0];
+  const added=Object.keys(scores).filter(k=>scores[k]>main[k]&&scores[k]>=STYLE_FIT.strong);
+  const first=styleTargets(main,caps,pos,base);
+  if(!added.length)return {...first,scores,main,added};
+  const t=styleTargets(Object.fromEntries(added.map(k=>[k,scores[k]])),caps,pos,base,first.targets);
+  return {...t,mainPower:first.power,mainScale:first.scale,scores,main,added};
 }
 
 // ---- Movement baseline ----
@@ -4308,10 +4336,15 @@ function renderPlayerMatch(){
   const {p,notes,positions}=matched,other=positions.filter(x=>x!==matched.build.pos);
   if(!sameBuild(matched.build,build)){el.innerHTML=`Started from <b>${esc(p.name)}</b>, then edited.`;now.innerHTML="";return;}
   now.innerHTML=`<div class="pnow"><b>${esc(p.name)}</b><ul>${notes.map(n=>`<li>${esc(n[0].toUpperCase()+n.slice(1))}</li>`).join("")}</ul></div>`;
+  // Size the game can't match, in one line; the reasons are in the "How NBA player starts work" section.
+  const b=matched.build,has=re=>notes.some(n=>re.test(n)),adj=[has(/^height/)&&`height ${ft(p.H)} → ${ft(b.H)}`,has(/^weight/)&&`weight ${p.W} → ${b.W}`,
+    has(/wingspan/)&&(p.wing===null?"wingspan guessed":"wingspan adjusted")].filter(Boolean);
   el.innerHTML=`<b>${esc(p.name)}</b> <span>${esc(pLine(p))}</span>`
+    +(adj.length?`<div class="status padj">Changed to fit the game: ${esc(adj.join(", "))}. <button class="linkbtn" id="playerWhy">Why</button></div>`:"")
     +(matched.goals?`<div class="goalfit">Badge goals out of this build's reach: ${matched.goals.changes.map(esc).join(", ")}. <button class="btn ghost" style="padding:3px 10px" id="goalUndo">Undo</button></div>`:"")
     +(other.length?`<div class="opts" style="margin-top:6px">${other.map(x=>`<button class="btn ghost" style="padding:5px 12px" data-ppos="${x}">Try as ${POSN[x]}</button>`).join("")}</div>`:"");
   el.querySelectorAll("[data-ppos]").forEach(b=>b.onclick=()=>usePlayer(p,b.dataset.ppos));
+  const why=el.querySelector("#playerWhy");if(why)why.onclick=()=>{const d=document.getElementById("playerAbout");d.open=true;d.scrollIntoView({block:"nearest",behavior:"smooth"});};
   const u=el.querySelector("#goalUndo");if(u)u.onclick=()=>{const before=matched.goals.before;matched.goals=null;setPicks(before);renderPlayerMatch();};
 }
 // ---- NBA player style ----
@@ -4321,7 +4354,10 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
 document.getElementById("styleAbout").textContent=`A guess from NBA stats (${PLAYERS.styleSeasons[0]}, or ${PLAYERS.styleSeasons[1]} for newer players): percentiles against the same position (blocks, interior defense and strength against the whole league). Only strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows. Mixed players add their strengths instead of being averaged; a lower weight keeps them lower. Perimeter Defense and Lateral Speed are only hinted at by deflections and contested threes, Strength by listed weight, free throws drawn and rim attempts; no public stat measures Speed, Acceleration or Vertical, and the plan's movement baseline keeps Speed, Acceleration and Stamina up.`;
-function currentStyle(){return blendStyles(styleMix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]));}
+const styleOf=mix=>mix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]);
+function currentStyle(){return blendStyles(styleOf(styleMix));}
+// The player with the top weight: their style is fitted first.
+const mainName=mix=>mix.reduce((a,b)=>b[1]>a[1]?b:a)[0];
 function renderStyle(){
   const box=document.getElementById("styleBox"),mix=document.getElementById("styleMix");
   box.hidden=!styleMix.length&&!(matched&&!playerStyle(matched.p));
@@ -4333,11 +4369,15 @@ function renderStyle(){
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
 function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);return caps;}
 // Why minimums sit under the cap when the meter can't fit every strength at full height ("" when it can).
+// With a mix, the main player's style is fitted first and the others' strengths in the room left, so it says which.
 function styleSqueeze(t){
   const gone=Object.keys(t.targets).filter(k=>t.floors[k]===undefined&&t.targets[k]<STYLE_FIT.least).map(k=>NAMES[k]);
-  const dropped=gone.length?` Dropped: ${gone.join(", ")}; lower another player's weight to make room.`:"";
-  if(t.scale<1)return `These strengths together cost more than this build's meter allows, so every minimum is lowered and the lesser strengths dropped.${dropped} `;
-  return t.power>1?`The meter can't fit every strength at full height, so the lesser strengths are lowered; elite ones stay at the cap.${dropped} `:"";
+  const mixed=t.added.length>0,own=mixed?{power:t.mainPower,scale:t.mainScale}:t,who=mixed?`${mainName(styleMix)}'s`:"These",out=[];
+  if(own.scale<1)out.push(`${who} strengths alone cost more than this build's meter allows, so every one is lowered and the lesser ones dropped.`);
+  else if(own.power>1)out.push(`The meter can't fit all of ${mixed?who:"these"} strengths at full height, so the lesser ones are lowered; elite ones stay at the cap.`);
+  if(mixed&&(t.power>1||t.scale<1))out.push(`The other players' strengths fit in the room left after ${mainName(styleMix)}'s, so ${t.scale<1?"they are all lowered":"the lesser ones are lowered"}.`);
+  if(gone.length)out.push(`Dropped: ${gone.join(", ")}.${mixed?" Give a player the top weight to fit their strengths first.":""}`);
+  return out.length?out.join(" ")+" ":"";
 }
 // Scores show rounded down, so a score shown as 75 is always a strength.
 const scoreText=s=>Math.floor(100*s+1e-9);
@@ -4350,7 +4390,7 @@ function renderStyleTraits(){
   document.getElementById("styleGap").hidden=!sc;
   if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();
-  const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=styleTargets(sc,caps,build.pos,base);
+  const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=mixTargets(styleOf(styleMix),caps,build.pos,base);
   document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Only strengths get a minimum; middling traits are left to the badges. No public stat measures Speed, Acceleration or Vertical, so the style sets none of them. ${planBase?`The plan keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan); the rest get what badges need, which can be 25.`:"The movement baseline is off in Plan, so they can drop to 25."}`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
@@ -4394,8 +4434,7 @@ function renderPlanStyle(){
     +(styleMix.length&&!sameMix(planStyle.mix,styleMix)?` The Build tab's style has changed since (now ${mixWords(styleMix)}): go back and press “Plan with these minimums” to use it.`:"");
 }
 document.getElementById("stylePlan").onclick=()=>{
-  const sc=currentStyle();if(!sc)return;
-  const caps=styleCaps(),t=styleTargets(sc,caps,build.pos,baseFloors(caps,{},{},planBase));
+  const caps=styleCaps(),t=mixTargets(styleOf(styleMix),caps,build.pos,baseFloors(caps,{},{},planBase));if(!t)return;
   for(const k of Object.keys(STYLE_MAP))delete planFloors[k];Object.assign(planFloors,t.floors);
   planStyle={mix:styleMix.map(x=>[...x]),floors:{...t.floors},build:{...build}};store.set("plan-style",planStyle);
   savePlan();renderPlanFloors();renderPlanResult();renderPlanStyle();
@@ -4675,7 +4714,7 @@ function renderPlanResult(){
   }
   let plan;
   try{
-    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter};
+    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter,prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:meter.maxCost});
   }
   catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
@@ -4693,7 +4732,7 @@ function renderPlanResult(){
   const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
   const extra=badges.filter(({badge,tier})=>tier>0&&!picks[badge.name]).length;
   status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${plan.addedTiers} extra tiers gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
-  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge tiers it can find (a bounded search, not a proven maximum), whichever badges they are; add minimums for ratings you need.`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
+  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge tiers it can find (a bounded search, not a proven maximum)${planStyle?", favouring badges on the playing style's stronger ratings":", whichever badges they are"}; ${count?"add minimums for ratings you need.":"pick badge goals to steer it."}`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);

@@ -242,15 +242,15 @@ function findPlayers(q,limit=8){
 // ---- NBA player style ----
 // A hand-made guess, not fitted to the game: each attribute is scored from public NBA stats (src/players.json, "style"),
 // as the weighted mean of the player's percentiles among players matched to the same game position (league = among all
-// styled players, where comparing within a position misleads: a forward's blocks, a guard's weight). Speed,
+// styled players, where comparing within a position misleads: a forward's blocks, a center's rebounds, a guard's weight). Speed,
 // Acceleration and Vertical have no public stat that measures them, so they get no score.
 // proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested shots stand in
-// for defense and lateral quickness; listed weight, free throws drawn and rim attempts for Strength).
+// for defense and lateral quickness; weight, weight for height, free throws drawn and rim attempts for Strength).
 const STYLE_MAP={
   CS:{from:[["close36",.5],["closepct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
   DD:{from:[["ra36",.5],["rapct",.5]],proxy:true},
-  SD:{from:[["orebpct",.5],["rapct",.5]],proxy:true},
+  SD:{from:[["orebpct",.5],["rapct",.5]],proxy:true,league:true},
   MR:{from:[["mid36",.5],["midpct",.5]]},
   TP:{from:[["fg3a36",.5],["fg3pct",.5]]},
   MS:{from:[["fg3a36",.35],["mid36",.3],["usg",.35]],proxy:true},
@@ -263,18 +263,18 @@ const STYLE_MAP={
   LS:{from:[["defl36",.5],["con3_36",.5]],proxy:true},
   ST:{from:[["stl36",1]]},
   BL:{from:[["blk36",.7],["con2_36",.3]],league:true},
-  RB:{from:[["orebpct",.5],["drebpct",.5]]},
-  STR:{from:[["weight",.5],["fta36",.25],["ra36",.25]],proxy:true,league:true},
+  RB:{from:[["orebpct",.5],["drebpct",.5]],league:true},
+  STR:{from:[["weight",.25],["bulk",.35],["fta36",.2],["ra36",.2]],proxy:true,league:true},
   STA:{from:[["mpg",1]]}};
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
   post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes",
-  con2_36:"contested twos",weight:"listed weight",close36:"shots near the rim",closepct:"accuracy near the rim"};
+  con2_36:"contested twos",weight:"listed weight",bulk:"weight for height",close36:"shots near the rim",closepct:"accuracy near the rim"};
 // A player's style stats by name, with derived fields: weight, and shots near the rim (restricted area and the rest of
 // the paint together, since Close Shot covers both).
 function styleStats(r){
-  const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];
+  const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];s.bulk=Math.round(7030*r[5]/(r[4]*r[4]))/10;
   s.close36=s.ra36+s.paint36;s.closepct=s.close36?(s.ra36*s.rapct+s.paint36*s.paintpct)/s.close36:0;
   return s;
 }
@@ -318,10 +318,11 @@ function blendStyles(mix){
 const STYLE_FIT={share:0.9,least:40,strong:0.75,elite:0.9,low:0.6,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
 const styleLevel=s=>STYLE_FIT.low+(1-STYLE_FIT.low)*Math.min(1,(s-STYLE_FIT.strong)/(STYLE_FIT.elite-STYLE_FIT.strong));
 // base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
-function styleTargets(scores,caps,pos,base={}){
+// fixed = targets that must stay (the main player's, when fitting mixed-in players' strengths around them).
+function styleTargets(scores,caps,pos,base={},fixed={}){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
   const strong=Object.entries(scores).filter(([,s])=>s>=STYLE_FIT.strong);
-  const make=(p,l=1)=>Object.fromEntries(strong.map(([k,s])=>[k,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p))]));
+  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p)));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
@@ -330,6 +331,20 @@ function styleTargets(scores,caps,pos,base={}){
   // A target at or under the baseline adds nothing: the baseline keeps that attribute anyway.
   const floors=Object.fromEntries(Object.entries(t).filter(([k,n])=>n>=STYLE_FIT.least&&n>(base[k]??0)));
   return {floors,targets:t,power:p,scale,cost:cost(t),budget};
+}
+
+// Targets for a mix of players, main player first: the highest-weighted player's own style is fitted alone, then the
+// other players' strengths are fitted in the room that is left, so mixing someone in never lowers the main player's
+// targets. mix = [[scores, weight], ...]. Returns styleTargets' result plus scores (the blend), main and added
+// (attributes the other players raise).
+function mixTargets(mix,caps,pos,base={}){
+  const scores=blendStyles(mix);if(!scores)return null;
+  const live=mix.filter(([,w])=>w>0),main=live.reduce((a,b)=>b[1]>a[1]?b:a)[0];
+  const added=Object.keys(scores).filter(k=>scores[k]>main[k]&&scores[k]>=STYLE_FIT.strong);
+  const first=styleTargets(main,caps,pos,base);
+  if(!added.length)return {...first,scores,main,added};
+  const t=styleTargets(Object.fromEntries(added.map(k=>[k,scores[k]])),caps,pos,base,first.targets);
+  return {...t,mainPower:first.power,mainScale:first.scale,scores,main,added};
 }
 
 // ---- Movement baseline ----

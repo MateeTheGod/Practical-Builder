@@ -383,6 +383,12 @@ async function main() {
       assert.equal(v.matched.hitsLeft, 0); assert.match(v.edited, /then edited/); assert.match(v.none, /No current NBA player/);
       assert.match(v.source, /players, 20\d\d-\d\d season/); assert.match(v.about, /A guess from NBA stats/); });
 
+    await step('a player outside the game size range gets a one-line note with a Why link', `
+      click('#tab-calc'); const tall = PLAYERS.players.reduce((a, r) => r[4] > a[4] ? r : a)[0];
+      usePlayer(findPlayers(tall, 1)[0]); const line = $('#playerMatch .padj')?.textContent || '';
+      click('#playerWhy'); return { line, open: $('#playerAbout').open };`,
+    v => { assert.match(v.line, /Changed to fit the game: height/); assert.ok(v.open); });
+
     await step('picking a player fits badge goals to the new caps, with an undo', `
       click('#tab-calc');
       // Goals never saved are the page's examples: a player pick clears them without a note.
