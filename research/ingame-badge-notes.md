@@ -103,6 +103,25 @@ On the same build, Moving Shot could not be lowered below **51** (cap 71) while 
 
 On that build the player could not afford Strength 92 → 95 until other ratings were lowered. This is consistent with the reported rule that each step from 90 upward costs 3, but it does not verify it.
 
+## Points Needed to Max (2026-12-08)
+
+The badge panel on the Player Upgrade screen shows "Points Needed to Max". It is **not** a badge count. The per-category numbers are the badge counts, and **Other** read 30 on every build and rating set tried, even with no badges at all. The figure behaves like a badge score: each badge's tier adds a fixed amount, and the total is rounded down.
+
+All readings below are on PF 6'11, 7'4, 235 lb, Shooting anomaly, Normal (Kevin Durant's match). On every reading, the game's badge icons showed exactly the badges and tiers the page predicts.
+
+| Ratings (others 25) | Badges (page tiers, confirmed by icon colour) | Figure |
+|---|---|---|
+| all 25 | none | 0 |
+| Free Throw 79 / 84 / 89 / 96 / 99 | Whistle Wizard Bronze / Silver / Gold / Diamond / Amethyst | 0 / 1 / 3 / 6 / 9 |
+| Free Throw 79, Rebound 99 | + Rebound Chaser Amethyst | 9 |
+| Free Throw 99, Rebound 99 | two Amethysts | 18 |
+| + Pass Accuracy 88 | + Dimer Diamond, Dish Out Gold, Quick Pass Diamond | 33 |
+| the user's 98/99 Durant build (Close Shot 73, Driving Layup 81, Driving Dunk 55, Standing Dunk 45, Mid-Range 89, Three 88, Moving 83, Free Throw 99, Pass 88, Handle 64, Post Control 78, Interior 46, Perimeter 87, Lateral 68, Steal 45, Block 44, Rebound 25, Stamina 85, Speed 80, Acceleration 77, Strength 71, Vertical 35) | 30 badges: 3 Bronze, 7 Silver, 13 Gold, 6 Diamond, 1 Amethyst | 106 |
+
+From that build, ratings were lowered one at a time: Free Throw 44, Pass 25, Mid-Range 58 and Three 28 → 44; Close Shot 31 → 40; Driving Layup 25 → 33; Ball Handle 25 → 31; Post Control 25 → 25; Perimeter 25 → 7; Lateral 25 → 7; Strength 25 → 5 (Iron Screens Silver); Speed 47 → 0 (Fast Breaker Silver, Hustler Gold).
+
+A single value per tier, summed and rounded down, fits all 18 readings. The fitted ranges are Bronze 0–0.85, Silver 1.70–1.95, Gold 3.50–3.70, Diamond 6.00–6.20 and Amethyst 9.00–9.20 (`floor`; plain rounding fits none). A single tier's value can't be read directly, because the game shows the rounded total: a Silver alone shows 1 while two Silvers and a Gold show 7. Values from one tier sum (0, 1, 3, 6, 9) give 91 for the Durant build, not 106. The page doesn't show this figure.
+
 ## In-game badge descriptions
 
 Effect text paraphrased from the game's badge descriptions on 2026-11-22. A filename is the source screenshot (kept locally, not in this repository); *user-reported* means the effect was described by the player without a screenshot.
