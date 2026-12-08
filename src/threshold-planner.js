@@ -144,6 +144,7 @@ const ThresholdPlanner = (() => {
       meter: line ? meterReading(ratings, line) : null, meterLimit: line ? line.maxCost : null };
   }
 
+  const PREFER_MIN = 0.4;
   function maximize(input) {
     const line = input.meter || meterFor(input.caps, input.position);
     const budget = input.budget ?? line?.maxCost;
@@ -155,14 +156,21 @@ const ThresholdPlanner = (() => {
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
-    // prefer = {attr: 0..1} (a playing style's scores): extra tiers count more for badges built on preferred ratings,
-    // weight 0.5 + the best score among the ratings a badge uses (0.5 for unscored ratings). Without prefer, all count 1.
+    // prefer = {attr: 0..1} (a playing style's scores): extra tiers count more for badges built on preferred ratings.
+    // A tier's fit is its best alternative rule, a rule's is its least preferred rating (0.5 for unscored ones), and a
+    // badge's is its least fitting tier, so a badge needing a weak rating counts little even when it also uses a strong
+    // one. Weight 0.25 + fit, or 0 under PREFER_MIN: extra tiers that need a rating the style is weak at are not chased
+    // (goals still are). Without prefer, all count 1.
     const prefer = input.prefer;
     const weightOf = b => {
       if (!prefer) return 1;
-      const used = new Set();
-      for (const rules of b.tiers) for (const rule of rules) for (const option of alternatives(rule, dunkMode)) for (const k of Object.keys(option)) used.add(k);
-      return 0.5 + Math.max(0, ...[...used].map(k => prefer[k] ?? 0.5));
+      const pref = k => prefer[k] ?? 0.5;
+      let fit = 1;
+      for (const rules of b.tiers) {
+        const ruleFit = rule => Math.max(...alternatives(rule, dunkMode).map(option => Math.min(...Object.keys(option).map(pref))));
+        fit = Math.min(fit, Math.max(...rules.map(ruleFit)));
+      }
+      return fit < PREFER_MIN ? 0 : 0.25 + fit;
     };
     const weights = new Map(badges.map(b => [b, weightOf(b)]));
     const rankScore = v => badges.reduce((sum, b) => sum + weights.get(b) * tier(v, b), 0);
@@ -177,6 +185,7 @@ const ThresholdPlanner = (() => {
     for (let round = 0; round < 120 && beam.length; round++) {
       const next = new Map();
       for (const current of beam) for (const badge of badges) {
+        if (!weights.get(badge)) continue;
         const t = tier(current.v, badge);
         if (t === badge.tiers.length) continue;
         for (const rule of badge.tiers[t]) for (const option of alternatives(rule, dunkMode)) {

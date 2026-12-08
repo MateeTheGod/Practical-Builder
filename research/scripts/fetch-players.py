@@ -24,8 +24,9 @@ field is then stored as a percentile within its own season (against players with
 is judged against 2015's league, not today's three-point volume; hustle fields are null before 2016-17.
 
 Output: one row per player, [name, team, listed position, combine position or "", height in inches,
-weight in lb, wingspan minus combine height (inches, 1 decimal) or null, pts, reb, ast, style], where style is
-null or [season, then the STYLE fields in order, each a 0..1 percentile within that season or null]. Combine wingspan is
+weight in lb, wingspan minus combine height (inches, 1 decimal) or null, pts, reb, ast, style, primePts], where style is
+null or [season, then the STYLE fields in order, each a 0..1 percentile within that season or null] and primePts is the
+prime season's points per game (null without one). Combine wingspan is
 kept as an offset from the combine height, because players grow after the combine and listed heights are
 measured without shoes like the combine's."""
 import datetime, json, pathlib, subprocess, sys, time, urllib.parse
@@ -216,6 +217,10 @@ def main():
         best = prime(pid)
         return [best[0]] + best[4] if best else None
 
+    def peak(pid):
+        best = prime(pid)
+        return round(best[3][0], 1) if best else None
+
     players = []
     for p in index:
         if not p["HEIGHT"] or not p["WEIGHT"] or not p["TEAM_ABBREVIATION"]:
@@ -225,7 +230,7 @@ def main():
             f"{p['PLAYER_FIRST_NAME']} {p['PLAYER_LAST_NAME']}".strip(), p["TEAM_ABBREVIATION"], p["POSITION"] or "",
             (c["POSITION"] or "") if c else "", inches(p["HEIGHT"]), int(p["WEIGHT"]),
             round(c["WINGSPAN"] - c["HEIGHT_WO_SHOES"], 1) if c else None,
-            p["PTS"], p["REB"], p["AST"], style(p["PERSON_ID"])])
+            p["PTS"], p["REB"], p["AST"], style(p["PERSON_ID"]), peak(p["PERSON_ID"])])
     # Current = on a team now; the current index also lists recently retired players without one.
     names, ids = {r[0] for r in players}, {p["PERSON_ID"] for p in index if p["HEIGHT"] and p["WEIGHT"] and p["TEAM_ABBREVIATION"]}
     past = get("playerindex", LeagueID="00", Season=season, SeasonType="Regular Season", Historical=1, TeamID=0,
@@ -243,14 +248,14 @@ def main():
         pts, reb, ast = best[3]
         stars.append([name, "Retired", p["POSITION"] or "", (c["POSITION"] or "") if c else "", inches(p["HEIGHT"]),
                       int(p["WEIGHT"]), round(c["WINGSPAN"] - c["HEIGHT_WO_SHOES"], 1) if c else None,
-                      round(pts, 1), round(reb, 1), round(ast, 1), [best[0]] + best[4]])
+                      round(pts, 1), round(reb, 1), round(ast, 1), [best[0]] + best[4], round(pts, 1)])
     print(f"past stars: {len(stars)}: " + ", ".join(f"{r[0]} {r[10][0]}" for r in sorted(stars)), file=sys.stderr)
     players += stars
     players.sort(key=lambda r: r[0])
     measured = sum(r[6] is not None for r in players)
     styled = sum(r[10] is not None for r in players)
     data = {"season": season, "fetched": today.isoformat(), "source": "stats.nba.com player index, draft combine and league dashboards",
-            "fields": ["name", "team", "pos", "combinePos", "height", "weight", "wingOffset", "pts", "reb", "ast", "style"],
+            "fields": ["name", "team", "pos", "combinePos", "height", "weight", "wingOffset", "pts", "reb", "ast", "style", "primePts"],
             "styleFields": ["season"] + STYLE, "styleSeasons": [seasons[0], season],
             "players": players}
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace('],[', '],\n[') + "\n",
