@@ -276,11 +276,10 @@ const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-po
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
   post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes",
   con2_36:"contested twos",weight:"listed weight",bulk:"weight for height",fb36:"fast-break points",close36:"shots near the rim",closepct:"accuracy near the rim"};
-// A player's style stats by name, with derived fields: weight, and shots near the rim (restricted area and the rest of
-// the paint together, since Close Shot covers both).
+// A player's style stats by name: each a percentile within the player's prime season (null where that season has no
+// such stat, e.g. hustle stats before 2016-17), plus listed weight and weight for height (BMI), which are today's.
 function styleStats(r){
   const s=Object.fromEntries(PLAYERS.styleFields.map((f,i)=>[f,r[10][i]]));s.weight=r[5];s.bulk=Math.round(7030*r[5]/(r[4]*r[4]))/10;
-  s.close36=s.ra36+s.paint36;s.closepct=s.close36?(s.ra36*s.rapct+s.paint36*s.paintpct)/s.close36:0;
   return s;
 }
 // Players with style stats, each with its matched game position; per position, every field's values sorted.
@@ -290,18 +289,20 @@ function styleData(){
   const by={},all=[];
   for(const r of PLAYERS.players){if(!r[10])continue;const p=playerRow(r),pos=matchPlayer(p).build.pos,s=styleStats(r);
     (by[pos]=by[pos]||[]).push(s);all.push(s);}
-  const F=Object.keys(all[0]).filter(f=>f!=="season"),sort=rows=>Object.fromEntries(F.map(f=>[f,rows.map(x=>x[f]).sort((a,b)=>a-b)]));
+  const F=Object.keys(all[0]).filter(f=>f!=="season"),sort=rows=>Object.fromEntries(F.map(f=>[f,rows.map(x=>x[f]).filter(x=>x!==null).sort((a,b)=>a-b)]));
   const sorted=Object.fromEntries(Object.entries(by).map(([pos,rows])=>[pos,sort(rows)]));
   return styleGroups={fields:F,sorted,league:sort(all),count:Object.fromEntries(Object.entries(by).map(([k,v])=>[k,v.length]))};
 }
 // Share of the position's players below x, counting ties as half.
 function percentile(list,x){let lo=0,hi=0;for(const y of list){if(y<x)lo++;else if(y===x)hi++;}return (lo+hi/2)/list.length;}
-// {attr: score 0..1} for one player, or null without style stats. pos defaults to the player's matched position.
+// {attr: score 0..1, or null when the player's season has no stat for it} for one player, or null without style stats. pos defaults to the player's matched position.
 function playerStyle(p,pos){
   const r=PLAYERS.players.find(x=>x[0]===p.name);if(!r||!r[10])return null;
   const D=styleData(),g=D.sorted[pos||matchPlayer(p).build.pos];if(!g)return null;
   const s=styleStats(r),out={};
-  for(const [k,{from,league}] of Object.entries(STYLE_MAP))out[k]=from.reduce((sum,[f,w])=>sum+w*percentile((league?D.league:g)[f],s[f]),0);
+  // Fields missing in the season drop out and the rest are reweighted; an attribute with none left scores null.
+  for(const [k,{from,league}] of Object.entries(STYLE_MAP)){const have=from.filter(([f])=>s[f]!==null),w=have.reduce((t,[,x])=>t+x,0);
+    out[k]=w?have.reduce((sum,[f,x])=>sum+x*percentile((league?D.league:g)[f],s[f]),0)/w:null;}
   return out;
 }
 // Blend several players by strengths, not by averaging, so adding a defender doesn't water down a shooter's shooting:
@@ -313,7 +314,7 @@ function blendStyles(mix){
   mix=mix.filter(([,w])=>w>0);if(!mix.length)return null;
   const top=Math.max(...mix.map(([,w])=>w)),{strong,drop}=STYLE_FIT;
   const lower=(s,r)=>r===1?s:s>=strong?strong+(s-strong)*r:s-drop*(1-r);
-  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,Math.max(...mix.map(([sc,w])=>lower(sc[k],w/top)))]));
+  return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>{const v=mix.filter(([sc])=>sc[k]!==null).map(([sc,w])=>lower(sc[k],w/top));return [k,v.length?Math.max(...v):null];}));
 }
 // Rating minimums for a style on a build. Strengths (score ≥ `strong`) come first: a strength's level g runs from `low`
 // at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised from 1 until the linked targets
@@ -329,7 +330,10 @@ const midLevel=s=>STYLE_FIT.midLow+(STYLE_FIT.low-STYLE_FIT.midLow)*(s-STYLE_FIT
 function styleTargets(scores,caps,pos,base={},fixed={},middle=false){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor((middle?STYLE_FIT.midShare:STYLE_FIT.share)*meter.maxCost);
   const strong=Object.entries(scores).filter(([k,s])=>middle?s>=STYLE_FIT.mid&&s<STYLE_FIT.strong&&fixed[k]===undefined:s>=STYLE_FIT.strong),level=middle?midLevel:styleLevel;
-  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.round(25+l*(caps[k]-25)*Math.pow(level(s),p)));return t;};
+  // A target can't pull a linked rating past its cap (Driving Dunk 20 over Vertical's cap, say), so it stops there.
+  const reach=Object.fromEntries(MODEL.attrs.map(k=>[k,caps[k]]));
+  for(let i=0;i<3;i++)for(const [src,tgt,gap] of P.LINKS)reach[src]=Math.min(reach[src],reach[tgt]+gap);
+  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.min(reach[k],Math.round(25+l*(caps[k]-25)*Math.pow(level(s),p))));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
