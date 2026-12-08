@@ -117,6 +117,8 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 #capStatus{margin:0 0 10px}
 .phits{display:grid;gap:4px}
 .phits:empty{display:none}
+.psuggest{max-height:320px;overflow-y:auto;padding-right:4px}
+.phead{margin:6px 0 2px}
 .phit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;text-align:left;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
 .phit:hover{border-color:var(--accent)}
 .phit small{color:var(--muted);font-size:12px;white-space:nowrap}
@@ -4351,14 +4353,25 @@ let matched=null;
 const pSearch=document.getElementById("playerSearch"),pHits=document.getElementById("playerHits");
 document.getElementById("playerSource").textContent=`${num(PLAYERS.players.length)} players, ${PLAYERS.season} season. Size from NBA.com, wingspan from the draft combine. A starting point, not how the game rates them.`;
 const pLine=p=>`${p.team} · ${p.combinePos||p.pos} · ${ft(p.H)}, ${p.W} lb${p.wing===null?"":` · wingspan ${p.wing>=0?"+":""}${p.wing}"`}`;
+// An empty search suggests players to start from: today's top scorers, then the past stars, by points per game
+// (a past star's are from their prime season). The list scrolls, and closes on Escape or a click elsewhere.
+const SUGGEST_NOW=25;
+function playerSuggestions(){
+  const all=PLAYERS.players.map(playerRow),by=(a,b)=>b.pts-a.pts;
+  return [["Top scorers now",all.filter(p=>p.team!=="Retired").sort(by).slice(0,SUGGEST_NOW)],["Past stars",all.filter(p=>p.team==="Retired").sort(by)]];
+}
 function renderPlayerHits(){
-  const hits=findPlayers(pSearch.value);
-  pHits.innerHTML=hits.map((p,i)=>`<button class="phit" role="listitem" data-i="${i}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")
-    +(pSearch.value.trim()&&!hits.length?`<span class="status">No current NBA player matches.</span>`:"");
+  const q=pSearch.value.trim(),groups=q?[[null,findPlayers(q)]]:playerSuggestions(),hits=groups.flatMap(([,g])=>g);let i=0;
+  pHits.classList.toggle("psuggest",!q);
+  pHits.innerHTML=groups.map(([head,g])=>(head?`<div class="label phead">${head}</div>`:"")+g.map(p=>`<button class="phit" role="listitem" data-i="${i++}"><span>${esc(p.name)}</span><small>${esc(pLine(p))}</small></button>`).join("")).join("")
+    +(q&&!hits.length?`<span class="status">No NBA player matches.</span>`:"");
   pHits.onclick=e=>{const b=e.target.closest(".phit");if(b)usePlayer(hits[+b.dataset.i]);};
 }
 pSearch.oninput=renderPlayerHits;
-pSearch.onkeydown=e=>{if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+pSearch.onfocus=()=>{if(!pSearch.value.trim())renderPlayerHits();};
+pSearch.onclick=pSearch.onfocus;
+pSearch.onkeydown=e=>{if(e.key==="Escape"){pHits.innerHTML="";return;}if(e.key==="Enter"){const h=findPlayers(pSearch.value,1);if(h.length)usePlayer(h[0]);}};
+document.addEventListener("click",e=>{if(!pSearch.value.trim()&&e.target!==pSearch&&!pHits.contains(e.target))pHits.innerHTML="";});
 function usePlayer(p,pos){
   // "Try as" another position fits the goals from the same earlier list, so tiers lowered for one position can come back.
   const m=matchPlayer(p,pos),goals=pos&&matched?.p===p?matched.goals:null;matched={p,...m,goals};build={...m.build};
