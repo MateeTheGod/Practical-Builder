@@ -235,8 +235,13 @@ for (const r of PLAYERS.players) {
   // Only strengths get a minimum; an elite trait reaches the cap whenever the style was not squeezed (power 1, scale 1).
   for (const k of Object.keys(t.targets)) assert.ok(sc[k] >= STYLE_FIT.strong, `${p.name} ${k}: not a strength`);
   if (t.power === 1 && t.scale === 1) for (const [k, n] of Object.entries(t.targets)) if (sc[k] >= STYLE_FIT.elite) assert.equal(n, caps[k], `${p.name} ${k}: elite should reach the cap`);
+  // Middling traits come after the strengths and never lower them; the full set still fits and solves.
+  const full = mixTargets([[sc, 100]], caps, m.build.pos, base);
+  for (const [k, n] of Object.entries(t.targets)) assert.equal(full.targets[k], n, `${p.name} ${k}: middling pass changed a strength`);
+  for (const k of full.middling) assert.ok(sc[k] >= STYLE_FIT.mid && sc[k] < STYLE_FIT.strong, `${p.name} ${k}: middling`);
+  assert.ok(full.cost <= full.budget, `${p.name}: style with middling traits must fit the meter`);
   const meter = TP.meterFor(res.v, m.build.pos);
-  const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: { ...base, ...t.floors }, meter, budget: meter.maxCost, position: m.build.pos });
+  const plan = TP.solve({ attrs: Array.from(MODEL.attrs), caps, badges: BADGES, floors: { ...base, ...full.floors }, meter, budget: meter.maxCost, position: m.build.pos });
   assert.ok(plan.ok, `${p.name}: the Optimizer should accept the style minimums: ${JSON.stringify(plan.errors)}`);
 }
 assert.ok(styled > 300, 'most players should have style stats');
@@ -252,13 +257,14 @@ for (const w of [5, 50, 95]) for (const k of styleKeys) {
   if (s >= strong) assert.ok(blendStyles([[two[0], 100], [two[1], w]])[k] >= strong, `a mixed-in strength stays a strength at weight ${w}`);
 }
 assert.equal(blendStyles([[two[0], 0]]), null);
-// Mixing someone in never lowers the main player's targets, and the mix still fits the meter.
+// Mixing someone in never lowers the main player's strength targets (middling ones may give way), and the mix still
+// fits the meter.
 const styledRows = PLAYERS.players.filter(r => r[10]);
 for (let i = 0; i < styledRows.length; i += 37) {
   const a = playerRow(styledRows[i]), b = playerRow(styledRows[(i * 7 + 11) % styledRows.length]);
   const m = matchPlayer(a), res = compute(m.build), caps = { ...res.v };
   for (const [k, x] of Object.entries(res.alt)) caps[k] = Math.min(caps[k], x);
-  const base = baseFloors(caps), alone = mixTargets([[playerStyle(a), 100]], caps, m.build.pos, base);
+  const base = baseFloors(caps), alone = styleTargets(playerStyle(a), caps, m.build.pos, base);
   for (const w of [30, 100]) {
     const both = mixTargets([[playerStyle(a), 100], [playerStyle(b), w]], caps, m.build.pos, base);
     assert.ok(both.cost <= both.budget, `${a.name} + ${b.name}: fits the meter`);

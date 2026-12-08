@@ -242,10 +242,12 @@ function findPlayers(q,limit=8){
 // ---- NBA player style ----
 // A hand-made guess, not fitted to the game: each attribute is scored from public NBA stats (src/players.json, "style"),
 // as the weighted mean of the player's percentiles among players matched to the same game position (league = among all
-// styled players, where comparing within a position misleads: a forward's blocks, a center's rebounds, a guard's weight). Speed,
-// Acceleration and Vertical have no public stat that measures them, so they get no score.
-// proxy = the stats only hint at the attribute (no dunk tracking is public; deflections and contested shots stand in
-// for defense and lateral quickness; weight, weight for height, free throws drawn and rim attempts for Strength).
+// styled players, where comparing within a position misleads: a forward's blocks, a center's rebounds, a guard's weight
+// or post-ups). Every attribute is scored, but many only through hints.
+// proxy = the stats only hint at the attribute (no dunk or athletic testing is public; deflections and contested shots
+// stand in for defense and lateral quickness; weight, weight for height, free throws drawn and rim attempts for
+// Strength; fast-break points and drives for Speed and Acceleration; rim attempts, offensive rebounds and blocks for
+// Vertical).
 const STYLE_MAP={
   CS:{from:[["close36",.5],["closepct",.5]]},
   DL:{from:[["ra36",.5],["rapct",.25],["drive36",.25]]},
@@ -254,10 +256,10 @@ const STYLE_MAP={
   MR:{from:[["mid36",.5],["midpct",.5]]},
   TP:{from:[["fg3a36",.5],["fg3pct",.5]]},
   MS:{from:[["fg3a36",.35],["mid36",.3],["usg",.35]],proxy:true},
-  FT:{from:[["ftpct",.8],["fta36",.2]]},
+  FT:{from:[["ftpct",.8],["fta36",.2]],league:true},
   PA:{from:[["astpct",1]]},
   BH:{from:[["usg",.4],["astpct",.3],["drive36",.3]],proxy:true},
-  PC:{from:[["post36",.7],["paintpct",.3]]},
+  PC:{from:[["post36",.7],["paintpct",.3]],league:true},
   ID:{from:[["blk36",.35],["con2_36",.35],["drebpct",.3]],proxy:true,league:true},
   PD:{from:[["defl36",.4],["con3_36",.3],["stl36",.3]],proxy:true},
   LS:{from:[["defl36",.5],["con3_36",.5]],proxy:true},
@@ -265,12 +267,15 @@ const STYLE_MAP={
   BL:{from:[["blk36",.7],["con2_36",.3]],league:true},
   RB:{from:[["orebpct",.5],["drebpct",.5]],league:true},
   STR:{from:[["weight",.25],["bulk",.35],["fta36",.2],["ra36",.2]],proxy:true,league:true},
+  SP:{from:[["fb36",.5],["drive36",.5]],proxy:true},
+  AC:{from:[["drive36",.6],["fb36",.4]],proxy:true},
+  VE:{from:[["ra36",.4],["orebpct",.3],["blk36",.3]],proxy:true},
   STA:{from:[["mpg",1]]}};
 const STYLE_WORDS={mpg:"minutes per game",fg3a36:"3-point attempts",fg3pct:"3-point %",fta36:"free throw attempts",ftpct:"free throw %",
   astpct:"assist %",usg:"usage %",orebpct:"offensive rebound %",drebpct:"defensive rebound %",stl36:"steals",blk36:"blocks",
   ra36:"restricted-area shots",rapct:"restricted-area %",paint36:"paint shots",paintpct:"paint %",mid36:"mid-range shots",midpct:"mid-range %",
   post36:"post touches",drive36:"drives",defl36:"deflections",con3_36:"contested threes",
-  con2_36:"contested twos",weight:"listed weight",bulk:"weight for height",close36:"shots near the rim",closepct:"accuracy near the rim"};
+  con2_36:"contested twos",weight:"listed weight",bulk:"weight for height",fb36:"fast-break points",close36:"shots near the rim",closepct:"accuracy near the rim"};
 // A player's style stats by name, with derived fields: weight, and shots near the rim (restricted area and the rest of
 // the paint together, since Close Shot covers both).
 function styleStats(r){
@@ -310,19 +315,21 @@ function blendStyles(mix){
   const lower=(s,r)=>r===1?s:s>=strong?strong+(s-strong)*r:s-drop*(1-r);
   return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>[k,Math.max(...mix.map(([sc,w])=>lower(sc[k],w/top)))]));
 }
-// Rating minimums for a style on a build, for its strengths only (score ≥ `strong`; a middling trait gets no minimum).
-// A strength's level g runs from `low` at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised
-// from 1 until the linked targets cost at most `share` of the build's meter budget: elite traits stay at the cap while
-// lesser ones give way; if even p = 12 costs too much, all targets shrink toward 25. caps should be the lower of each
-// ±1 pair. targets has every strength; floors drops those under `least`.
-const STYLE_FIT={share:0.9,least:40,strong:0.75,elite:0.9,low:0.6,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
+// Rating minimums for a style on a build. Strengths (score ≥ `strong`) come first: a strength's level g runs from `low`
+// at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised from 1 until the linked targets
+// cost at most `share` of the build's meter budget: elite traits stay at the cap while lesser ones give way; if even
+// p = 12 costs too much, all targets shrink toward 25. Middling traits (score from `mid` to `strong`) come second
+// (middle = true), with levels from `midLow` to `low`, only in the room the strengths leave under `midShare`, so they
+// never cost a strength anything. caps should be the lower of each ±1 pair. floors drops targets under `least`.
+const STYLE_FIT={share:0.9,midShare:0.9,least:40,strong:0.75,elite:0.9,low:0.6,mid:0.55,midLow:0.35,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
 const styleLevel=s=>STYLE_FIT.low+(1-STYLE_FIT.low)*Math.min(1,(s-STYLE_FIT.strong)/(STYLE_FIT.elite-STYLE_FIT.strong));
+const midLevel=s=>STYLE_FIT.midLow+(STYLE_FIT.low-STYLE_FIT.midLow)*(s-STYLE_FIT.mid)/(STYLE_FIT.strong-STYLE_FIT.mid);
 // base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
 // fixed = targets that must stay (the main player's, when fitting mixed-in players' strengths around them).
-function styleTargets(scores,caps,pos,base={},fixed={}){
-  const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor(STYLE_FIT.share*meter.maxCost);
-  const strong=Object.entries(scores).filter(([,s])=>s>=STYLE_FIT.strong);
-  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.round(25+l*(caps[k]-25)*Math.pow(styleLevel(s),p)));return t;};
+function styleTargets(scores,caps,pos,base={},fixed={},middle=false){
+  const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor((middle?STYLE_FIT.midShare:STYLE_FIT.share)*meter.maxCost);
+  const strong=Object.entries(scores).filter(([k,s])=>middle?s>=STYLE_FIT.mid&&s<STYLE_FIT.strong&&fixed[k]===undefined:s>=STYLE_FIT.strong),level=middle?midLevel:styleLevel;
+  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.round(25+l*(caps[k]-25)*Math.pow(level(s),p)));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
   let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
@@ -333,18 +340,20 @@ function styleTargets(scores,caps,pos,base={},fixed={}){
   return {floors,targets:t,power:p,scale,cost:cost(t),budget};
 }
 
-// Targets for a mix of players, main player first: the highest-weighted player's own style is fitted alone, then the
-// other players' strengths are fitted in the room that is left, so mixing someone in never lowers the main player's
-// targets. mix = [[scores, weight], ...]. Returns styleTargets' result plus scores (the blend), main and added
-// (attributes the other players raise).
+// Targets for a mix of players (or one), main player first: the highest-weighted player's strengths are fitted alone,
+// then the other players' strengths in the room that is left, so mixing someone in never lowers the main player's
+// targets; last, the blend's middling traits in what is still left. mix = [[scores, weight], ...]. Returns the
+// strength pass's power, scale and budget, the final targets, floors and cost, plus scores (the blend), main, added
+// (attributes the other players raise) and middling (attributes with a middling minimum).
 function mixTargets(mix,caps,pos,base={}){
   const scores=blendStyles(mix);if(!scores)return null;
   const live=mix.filter(([,w])=>w>0),main=live.reduce((a,b)=>b[1]>a[1]?b:a)[0];
   const added=Object.keys(scores).filter(k=>scores[k]>main[k]&&scores[k]>=STYLE_FIT.strong);
   const first=styleTargets(main,caps,pos,base);
-  if(!added.length)return {...first,scores,main,added};
-  const t=styleTargets(Object.fromEntries(added.map(k=>[k,scores[k]])),caps,pos,base,first.targets);
-  return {...t,mainPower:first.power,mainScale:first.scale,scores,main,added};
+  const strong=added.length?styleTargets(Object.fromEntries(added.map(k=>[k,scores[k]])),caps,pos,base,first.targets):first;
+  const last=styleTargets(scores,caps,pos,base,strong.targets,true);
+  const middling=Object.keys(last.floors).filter(k=>strong.targets[k]===undefined);
+  return {...strong,targets:last.targets,floors:last.floors,cost:last.cost,mainPower:first.power,mainScale:first.scale,scores,main,added,middling};
 }
 
 // ---- Movement baseline ----
