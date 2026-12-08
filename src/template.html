@@ -132,7 +132,9 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .src{color:var(--muted);font-size:11px}
 .padj{margin-top:4px;font-size:12px}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
-.bopts{display:grid;gap:6px}
+.bopts{display:grid;gap:6px;margin-top:6px}
+.optbox summary{cursor:pointer;margin:4px 0 0}
+.optbox summary .status{text-transform:none;letter-spacing:0;font:12px var(--body)}
 .bopts .sorts{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
 .bopts .sorts button{font:inherit;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer}
 .bopts .sorts button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
@@ -213,7 +215,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <div class="label">Playing style</div>
           <div id="styleMix" class="smix"></div>
           <p class="status" id="styleEarly" style="margin:0;font-size:12px" hidden></p>
-          <div id="buildOpts" class="bopts" hidden></div>
+          <details id="buildOptsBox" class="optbox" hidden><summary class="label">Build options <span class="status" id="buildOptsN"></span></summary><div id="buildOpts" class="bopts"></div></details>
           <div class="row"><label for="styleSearch" class="status">Mix in another player's style</label>
             <input id="styleSearch" class="search" type="search" placeholder="Player name" autocomplete="off"></div>
           <div class="phits" id="styleHits" role="list"></div>
@@ -582,15 +584,19 @@ function renderStyleTraits(){
 // is the player's match, the player card keeps showing the player, with the change in the notes. The home stays while
 // the build is one of its rows, so the list holds still after Use; any other build becomes the new home.
 const OPT_TOP=4,OPT_SORTS=[["overall","Overall"],["fit","Style fit"],["badges","Badges"],["close","Closest"]];
-let optSort=store.get("opt-sort","overall",v=>OPT_SORTS.some(([k])=>k===v)?v:undefined),optAll=false,optHome=null,optPlayer=false,optRows=[],optRun=0;
+// The list is open unless the user closed it (saved as ppc-opt-open).
+let optOpen=store.get("opt-open",true,v=>typeof v==="boolean"?v:undefined),optSort=store.get("opt-sort","overall",v=>OPT_SORTS.some(([k])=>k===v)?v:undefined),optAll=false,optHome=null,optPlayer=false,optRows=[],optRun=0;
 const optCache=new Map(),bKey=b=>`${b.pos}${b.H}/${b.WS}/${b.W}${b.A}${b.B}`;
 const optBadges=r=>optCache.get(`${bKey(r.build)}|${JSON.stringify(styleMix)}|${planBase}`);
 function renderBuildOpts(sc){
-  const el=document.getElementById("buildOpts");
-  if(!sc){el.hidden=true;el.innerHTML="";return;}
+  const el=document.getElementById("buildOpts"),box=document.getElementById("buildOptsBox");
+  if(!sc){box.hidden=true;el.innerHTML="";return;}
   if(!optHome||!optRows.some(r=>sameBuild(r.build,build))){optHome={...build};optPlayer=!!matched&&sameBuild(matched.build,build);}
   const pos=matched&&matched.positions.includes(optHome.pos)?matched.positions:[optHome.pos];
-  optRows=buildOptions(sc,optHome,pos)||[];el.hidden=optRows.length<2;if(el.hidden){el.innerHTML="";return;}
+  optRows=buildOptions(sc,optHome,pos)||[];box.hidden=optRows.length<2;if(box.hidden){el.innerHTML="";return;}
+  document.getElementById("buildOptsN").textContent=`· ${optRows.length-1} nearby build${optRows.length===2?"":"s"} to compare`;
+  // Closed, the list waits: nothing is drawn or counted until it opens.
+  if(!box.open){optRun++;return;}
   drawBuildOpts();
   const run=++optRun,mix=styleOf(styleMix),todo=optRows.filter(r=>!optBadges(r));
   const step=()=>{if(run!==optRun||!todo.length)return;const r=todo.shift();
@@ -606,8 +612,7 @@ function drawBuildOpts(){
   const what=r=>{const b=r.build,m=r.moves;if(r===home)return `${optPlayer?`${matched.p.name}'s build`:"Starting build"}: ${b.pos} ${ft(b.H)}, ${ft(b.WS)} wingspan, ${b.A==="None"?"no anomaly":an(b.A)}`;
     return [m.pos&&POSN[b.pos],m.A&&(b.A==="None"?"no anomaly":`${an(b.A)} anomaly`),m.H&&`${ft(b.H)} (${sign(m.H)}″)`,m.WS&&`${ft(b.WS)} wingspan (${sign(m.WS)}″)`].filter(Boolean).join(", ");};
   const pending=optRows.filter(r=>!optBadges(r)).length;
-  el.innerHTML=`<div class="label" style="margin:4px 0 0">Build options</div>
-    <div class="sorts" role="group" aria-label="Sort build options"><span class="status">Sort:</span>${OPT_SORTS.map(([k,t])=>`<button data-osort="${k}" aria-pressed="${k===optSort}">${t}</button>`).join("")}</div>`
+  el.innerHTML=`<div class="sorts" role="group" aria-label="Sort build options"><span class="status">Sort:</span>${OPT_SORTS.map(([k,t])=>`<button data-osort="${k}" aria-pressed="${k===optSort}">${t}</button>`).join("")}</div>`
     +shown.map(r=>{const cur=sameBuild(r.build,build),bd=optBadges(r),i=optRows.indexOf(r);
       const change=r===home?"":`${r.gains.length?`Gains ${list(r.gains)}`:"No strength gains"}${r.losses.length?`; lower ${list(r.losses)}`:""}`;
       return `<div class="bopt${cur?" cur":""}"><span>${esc(what(r))}</span>
@@ -618,6 +623,8 @@ function drawBuildOpts(){
         ${cur?`<span class="use status">Current</span>`:`<button class="btn ghost use" style="padding:3px 10px" data-ouse="${i}">Use</button>`}</div>`;}).join("")
     +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:"Badges: what a plan with this style reaches. Steps: inches moved, 2 for an anomaly, 4 for a position."}</span></div>`;
 }
+{const box=document.getElementById("buildOptsBox");box.open=optOpen;
+  box.addEventListener("toggle",()=>{if(box.open===optOpen)return;optOpen=box.open;store.set("opt-open",optOpen);if(optOpen)renderBuildOpts(styleMix.length?currentStyle():null);});}
 document.getElementById("buildOpts").addEventListener("click",e=>{
   const s=e.target.closest("[data-osort]"),u=e.target.closest("[data-ouse]"),all=e.target.closest("[data-oall]");
   if(s){optSort=s.dataset.osort;store.set("opt-sort",optSort);drawBuildOpts();}
