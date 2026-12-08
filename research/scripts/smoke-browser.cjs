@@ -401,17 +401,24 @@ async function main() {
       assert.equal(v.closed, 0); assert.ok(v.first.startsWith(v.names[0]) && v.second.startsWith(v.names[1]), v.first + ' / ' + v.second); assert.ok(v.back);
       assert.match(v.none, /first season with tracking stats/); assert.match(v.picked, /Retired/); assert.equal(v.left, 0); });
 
-    await step('a player pick takes the anomaly the style suits, and a better nearby build is one click away', `
+    await step('a player pick takes the anomaly the style suits, and build options compare nearby builds', `
       click('#tab-calc'); usePlayer(findPlayers('Kevin Durant', 1)[0]);
       const kd = { A: build.A, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };
-      // A player whose style suits a nearby build better still gets the suggestion; Use it applies it.
-      const row = PLAYERS.players.filter(r => r[10]).find(r => { usePlayer(playerRow(r)); return !$('#styleFit').hidden; });
-      const text = $('#styleFit').textContent, before = { ...build };
-      click('#styleFitUse');
-      return { kd, name: row && row[0], text, before, b: { ...build }, hidden: $('#styleFit').hidden, card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };`,
+      usePlayer(findPlayers('Dwyane Wade', 1)[0]);
+      const rows = () => $$('#buildOpts .bopt').map(x => ({ text: x.textContent, cur: x.classList.contains('cur') }));
+      const counted = async () => { for (let i = 0; i < 200 && /counting badges/i.test($('#buildOpts').textContent); i++) await new Promise(r => setTimeout(r, 50)); };
+      await counted(); const first = rows(), home = { ...build };
+      click('#buildOpts [data-osort=close]'); const close = rows();
+      click('#buildOpts [data-oall]'); const all = rows();
+      click('#buildOpts [data-ouse]'); const used = { ...build }; await counted(); const after = rows();
+      return { kd, first, close, all, home, used, after, saved: localStorage.getItem('ppc-opt-sort'), card: $('#playerMatch').textContent, notes: $('#playerAboutNow').textContent };`,
     v => { assert.equal(v.kd.A, 'Shoot'); assert.match(v.kd.card, /Shooting anomaly picked for the playing style/); assert.match(v.kd.notes, /Shooting anomaly picked/);
-      assert.ok(v.name, 'some player gets a build suggestion'); assert.match(v.text, /This style suits/); assert.notDeepEqual(v.b, v.before);
-      assert.ok(v.hidden); assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked to suit the playing style/); });
+      assert.ok(v.first.length >= 2 && v.first.length <= 4, String(v.first.length)); assert.ok(v.first.every(r => /\d+ badges, \d+ tiers/.test(r.text)), 'every row counts badges');
+      assert.equal(v.first.filter(r => r.cur).length, 1); assert.ok(v.first.some(r => /Dwyane Wade's build/.test(r.text) && r.cur));
+      assert.match(v.close[0].text, /Dwyane Wade's build/); assert.equal(v.saved, '"close"'); assert.ok(v.all.length > v.first.length);
+      assert.notDeepEqual(v.used, v.home); assert.equal(v.after.length, v.all.length, 'the list holds still after Use');
+      assert.ok(v.after.find(r => r.cur && !/Dwyane Wade's build/.test(r.text)), 'the used row is current');
+      assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked from the build options/); });
 
     await step('a player outside the game size range gets a one-line note with a Why link', `
       click('#tab-calc'); const tall = PLAYERS.players.reduce((a, r) => r[4] > a[4] ? r : a)[0];

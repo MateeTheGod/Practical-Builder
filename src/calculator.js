@@ -389,6 +389,47 @@ function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
   return gains.length?{build:best.b,gains,losses:delta.filter(([,n])=>n<0).sort((a,b)=>a[1]-b[1])}:null;
 }
 
+// Build options for a style: the home build (the player's match, or the build the user made) and nearby builds to
+// compare it with. For every position given (whose weight range takes the build's weight) and every anomaly: the
+// home size (height clamped to the position's range) and the size within ±FIT_BUILD.inches that suits the style
+// best (styleBuild's score: fit less FIT_BUILD.move per inch moved). Each row is {build, fit, gains, losses, moves,
+// dist}: fit = the caps' share of the way from 25 to 99 on the style's strengths and middling traits (0–100, weighted
+// as in styleBuild), gains/losses = cap changes from home ([[attr, change]], largest first; gains on strengths only),
+// moves = {H, WS, pos, A} changes from home, dist = inches moved + 2 for another anomaly + FIT_BUILD.pos for another
+// position. The home build comes first, then the rest by fit. Null when the style has no trait above FIT_BUILD.from.
+function buildOptions(scores,home,positions=[home.pos],inches=FIT_BUILD.inches){
+  const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
+  const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
+  const fitOf=v=>100*Object.entries(w).reduce((s,[k,x])=>s+x*(v[k]-25)/74,0)/total,hv=compute(home).v,seen=new Set(),rows=[];
+  const add=b=>{const key=`${b.pos}${b.H}/${b.WS}${b.A}`;if(seen.has(key))return;seen.add(key);
+    const v=compute(b).v,delta=MODEL.attrs.map(k=>[k,v[k]-hv[k]]),moves={H:b.H-home.H,WS:b.WS-home.WS,pos:b.pos!==home.pos,A:b.A!==home.A};
+    rows.push({build:b,fit:fitOf(v),gains:delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((x,y)=>y[1]-x[1]),losses:delta.filter(([,n])=>n<0).sort((x,y)=>x[1]-y[1]),
+      moves,dist:Math.abs(moves.H)+Math.abs(moves.WS)+(moves.A?2:0)+(moves.pos?FIT_BUILD.pos:0)});};
+  add(home);
+  for(const pos of new Set([home.pos,...positions])){const R=RANGE[pos],W=home.W;if(W<R.w[0]||W>R.w[1])continue;
+    const h0=Math.min(R.h[1],Math.max(R.h[0],home.H)),ws0=Math.min(h0+5,Math.max(h0,home.WS));
+    for(const A of ANOM_BY_POS[pos]){add({pos,H:h0,WS:ws0,W,A,B:home.B});
+      let best=null;
+      for(let H=Math.max(R.h[0],home.H-inches);H<=Math.min(R.h[1],home.H+inches);H++)
+        for(let WS=Math.max(H,home.WS-inches);WS<=Math.min(H+5,home.WS+inches);WS++){
+          const s=fitOf(compute({pos,H,WS,W,A,B:home.B}).v)-FIT_BUILD.move*100/74/total*(Math.abs(H-home.H)+Math.abs(WS-home.WS));
+          if(!best||s>best.s+1e-9)best={s,H,WS};}
+      if(best)add({pos,H:best.H,WS:best.WS,W,A,B:home.B});}}
+  return [rows[0],...rows.slice(1).sort((a,b)=>b.fit-a.fit)];
+}
+// What a style plan reaches on a build: the style's minimums (mixTargets) and the movement baseline (base = its value,
+// 0 = off) as floors, no badge goals, then ThresholdPlanner.maximize with the style's scores as `prefer`, as the Plan
+// tab does. mix = [[scores, weight], ...]. Returns {badges, tiers} (badges earned, tiers summed) or null.
+function styleBadges(build,mix,base=MOVEMENT.value){
+  const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);
+  const floorsBase=baseFloors(caps,{},{},base),t=mixTargets(mix,caps,build.pos,floorsBase);if(!t)return null;
+  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors:{...t.floors,...floorsBase},ceilings:{},dunkMode,
+    meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:blendStyles(mix)});
+  if(!plan.ok)return null;
+  const got=BADGES.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
+  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0)};
+}
+
 // A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,
 // same position and size, so the player's body is still copied. Players without style stats, or whose style no
 // anomaly suits clearly enough, keep None. The pick is added to the notes.

@@ -132,6 +132,16 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .src{color:var(--muted);font-size:11px}
 .padj{margin-top:4px;font-size:12px}
 .linkbtn{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}
+.bopts{display:grid;gap:6px}
+.bopts .sorts{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.bopts .sorts button{font:inherit;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer}
+.bopts .sorts button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+.bopt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.bopt.cur{border-color:var(--accent)}
+.bopt small{grid-column:1;color:var(--muted);font-size:12px}
+.bopt .use{grid-row:1/3;grid-column:2}
+.bopt .stats{grid-column:1;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px}
+.bopt .stats b{font-weight:600}
 .goalfit{margin-top:6px;padding:6px 10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 6px 6px 0;font-size:13px}
 #playerAbout{padding:12px 16px;font-size:13px;color:var(--muted)}
 #playerAbout summary{font:600 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -203,7 +213,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <div class="label">Playing style</div>
           <div id="styleMix" class="smix"></div>
           <p class="status" id="styleEarly" style="margin:0;font-size:12px" hidden></p>
-          <div id="styleFit" class="goalfit" hidden></div>
+          <div id="buildOpts" class="bopts" hidden></div>
           <div class="row"><label for="styleSearch" class="status">Mix in another player's style</label>
             <input id="styleSearch" class="search" type="search" placeholder="Player name" autocomplete="off"></div>
           <div class="phits" id="styleHits" role="list"></div>
@@ -4269,6 +4279,47 @@ function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
   return gains.length?{build:best.b,gains,losses:delta.filter(([,n])=>n<0).sort((a,b)=>a[1]-b[1])}:null;
 }
 
+// Build options for a style: the home build (the player's match, or the build the user made) and nearby builds to
+// compare it with. For every position given (whose weight range takes the build's weight) and every anomaly: the
+// home size (height clamped to the position's range) and the size within ±FIT_BUILD.inches that suits the style
+// best (styleBuild's score: fit less FIT_BUILD.move per inch moved). Each row is {build, fit, gains, losses, moves,
+// dist}: fit = the caps' share of the way from 25 to 99 on the style's strengths and middling traits (0–100, weighted
+// as in styleBuild), gains/losses = cap changes from home ([[attr, change]], largest first; gains on strengths only),
+// moves = {H, WS, pos, A} changes from home, dist = inches moved + 2 for another anomaly + FIT_BUILD.pos for another
+// position. The home build comes first, then the rest by fit. Null when the style has no trait above FIT_BUILD.from.
+function buildOptions(scores,home,positions=[home.pos],inches=FIT_BUILD.inches){
+  const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
+  const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
+  const fitOf=v=>100*Object.entries(w).reduce((s,[k,x])=>s+x*(v[k]-25)/74,0)/total,hv=compute(home).v,seen=new Set(),rows=[];
+  const add=b=>{const key=`${b.pos}${b.H}/${b.WS}${b.A}`;if(seen.has(key))return;seen.add(key);
+    const v=compute(b).v,delta=MODEL.attrs.map(k=>[k,v[k]-hv[k]]),moves={H:b.H-home.H,WS:b.WS-home.WS,pos:b.pos!==home.pos,A:b.A!==home.A};
+    rows.push({build:b,fit:fitOf(v),gains:delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((x,y)=>y[1]-x[1]),losses:delta.filter(([,n])=>n<0).sort((x,y)=>x[1]-y[1]),
+      moves,dist:Math.abs(moves.H)+Math.abs(moves.WS)+(moves.A?2:0)+(moves.pos?FIT_BUILD.pos:0)});};
+  add(home);
+  for(const pos of new Set([home.pos,...positions])){const R=RANGE[pos],W=home.W;if(W<R.w[0]||W>R.w[1])continue;
+    const h0=Math.min(R.h[1],Math.max(R.h[0],home.H)),ws0=Math.min(h0+5,Math.max(h0,home.WS));
+    for(const A of ANOM_BY_POS[pos]){add({pos,H:h0,WS:ws0,W,A,B:home.B});
+      let best=null;
+      for(let H=Math.max(R.h[0],home.H-inches);H<=Math.min(R.h[1],home.H+inches);H++)
+        for(let WS=Math.max(H,home.WS-inches);WS<=Math.min(H+5,home.WS+inches);WS++){
+          const s=fitOf(compute({pos,H,WS,W,A,B:home.B}).v)-FIT_BUILD.move*100/74/total*(Math.abs(H-home.H)+Math.abs(WS-home.WS));
+          if(!best||s>best.s+1e-9)best={s,H,WS};}
+      if(best)add({pos,H:best.H,WS:best.WS,W,A,B:home.B});}}
+  return [rows[0],...rows.slice(1).sort((a,b)=>b.fit-a.fit)];
+}
+// What a style plan reaches on a build: the style's minimums (mixTargets) and the movement baseline (base = its value,
+// 0 = off) as floors, no badge goals, then ThresholdPlanner.maximize with the style's scores as `prefer`, as the Plan
+// tab does. mix = [[scores, weight], ...]. Returns {badges, tiers} (badges earned, tiers summed) or null.
+function styleBadges(build,mix,base=MOVEMENT.value){
+  const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);
+  const floorsBase=baseFloors(caps,{},{},base),t=mixTargets(mix,caps,build.pos,floorsBase);if(!t)return null;
+  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors:{...t.floors,...floorsBase},ceilings:{},dunkMode,
+    meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:blendStyles(mix)});
+  if(!plan.ok)return null;
+  const got=BADGES.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
+  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0)};
+}
+
 // A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,
 // same position and size, so the player's body is still copied. Players without style stats, or whose style no
 // anomaly suits clearly enough, keep None. The pick is added to the notes.
@@ -4516,8 +4567,8 @@ function renderStyleTraits(){
   document.querySelectorAll("[data-share]").forEach(x=>{x.textContent=top?Math.round(100*styleMix[+x.dataset.share][1]/top)+"%":"–";});
   const sc=styleMix.length?currentStyle():null;document.getElementById("stylePlan").disabled=!sc;document.getElementById("styleHead").hidden=!sc;
   document.getElementById("styleGap").hidden=!sc;
-  if(!sc){el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
-  renderOpenPlan();renderStyleFit(sc);
+  if(!sc){renderBuildOpts(null);el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
+  renderOpenPlan();renderBuildOpts(sc);
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=mixTargets(styleOf(styleMix),caps,build.pos,base);
   document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Strengths get a minimum first; middling traits get a smaller one only from the meter left over, and weaker ones are left to the badges. ${planBase?`The plan also keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan).`:"The movement baseline is off in Plan."}`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
@@ -4529,19 +4580,57 @@ function renderStyleTraits(){
     const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap${mid?", a smaller one for a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}${from?`<small class="src"> · ${esc(from)}</small>`:""}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
-// A nearby build whose caps suit the style better (styleBuild): another anomaly, a little more or less height or
-// wingspan, or the player's other position. One click uses it; while the build is the player's match, the player card
-// keeps showing the player, with the change in the notes.
-function renderStyleFit(sc){
-  const el=document.getElementById("styleFit"),own=matched&&sameBuild(matched.build,build)?matched.positions:[build.pos],s=sc&&styleBuild(sc,build,own);
-  el.hidden=!s;if(!s){el.innerHTML="";return;}
-  const b=s.build,what=[b.pos!==build.pos&&POSN[b.pos],b.A!==build.A&&(b.A==="None"?"no anomaly":`the ${ANOM.find(([k])=>k===b.A)[1]} anomaly`),
-    b.H!==build.H&&`height ${ft(b.H)}`,b.WS!==build.WS&&`wingspan ${ft(b.WS)}`].filter(Boolean),list=a=>a.slice(0,4).map(([k,n])=>`${NAMES[k]} ${n>0?"+":"−"}${Math.abs(n)}`).join(", ");
-  el.innerHTML=`This style suits ${esc(what.join(", "))}: ${list(s.gains)}${s.losses.length?`; lower ${list(s.losses)}`:""}. <button class="btn ghost" style="padding:3px 10px" id="styleFitUse">Use it</button>`;
-  el.querySelector("#styleFitUse").onclick=()=>{
-    if(matched&&sameBuild(matched.build,build)){matched.build={...b};matched.notes=[...matched.notes,`${what.join(", ")} picked to suit the playing style`];}
-    build={...b};clampBuild();update();if(matched)fitGoals();};
+// Build options (buildOptions): the home build and nearby builds (other anomalies, a little more or less height or
+// wingspan, the player's other position), each with its style fit, the badges a style plan reaches there
+// (styleBadges, counted in the background a build at a time and cached) and what it changes. Sorts: overall (style
+// fit + ¼ per badge tier − ½ per step from home), style fit, badges, closest. Use switches to a row; while the build
+// is the player's match, the player card keeps showing the player, with the change in the notes. The home stays while
+// the build is one of its rows, so the list holds still after Use; any other build becomes the new home.
+const OPT_TOP=4,OPT_SORTS=[["overall","Overall"],["fit","Style fit"],["badges","Badges"],["close","Closest"]];
+let optSort=store.get("opt-sort","overall",v=>OPT_SORTS.some(([k])=>k===v)?v:undefined),optAll=false,optHome=null,optPlayer=false,optRows=[],optRun=0;
+const optCache=new Map(),bKey=b=>`${b.pos}${b.H}/${b.WS}/${b.W}${b.A}${b.B}`;
+const optBadges=r=>optCache.get(`${bKey(r.build)}|${JSON.stringify(styleMix)}|${planBase}`);
+function renderBuildOpts(sc){
+  const el=document.getElementById("buildOpts");
+  if(!sc){el.hidden=true;el.innerHTML="";return;}
+  if(!optHome||!optRows.some(r=>sameBuild(r.build,build))){optHome={...build};optPlayer=!!matched&&sameBuild(matched.build,build);}
+  const pos=matched&&matched.positions.includes(optHome.pos)?matched.positions:[optHome.pos];
+  optRows=buildOptions(sc,optHome,pos)||[];el.hidden=optRows.length<2;if(el.hidden){el.innerHTML="";return;}
+  drawBuildOpts();
+  const run=++optRun,mix=styleOf(styleMix),todo=optRows.filter(r=>!optBadges(r));
+  const step=()=>{if(run!==optRun||!todo.length)return;const r=todo.shift();
+    optCache.set(`${bKey(r.build)}|${JSON.stringify(styleMix)}|${planBase}`,styleBadges(r.build,mix,planBase)||{badges:0,tiers:0});drawBuildOpts();setTimeout(step,0);};
+  setTimeout(step,0);
 }
+function drawBuildOpts(){
+  const el=document.getElementById("buildOpts"),home=optRows[0],hb=optBadges(home),tiers=r=>optBadges(r)?.tiers??hb?.tiers??0;
+  const score={overall:r=>r.fit+tiers(r)/4-r.dist/2,fit:r=>r.fit,badges:r=>(optBadges(r)?.badges??-1)*1000+tiers(r),close:r=>-r.dist*1000+r.fit}[optSort];
+  const rows=[...optRows].sort((a,b)=>score(b)-score(a)),shown=optAll?rows:rows.slice(0,OPT_TOP);
+  if(!optAll&&!shown.some(r=>sameBuild(r.build,build))){const cur=rows.find(r=>sameBuild(r.build,build));if(cur)shown[shown.length-1]=cur;}
+  const an=A=>ANOM.find(([k])=>k===A)[1],sign=n=>n>0?`+${n}`:`−${-n}`,list=a=>a.slice(0,3).map(([k,n])=>`${NAMES[k]} ${sign(n)}`).join(", ");
+  const what=r=>{const b=r.build,m=r.moves;if(r===home)return `${optPlayer?`${matched.p.name}'s build`:"Starting build"}: ${b.pos} ${ft(b.H)}, ${ft(b.WS)} wingspan, ${b.A==="None"?"no anomaly":an(b.A)}`;
+    return [m.pos&&POSN[b.pos],m.A&&(b.A==="None"?"no anomaly":`${an(b.A)} anomaly`),m.H&&`${ft(b.H)} (${sign(m.H)}″)`,m.WS&&`${ft(b.WS)} wingspan (${sign(m.WS)}″)`].filter(Boolean).join(", ");};
+  const pending=optRows.filter(r=>!optBadges(r)).length;
+  el.innerHTML=`<div class="label" style="margin:4px 0 0">Build options</div>
+    <div class="sorts" role="group" aria-label="Sort build options"><span class="status">Sort:</span>${OPT_SORTS.map(([k,t])=>`<button data-osort="${k}" aria-pressed="${k===optSort}">${t}</button>`).join("")}</div>`
+    +shown.map(r=>{const cur=sameBuild(r.build,build),bd=optBadges(r),i=optRows.indexOf(r);
+      const change=r===home?"":`${r.gains.length?`Gains ${list(r.gains)}`:"No strength gains"}${r.losses.length?`; lower ${list(r.losses)}`:""}`;
+      return `<div class="bopt${cur?" cur":""}"><span>${esc(what(r))}</span>
+        <span class="stats"><span tabindex="0" data-tip="How high this build's caps are on the style's strengths (and a little on middling traits), from 0 (all 25) to 100 (all 99).">Style fit <b>${Math.round(r.fit)}</b></span>
+        <span tabindex="0" data-tip="Badges a plan with this style's minimums and the movement baseline reaches on this build, with no badge goals: what “Plan with these minimums” starts from.">${bd?`<b>${bd.badges}</b> badges, ${bd.tiers} tiers`:"counting badges…"}</span>
+        ${r===home?"":`<span>${r.dist} step${r.dist===1?"":"s"} away</span>`}</span>
+        ${change?`<small>${esc(change)}</small>`:""}
+        ${cur?`<span class="use status">Current</span>`:`<button class="btn ghost use" style="padding:3px 10px" data-ouse="${i}">Use</button>`}</div>`;}).join("")
+    +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:"Badges: what a plan with this style reaches. Steps: inches moved, 2 for an anomaly, 4 for a position."}</span></div>`;
+}
+document.getElementById("buildOpts").addEventListener("click",e=>{
+  const s=e.target.closest("[data-osort]"),u=e.target.closest("[data-ouse]"),all=e.target.closest("[data-oall]");
+  if(s){optSort=s.dataset.osort;store.set("opt-sort",optSort);drawBuildOpts();}
+  else if(all){optAll=!optAll;drawBuildOpts();}
+  else if(u){const r=optRows[+u.dataset.ouse];if(!r)return;const b=r.build;
+    if(matched&&sameBuild(matched.build,build)){matched.build={...b};matched.notes=[...matched.notes,`${b.pos} ${ft(b.H)}, ${ft(b.WS)} wingspan, ${ANOM.find(([k])=>k===b.A)[1]} anomaly picked from the build options`];}
+    build={...b};clampBuild();update();if(matched)fitGoals();}
+});
 document.getElementById("styleMore").onclick=()=>{styleAll=!styleAll;renderStyleTraits();};
 document.getElementById("styleMix").addEventListener("input",e=>{const i=e.target.dataset.sw;if(i===undefined)return;styleMix[+i][1]=+e.target.value;store.set("style",styleMix);renderStyleTraits();renderPlanStyle();});
 document.getElementById("styleMix").addEventListener("click",e=>{const i=e.target.dataset.sx;if(i===undefined)return;styleMix.splice(+i,1);store.set("style",styleMix);renderStyle();renderPlanStyle();});

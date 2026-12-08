@@ -255,6 +255,16 @@ for (const r of PLAYERS.players) {
     assert.ok(Math.abs(b.H - m.build.H) <= FIT_BUILD.inches && Math.abs(b.WS - m.build.WS) <= FIT_BUILD.inches && better.gains.length, `${p.name}: suggestion`);
     assert.equal(styleBuild(sc, b, m.positions)?.build.A ?? b.A, b.A, `${p.name}: the suggestion is stable`);
   }
+  // Build options: the match first, then distinct legal builds near it, same weight and body, the player's positions.
+  const opts = fixture.buildOptions(sc, m.build, m.positions) ?? [{ build: m.build, fit: 0, dist: 0 }], keys = new Set();
+  assert.deepEqual({ ...opts[0].build }, { ...m.build }, `${p.name}: options start at the match`);
+  assert.equal(opts[0].dist, 0);
+  for (const o of opts) {
+    const b = o.build, key = JSON.stringify(b);
+    assert.ok(!keys.has(key), `${p.name}: option ${key} twice`); keys.add(key);
+    assert.ok(legal(b) && b.W === m.build.W && b.B === m.build.B && (b.pos === m.build.pos || m.positions.includes(b.pos)), `${p.name}: option ${key}`);
+    assert.ok(o.fit >= 0 && o.fit <= 100 && o.dist >= 0, `${p.name}: option scores ${o.fit} ${o.dist}`);
+  }
 }
 assert.ok(styled > 300, 'most players should have style stats');
 // Player picks keep the matched size and position and take the anomaly the style suits, or None.
@@ -269,6 +279,14 @@ assert.equal(fixture.matchPlayerStyled(playerRow(PLAYERS.players.find(r => r[0] 
 const kd = playerRow(PLAYERS.players.find(r => r[0] === 'Kevin Durant')), kdm = matchPlayer(kd), kdFit = styleBuild(playerStyle(kd), kdm.build, kdm.positions);
 assert.equal(kdFit.build.A, 'Shoot');
 assert.ok(kdFit.gains.some(([k, n]) => k === 'TP' && n >= 8), JSON.stringify(kdFit.gains));
+// A style plan's badge count for a build option: Wade's style reaches badges on his match and on every option.
+{
+  const wade = playerRow(PLAYERS.players.find(r => r[0] === 'Dwyane Wade')), sc = playerStyle(wade), m = fixture.matchPlayerStyled(wade);
+  for (const o of fixture.buildOptions(sc, m.build, m.positions)) {
+    const got = fixture.styleBadges(o.build, [[sc, 100]]);
+    assert.ok(got && got.badges > 10 && got.tiers >= got.badges, `Wade option ${JSON.stringify(o.build)}: ${JSON.stringify(got)}`);
+  }
+}
 // With a style, extra tiers are not chased for badges that need a rating the style is weak at; goals still are.
 {
   const wade = playerRow(PLAYERS.players.find(r => r[0] === 'Dwyane Wade')), m = matchPlayer(wade), sc = playerStyle(wade), res = compute(m.build);
