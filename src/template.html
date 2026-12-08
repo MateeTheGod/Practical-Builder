@@ -488,7 +488,7 @@ const cleanStyle=m=>Array.isArray(m)?m.filter(x=>Array.isArray(x)&&PLAYERS.playe
 let styleMix=store.get("style",[],cleanStyle);
 const STYLE_MAX=4,styleRowOf=name=>playerRow(PLAYERS.players.find(r=>r[0]===name));
 const styleSeason=name=>PLAYERS.players.find(r=>r[0]===name)?.[10]?.[0]??"";
-document.getElementById("styleAbout").textContent=`A guess from NBA stats at each player's prime: of their seasons since ${PLAYERS.styleSeasons[0]}, the one with the best PIE (NBA.com's player impact estimate) among seasons of 1000+ minutes (or 500+; newer players use ${PLAYERS.styleSeasons[1]} if 200+). Each stat is first ranked against that season's league, so an older season isn't judged by today's three-point volume, then compared with players at the same position (blocks, interior defense, rebounding, post play and strength against the whole league). Strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum first, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows; middling traits (${Math.round(100*STYLE_FIT.mid)}–${Math.round(100*STYLE_FIT.strong)-1}) get a smaller one from the meter left over. Mixed players add their strengths instead of being averaged; a lower weight keeps them lower, and the top-weighted player's are fitted first. Dotted names are only hinted at: defense and Lateral Speed by deflections and contested shots, Strength by weight for height, free throws drawn and rim attempts, Speed and Acceleration by fast-break points and drives, Vertical by rim attempts, offensive rebounds and blocks. The plan's movement baseline keeps Speed, Acceleration and Stamina up too.`;
+document.getElementById("styleAbout").textContent=`A guess from NBA stats at each player's prime: of their seasons since ${PLAYERS.styleSeasons[0]}, the one with the best PIE (NBA.com's player impact estimate) among seasons of 1500+ minutes (or 1000+, or 500+; newer players use ${PLAYERS.styleSeasons[1]} if 200+). Each stat is first ranked against that season's league, so an older season isn't judged by today's three-point volume, then compared with players at the same position (blocks, interior defense, rebounding, post play and strength against the whole league). Strengths (a score of ${Math.round(100*STYLE_FIT.strong)} or more) get a minimum first, elite ones (${Math.round(100*STYLE_FIT.elite)}+) at the cap if the meter allows; middling traits (${Math.round(100*STYLE_FIT.mid)}–${Math.round(100*STYLE_FIT.strong)-1}) get a smaller one from the meter left over. Mixed players add their strengths instead of being averaged; a lower weight keeps them lower, and the top-weighted player's are fitted first. Dotted names are only hinted at: defense and Lateral Speed by deflections and contested shots, Strength by weight for height, free throws drawn and rim attempts, Speed and Acceleration by fast-break points and drives, Vertical by rim attempts, offensive rebounds and blocks. The plan's movement baseline keeps Speed, Acceleration and Stamina up too.`;
 const styleOf=mix=>mix.map(([n,w])=>[playerStyle(styleRowOf(n)),w]);
 function currentStyle(){return blendStyles(styleOf(styleMix));}
 // The player with the top weight: their style is fitted first.
@@ -873,6 +873,12 @@ function renderPlanResult(){
       item.textContent=error.type==="budget"?`These targets and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
       output.appendChild(item);
     }
+    // Goals above this build's caps or limits: one click lowers each to the highest tier it can reach (0 = remove).
+    const out=plan.errors.filter(e=>e.name&&picks[e.name]),reach=name=>{let t=picks[name]-1;
+      while(t>0&&!ThresholdPlanner.solve({attrs:MODEL.attrs,caps,badges:BADGES,targets:{[name]:t},floors:{},ceilings,dunkMode,budget:null}).ok)t--;return t;};
+    if(out.length){const next={...picks},words=out.map(e=>{const t=reach(e.name);if(t)next[e.name]=t;else delete next[e.name];return `${e.name} ${TIER[picks[e.name]]} → ${t?TIER[t]:"removed"}`;});
+      const p=document.createElement("p"),btn=document.createElement("button");btn.className="btn";btn.id="goalLower";
+      btn.textContent=`Lower to what this build reaches: ${words.join(", ")}`;btn.onclick=()=>setPicks(next);p.appendChild(btn);output.appendChild(p);}
     if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
     return;
   }
@@ -947,7 +953,8 @@ document.getElementById("planCeilings").addEventListener("click",event=>{
   const k=event.target.dataset.removeCeiling;if(!k)return;delete planCeilings[k];savePlan();renderPlanCeilings();renderPlanTargets();renderPlanResult();document.getElementById("planAddCeiling").focus();
 });
 // ---- share links ----
-// #b=PG.74.76.180.None.Normal&g=Dimer:2,Glove:1&min=FT:70&max=VE:30&tab=plan
+// #b=PG.74.76.180.None.Normal&g=Dimer:2,Glove:1&min=FT:70&max=VE:30&tab=plan, plus the NBA player the build started
+// from (p=name), the style mix (s=name:weight,...) and which minimums came from the planned style (ps=mix, sf=keys).
 // Opening one replaces the build, badge goals and rating limits it names (with Undo), then drops the hash.
 const pairs=o=>Object.entries(o).map(([k,n])=>k+":"+n).join(",");
 const unpairs=text=>Object.fromEntries(text.split(",").filter(Boolean).map(x=>{const i=x.lastIndexOf(":");return i<0?[x,NaN]:[x.slice(0,i),Number(x.slice(i+1))];}));
@@ -958,6 +965,9 @@ function shareLink(){
   const q=new URLSearchParams();
   q.set("b",[build.pos,build.H,build.WS,build.W,build.A,build.B].join("."));q.set("g",pairs(picks));
   q.set("min",pairs(validBounds(planFloors)));q.set("max",pairs(validBounds(planCeilings)));
+  if(matched)q.set("p",matched.p.name);
+  if(styleMix.length)q.set("s",pairs(Object.fromEntries(styleMix)));
+  if(planStyle){q.set("ps",pairs(Object.fromEntries(planStyle.mix)));q.set("sf",Object.keys(planStyle.floors).filter(k=>planFloors[k]!==undefined).join(","));}
   q.set("tab",TABS.find(t=>!document.getElementById("view-"+t).hidden)||"calc");
   return location.href.split("#")[0]+"#"+q.toString();
 }
@@ -966,22 +976,30 @@ function applyShare(){
   const q=new URLSearchParams(location.hash.slice(1));
   if(!["b","g","min","max"].some(k=>q.has(k)))return;
   history.replaceState(null,"",location.href.split("#")[0]);
-  const before={build:{...build},picks:{...picks},floors:{...planFloors},ceilings:{...planCeilings}},got=[];
-  if(q.has("b")){const [pos,H,WS,W,A,B]=q.get("b").split("."),b=cleanBuild({pos,H:+H,WS:+WS,W:+W,A,B});if(b){build=b;got.push("build");}}
-  if(q.has("g")){picks=cleanPicks(unpairs(q.get("g")))||{};got.push("badge goals");}
-  if(q.has("min")||q.has("max")){planFloors=validBounds(unpairs(q.get("min")||""));planCeilings=validBounds(unpairs(q.get("max")||""));got.push("rating limits");}
-  redrawAll();
-  const note=document.getElementById("shareNote");
-  note.querySelector("span").textContent=`Opened a shared link: ${profileText(build)}. It replaced your ${got.join(", ").replace(/, ([^,]*)$/," and $1")||"nothing (the link could not be read)"}.`;
-  note.hidden=false;document.getElementById("shareBox").hidden=true;
-  document.getElementById("shareUndo").onclick=()=>{build=before.build;picks=before.picks;planFloors=before.floors;planCeilings=before.ceilings;redrawAll();note.hidden=true;};
+  // Only what the visitor had saved themselves counts as replaced; a first visit replaces nothing.
+  const had=k=>{try{return localStorage.getItem("ppc-"+k)!==null;}catch(e){return false;}};
+  const before={build:{...build},picks:{...picks},floors:{...planFloors},ceilings:{...planCeilings},matched,styleMix:styleMix.map(x=>[...x]),planStyle},got=[];
+  if(q.has("b")){const [pos,H,WS,W,A,B]=q.get("b").split("."),b=cleanBuild({pos,H:+H,WS:+WS,W:+W,A,B});if(b){if(had("build"))got.push("build");build=b;}}
+  if(q.has("g")){if(had("picks")&&Object.keys(picks).length)got.push("badge goals");picks=cleanPicks(unpairs(q.get("g")))||{};}
+  if(q.has("min")||q.has("max")){if((had("plan-floors")||had("plan-ceilings"))&&(Object.keys(planFloors).length||Object.keys(planCeilings).length))got.push("rating limits");planFloors=validBounds(unpairs(q.get("min")||""));planCeilings=validBounds(unpairs(q.get("max")||""));}
+  const mixOf=text=>cleanStyle(Object.entries(unpairs(text||"")))||[];
+  const row=PLAYERS.players.find(r=>r[0]===q.get("p"));matched=row?{p:playerRow(row),...matchPlayer(playerRow(row),build.pos),goals:null}:null;
+  if(q.has("s")||styleMix.length){if(had("style")&&styleMix.length)got.push("playing style");styleMix=mixOf(q.get("s"));store.set("style",styleMix);}
+  const psMix=mixOf(q.get("ps")),sf=(q.get("sf")||"").split(",").filter(k=>planFloors[k]!==undefined);
+  planStyle=psMix.length&&sf.length?{mix:psMix,floors:Object.fromEntries(sf.map(k=>[k,planFloors[k]])),build:{...build}}:null;store.set("plan-style",planStyle);
+  redrawAll();renderStyle();renderPlanStyle();
+  const note=document.getElementById("shareNote"),who=matched?` (started from ${matched.p.name}${styleMix.length?`, style of ${styleMix.map(([n])=>n).join(" + ")}`:""})`:styleMix.length?` (style of ${styleMix.map(([n])=>n).join(" + ")})`:"";
+  note.querySelector("span").textContent=`Opened a shared link: ${profileText(build)}${who}.${got.length?` It replaced your ${got.join(", ").replace(/, ([^,]*)$/," and $1")}.`:""}`;
+  note.hidden=false;document.getElementById("shareBox").hidden=true;document.getElementById("shareUndo").hidden=!got.length;
+  document.getElementById("shareUndo").onclick=()=>{build=before.build;picks=before.picks;planFloors=before.floors;planCeilings=before.ceilings;matched=before.matched;styleMix=before.styleMix;planStyle=before.planStyle;
+    store.set("style",styleMix);store.set("plan-style",planStyle);redrawAll();renderStyle();renderPlanStyle();note.hidden=true;};
   const t=q.get("tab");if(TABS.includes(t))selectTab(t);
 }
 document.getElementById("share").onclick=async()=>{
   const url=shareLink(),box=document.getElementById("shareBox"),input=box.querySelector("input");
   input.value=url;box.hidden=false;document.getElementById("shareNote").hidden=true;
   let copied=false;try{await navigator.clipboard.writeText(url);copied=true;}catch(e){}
-  box.querySelector("span").textContent=`${copied?"Link copied.":"Copy this link."} It opens this build, your badge goals and rating limits on this step.`;
+  box.querySelector("span").textContent=`${copied?"Link copied.":"Copy this link."} It opens this build${matched||styleMix.length?", the player and playing style":""}, your badge goals and rating limits on this step.`;
   input.focus();input.select();
 };
 for(const btn of document.querySelectorAll(".notice [data-close]"))btn.onclick=()=>{btn.closest(".notice").hidden=true;};

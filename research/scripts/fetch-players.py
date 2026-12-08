@@ -5,7 +5,9 @@ macOS and Linux); CI does not run it. Python's own HTTP client times out on stat
 
 Sources (stats.nba.com, the data behind nba.com/stats):
   playerindex                  every rostered player: listed position (G, F, C, G-F ...), height, weight,
-                               and per-game points, rebounds and assists
+                               and per-game points, rebounds and assists; with Historical=1, every past player
+Past stars: retired players whose prime season (below) since FIRST_STYLE was at an All-Star level, STAR_MIN+
+minutes at a PIE of STAR_PIE or more, are added with team "Retired" and that season's points, rebounds and assists.
   draftcombineplayeranthro     combine measurements by year since 2000: finer position (PG, SG ...),
                                height without shoes and wingspan
   leaguedashplayerstats        per-game box score (Base), rates (Advanced: AST%, USG%, OREB%, DREB%, PIE) and
@@ -14,7 +16,8 @@ Sources (stats.nba.com, the data behind nba.com/stats):
   leaguedashptstats            tracking: post touches (PostTouch) and drives (Drives)
   leaguehustlestatsplayer      hustle: deflections and contested two- and three-point shots (from 2016-17)
 Style stats come from each player's prime: of the seasons since FIRST_STYLE (when tracking data starts), the one
-with the highest PIE (NBA.com's player impact estimate) among seasons of at least 1000 minutes, else 500; a player
+with the highest PIE (NBA.com's player impact estimate) among seasons of at least 1500 minutes, else 1000, else 500
+(so an injury-shortened season doesn't win on a small sample); a player
 with neither uses the season in progress if at least 200 minutes, otherwise none. Shooting percentages are pulled
 toward the league average by a fixed number of attempts (SHRINK), so a 3-for-3 shooter doesn't rank first. Every
 field is then stored as a percentile within its own season (against players with 500+ minutes), so a 2015 season
@@ -65,6 +68,7 @@ STYLE = ["mpg", "fg3a36", "fg3pct", "fta36", "ftpct", "astpct", "usg", "orebpct"
          "defl36", "con3_36", "con2_36", "fb36", "close36", "closepct"]
 FIRST_STYLE, FIRST_HUSTLE = 2013, 2016  # first seasons with tracking (drives, post touches) and full hustle stats
 POOL_MIN = 500  # minutes a season needs to be in the percentile pool
+STAR_MIN, STAR_PIE = 1500, 0.14  # a past player's prime season must reach both to be included
 SHRINK = {"fg3": 60, "ft": 40, "ra": 40, "paint": 40, "mid": 40}  # attempts of league-average shooting added
 ZONES = {"Restricted Area": "ra", "In The Paint (Non-RA)": "paint", "Mid-Range": "mid"}
 
@@ -132,7 +136,7 @@ def style_rows(base, adv, track, zones):
         zm = lambda key: z.get(key, (0, 0))
         h36 = lambda key: hustle36(t, key) if hustled else None
         ra_m, ra_a, pt_m, pt_a = zm("ra")[0] * gp, zm("ra")[1] * gp, zm("paint")[0] * gp, zm("paint")[1] * gp
-        out[pid] = (gp * mpg, a.get("PIE") or 0, [
+        out[pid] = (gp * mpg, a.get("PIE") or 0, (b["PTS"], b["REB"], b["AST"]), [
             round(mpg, 1), per36(b["FG3A"]), pct("fg3", b["FG3M"] * gp, b["FG3A"] * gp), per36(b["FTA"]),
             pct("ft", b["FTM"] * gp, b["FTA"] * gp), round(a.get("AST_PCT") or 0, 3), round(a.get("USG_PCT") or 0, 3),
             round(a.get("OREB_PCT") or 0, 3), round(a.get("DREB_PCT") or 0, 3), per36(b["STL"]), per36(b["BLK"]),
@@ -149,7 +153,7 @@ def style_rows(base, adv, track, zones):
 def season_ranks(rows):
     """Replace each raw field by its percentile within the season, against players with POOL_MIN+ minutes
     (ties count half); None stays None."""
-    pool = [v for m, _, v in rows.values() if m >= POOL_MIN]
+    pool = [v for m, _, _, v in rows.values() if m >= POOL_MIN]
     cols = [sorted(v[i] for v in pool if v[i] is not None) for i in range(len(STYLE))]
     def rank(i, x):
         if x is None or not cols[i]:
@@ -157,7 +161,7 @@ def season_ranks(rows):
         lo = sum(1 for y in cols[i] if y < x)
         same = sum(1 for y in cols[i] if y == x)
         return round((lo + same / 2) / len(cols[i]), 3)
-    return {pid: (m, pie, [rank(i, x) for i, x in enumerate(v)]) for pid, (m, pie, v) in rows.items()}
+    return {pid: (m, pie, box, [rank(i, x) for i, x in enumerate(v)]) for pid, (m, pie, box, v) in rows.items()}
 
 
 def hustle36(t, key):
@@ -197,16 +201,20 @@ def main():
     seasons = [f"{y}-{(y + 1) % 100:02d}" for y in range(FIRST_STYLE, first + 1)]
     styles = {s: season_ranks(style_rows(*season_stats(s))) for s in seasons}
 
-    def style(pid):
-        """The prime season: highest PIE among 1000+ minute seasons, else 500+, else the current one if 200+."""
+    def prime(pid):
+        """(season, minutes, PIE, (pts, reb, ast), ranked fields) of the prime season: highest PIE among 1500+ minute
+        seasons, else 1000+, else 500+, else the current one if 200+; None without one."""
         got = [(s, *styles[s][pid]) for s in seasons if pid in styles[s]]
-        for need in (1000, 500):
+        for need in (1500, 1000, 500):
             ok = [g for g in got if g[1] >= need]
             if ok:
-                best = max(ok, key=lambda g: g[2])
-                return [best[0]] + best[3]
+                return max(ok, key=lambda g: g[2])
         cur = styles[season].get(pid)
-        return [season] + cur[2] if cur and cur[0] >= 200 else None
+        return (season, *cur) if cur and cur[0] >= 200 else None
+
+    def style(pid):
+        best = prime(pid)
+        return [best[0]] + best[4] if best else None
 
     players = []
     for p in index:
@@ -218,6 +226,26 @@ def main():
             (c["POSITION"] or "") if c else "", inches(p["HEIGHT"]), int(p["WEIGHT"]),
             round(c["WINGSPAN"] - c["HEIGHT_WO_SHOES"], 1) if c else None,
             p["PTS"], p["REB"], p["AST"], style(p["PERSON_ID"])])
+    # Current = on a team now; the current index also lists recently retired players without one.
+    names, ids = {r[0] for r in players}, {p["PERSON_ID"] for p in index if p["HEIGHT"] and p["WEIGHT"] and p["TEAM_ABBREVIATION"]}
+    past = get("playerindex", LeagueID="00", Season=season, SeasonType="Regular Season", Historical=1, TeamID=0,
+               College="", Country="", DraftPick="", DraftRound="", DraftYear="", Height="", Weight="",
+               Active="", AllStar="", PlayerPosition="")
+    stars = []
+    for p in past:
+        if p["PERSON_ID"] in ids or not p["HEIGHT"] or not p["WEIGHT"]:
+            continue
+        best = prime(p["PERSON_ID"])
+        name = f"{p['PLAYER_FIRST_NAME']} {p['PLAYER_LAST_NAME']}".strip()
+        if not best or best[1] < STAR_MIN or best[2] < STAR_PIE or name in names:
+            continue
+        c = combine.get(p["PERSON_ID"])
+        pts, reb, ast = best[3]
+        stars.append([name, "Retired", p["POSITION"] or "", (c["POSITION"] or "") if c else "", inches(p["HEIGHT"]),
+                      int(p["WEIGHT"]), round(c["WINGSPAN"] - c["HEIGHT_WO_SHOES"], 1) if c else None,
+                      round(pts, 1), round(reb, 1), round(ast, 1), [best[0]] + best[4]])
+    print(f"past stars: {len(stars)}: " + ", ".join(f"{r[0]} {r[10][0]}" for r in sorted(stars)), file=sys.stderr)
+    players += stars
     players.sort(key=lambda r: r[0])
     measured = sum(r[6] is not None for r in players)
     styled = sum(r[10] is not None for r in players)

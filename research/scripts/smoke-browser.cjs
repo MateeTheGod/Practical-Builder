@@ -310,9 +310,10 @@ async function main() {
       return { hash, loaded, undone, bad, restored: JSON.parse(localStorage.getItem('ppc-picks')) };`,
     v => { assert.match(v.hash, /^b=[A-Z]+\.\d+\.\d+\.\d+\.\w+\.\w+&g=Corner\+Spot-Up%3A3&min=&max=&tab=calc$/, v.hash);
       assert.deepEqual(v.loaded.picks, { 'Corner Spot-Up': 3 }); assert.ok(v.loaded.same); assert.ok(v.loaded.shown);
-      assert.match(v.loaded.note, /replaced your build, badge goals and rating limits/); assert.equal(v.loaded.hash, ''); assert.equal(v.loaded.tab, 'tab-calc');
+      // goals were cleared before opening and there were no limits, so only the build counts as replaced
+      assert.match(v.loaded.note, /replaced your build\./); assert.equal(v.loaded.hash, ''); assert.equal(v.loaded.tab, 'tab-calc');
       assert.deepEqual(v.undone.picks, {}); assert.ok(!v.undone.same, 'undo should bring back the edited build'); assert.ok(!v.undone.shown);
-      assert.deepEqual(v.bad.picks, { Dimer: 2 }); assert.ok(v.bad.same); assert.match(v.bad.note, /replaced your badge goals\./);
+      assert.deepEqual(v.bad.picks, { Dimer: 2 }); assert.ok(v.bad.same); assert.doesNotMatch(v.bad.note, /replaced/); // the goals were empty after Undo, so nothing was replaced
       assert.deepEqual(v.restored, { 'Corner Spot-Up': 3 }); });
 
     await step('badge tiers show by name, and a height and wingspan range narrows the finder', `
@@ -435,6 +436,26 @@ async function main() {
       assert.ok(v.kept.length && v.kept.every(t => !/Your minimum/.test(t)), v.kept.join(' | '));
       assert.match(v.banner, /\d+ rating minimums? below come from the playing style of/); assert.ok(v.banner.includes(v.saved[0][0]));
       assert.ok(v.cleared.hidden); assert.equal(v.cleared.floors, 0); assert.equal(v.cleared.saved, 'null'); });
+
+    await step('a share link carries the player and playing style to a first-time visitor', `
+      const wait = () => new Promise(resolve => setTimeout(resolve, 200));
+      click('#tab-calc'); const name = PLAYERS.players.filter(r => r[10])[3][0]; usePlayer(findPlayers(name, 1)[0]); click('#stylePlan');
+      click('#share'); const hash = $('#shareBox input').value.split('#')[1];
+      localStorage.clear(); location.hash = hash; await wait();
+      const out = { hash, note: $('#shareNote span').textContent, undo: !$('#shareUndo').hidden, banner: !$('#planStyle').hidden && $('#planStyle span').textContent,
+        player: $('#playerMatch').textContent, mix: JSON.parse(localStorage.getItem('ppc-style')),
+        kept: $$('#planOutput .plan-table td.status').map(td => td.textContent).filter(t => /minimum/.test(t)) };
+      click('#shareNote [data-close]'); return { ...out, name };`,
+    v => { assert.match(v.hash, /&p=.+&s=.+&ps=.+&sf=/); assert.ok(v.note.includes('started from ' + v.name), v.note); assert.doesNotMatch(v.note, /replaced/); assert.ok(!v.undo);
+      assert.ok(v.banner && v.banner.includes(v.name), v.banner); assert.ok(v.player.includes(v.name)); assert.equal(v.mix[0][0], v.name);
+      assert.ok(v.kept.some(t => /Style minimum/.test(t)) && !v.kept.some(t => /Your minimum/.test(t)), v.kept.join(' | ')); });
+
+    await step('a goal out of the build reach gets a one-click lower in Plan', `
+      click('#tab-calc'); usePlayer(findPlayers(PLAYERS.players.find(r => r[2] === 'C' && r[4] >= 84)[0], 1)[0]);
+      setPicks({ 'Limitless Shooter': 5 }); click('#tab-plan');
+      const btn = $('#goalLower'), text = btn ? btn.textContent : ''; if (btn) click(btn);
+      return { text, after: JSON.parse(localStorage.getItem('ppc-picks')), errors: $$('#planOutput .plan-error').length };`,
+    v => { assert.match(v.text, /Limitless Shooter Amethyst → /); assert.ok(!v.after['Limitless Shooter'] || v.after['Limitless Shooter'] < 5); assert.equal(v.errors, 0); });
 
     await step('editing the build after planning with a style refits the style minimums', `
       click('#tab-calc'); usePlayer(findPlayers(PLAYERS.players.filter(r => r[10])[5][0], 1)[0]); click('#stylePlan');
