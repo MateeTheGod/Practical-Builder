@@ -139,10 +139,13 @@ const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
 const gamePoints=tiers=>Math.floor(6*tiers.reduce((s,t)=>s+ThresholdPlanner.TIER_POINTS[t||0],0)/10);
 
 // ---- badge finder ----
-// Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
-const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
+// Limits are [attr, op, n]. "min" is a hard limit on the cap (the rating must be able to reach n). "max" is the most
+// the rating will be raised to, whatever the cap: every build passes, and badges count the rating as at most n (so a
+// Free Throw kept at 50 earns no Free Throw badge). "hi"/"lo" ask for the highest/lowest cap.
+const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:true);
+const limCut=(lims,v)=>{const out={...v};for(const [k,o,n] of lims)if(o==="max")out[k]=Math.min(out[k],n);return out;};
 const limScore=(lims,v)=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
-const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
+const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&o==="min"&&alt[k]<n).length;
 // size limits the heights and wingspans searched: {h:[lo,hi], ws:[lo,hi]} in inches; the default is every build.
 const ANY_SIZE={h:[0,999],ws:[0,999]};
 const sizeOk=(size,H,WS)=>H>=size.h[0]&&H<=size.h[1]&&WS>=size.ws[0]&&WS<=size.ws[1];
@@ -157,14 +160,15 @@ function buildCount(pos,size=ANY_SIZE){
 }
 // Score one build against the wanted [badge, tier] pairs and the limits; null if it fails a hard limit.
 // short = rating points missing from the wanted tiers, got = tiers held of the wanted badges,
-// bord = wanted tiers or hard limits that a ±1 value could lose, ls = limit score.
+// bord = wanted tiers or hard limits that a ±1 value could lose, ls = limit score. v and va are the caps with every
+// "max" limit applied (limCut), cap = the caps alone.
 function scoreBuild(b,want,lims){
-  const {v,est,alt}=compute(b);
-  if(!limPass(lims,v))return null;
-  const va={...v,...alt};
+  const {v:cap,est,alt}=compute(b);
+  if(!limPass(lims,cap))return null;
+  const v=limCut(lims,cap),va=limCut(lims,{...cap,...alt});
   let short=0,got=0,bord=limBord(lims,v,alt);
   for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
-  return {b,v,va,alt,est,short,got,bord,ls:limScore(lims,v)};
+  return {b,v,va,cap,alt,est,short,got,bord,ls:limScore(lims,cap)};
 }
 // Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
 // of all badges (extra) and fewest estimated caps (estN). extra and estN are the costly keys, so they are

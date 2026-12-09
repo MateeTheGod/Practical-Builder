@@ -4036,10 +4036,13 @@ const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
 const gamePoints=tiers=>Math.floor(6*tiers.reduce((s,t)=>s+ThresholdPlanner.TIER_POINTS[t||0],0)/10);
 
 // ---- badge finder ----
-// Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
-const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:o==="max"?v[k]<=n:true);
+// Limits are [attr, op, n]. "min" is a hard limit on the cap (the rating must be able to reach n). "max" is the most
+// the rating will be raised to, whatever the cap: every build passes, and badges count the rating as at most n (so a
+// Free Throw kept at 50 earns no Free Throw badge). "hi"/"lo" ask for the highest/lowest cap.
+const limPass=(lims,v)=>lims.every(([k,o,n])=>o==="min"?v[k]>=n:true);
+const limCut=(lims,v)=>{const out={...v};for(const [k,o,n] of lims)if(o==="max")out[k]=Math.min(out[k],n);return out;};
 const limScore=(lims,v)=>lims.reduce((s,[k,o])=>s+(o==="hi"?v[k]:o==="lo"?-v[k]:0),0);
-const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&(o==="min"?alt[k]<n:o==="max"?alt[k]>n:false)).length;
+const limBord=(lims,v,alt)=>lims.filter(([k,o,n])=>alt[k]!==undefined&&o==="min"&&alt[k]<n).length;
 // size limits the heights and wingspans searched: {h:[lo,hi], ws:[lo,hi]} in inches; the default is every build.
 const ANY_SIZE={h:[0,999],ws:[0,999]};
 const sizeOk=(size,H,WS)=>H>=size.h[0]&&H<=size.h[1]&&WS>=size.ws[0]&&WS<=size.ws[1];
@@ -4054,14 +4057,15 @@ function buildCount(pos,size=ANY_SIZE){
 }
 // Score one build against the wanted [badge, tier] pairs and the limits; null if it fails a hard limit.
 // short = rating points missing from the wanted tiers, got = tiers held of the wanted badges,
-// bord = wanted tiers or hard limits that a ±1 value could lose, ls = limit score.
+// bord = wanted tiers or hard limits that a ±1 value could lose, ls = limit score. v and va are the caps with every
+// "max" limit applied (limCut), cap = the caps alone.
 function scoreBuild(b,want,lims){
-  const {v,est,alt}=compute(b);
-  if(!limPass(lims,v))return null;
-  const va={...v,...alt};
+  const {v:cap,est,alt}=compute(b);
+  if(!limPass(lims,cap))return null;
+  const v=limCut(lims,cap),va=limCut(lims,{...cap,...alt});
   let short=0,got=0,bord=limBord(lims,v,alt);
   for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
-  return {b,v,va,alt,est,short,got,bord,ls:limScore(lims,v)};
+  return {b,v,va,cap,alt,est,short,got,bord,ls:limScore(lims,cap)};
 }
 // Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
 // of all badges (extra) and fewest estimated caps (estN). extra and estN are the costly keys, so they are
@@ -4829,7 +4833,7 @@ function requirementsKey(){return JSON.stringify({pos:fPos.value,size,picks:Obje
 function requirementsSummary(){
   const parts=[fPos.value==="ALL"?"Any position":POSN[fPos.value],rangeText("Height",size.h),rangeText("Wingspan",size.ws)].filter(Boolean);
   parts.push(Object.keys(picks).length?Object.entries(picks).map(([name,tier])=>`${name} ${TIER[tier]}+`).join(", "):"No badge requirements");
-  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"No cap limits");
+  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"No attribute limits");
   return parts.join(" · ");
 }
 function markSearchChanged(){
@@ -4881,7 +4885,7 @@ async function runFinder(){
   }
   endSearch();
   const best=rankFinal(top,15), show=nOk?best.filter(r=>!r.short):best;
-  const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
+  const hard=lims.some(l=>l[1]==="min");
   const limTxt=hard?` ${num(nLim)} of ${num(n)} builds pass your attribute limits.`:"";
   title.textContent=!nLim?`No build passes your attribute limits (${num(n)} checked). Loosen a limit.`
     :!want.length?`${limTxt||num(n)+" builds checked."} Best 15`
@@ -4892,12 +4896,16 @@ async function runFinder(){
     const d=document.createElement("div");d.className="res";
     const chips=want.map(([bd,t])=>{const have=tierOf(r.v,bd),ha=tierOf(r.va,bd);const borderline=have>=t&&ha<t;
       return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${bd.cat})">${esc(bd.name)} ${tierTag(have)}${have>=t?"":" need "+TIER[t]}${borderline?" · borderline":""}</span>`;}).join("")
-      +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]}${r.alt[k]!==undefined?" ±1":""}</span>`).join("");
-    const others=BADGES.filter(bd=>!picks[bd.name]&&tierOf(r.v,bd)>0).length;
+      +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]<r.cap[k]?`${r.v[k]} (cap ${r.cap[k]})`:r.v[k]+(r.alt[k]!==undefined?" ±1":"")}</span>`).join("");
+    const all=BADGES.map(bd=>tierOf(r.v,bd)).filter(Boolean);
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
-      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`+${others} other badge${others===1?"":"s"}`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
+      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`<span tabindex="0" data-tip="Every badge these caps reach and its badge points (the game's “Points Needed to Max”). With every rating at its cap, so more than the 99 meter allows at once; the Optimizer plan shows what fits.">${all.length} badges · ${gamePoints(all)} badge points at the caps</span>`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
       <div class="opts" style="gap:6px"><button class="btn" data-open="plan">Plan this build</button><button class="btn ghost" data-open="calc">View caps</button></div>`;
-    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};update();selectTab(t);document.getElementById("tab-"+t).focus();window.scrollTo({top:0,behavior:"smooth"});});
+    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};
+      // "At most" limits become Optimizer maximums, so the plan keeps those ratings down too.
+      // A higher minimum on that rating (a style's, say) gives way: the maximum is the newer choice.
+      if(t==="plan"){const most=lims.filter(([,o])=>o==="max");if(most.length){for(const [k,,n] of most){planCeilings[k]=Math.min(planCeilings[k]??99,n);if(planFloors[k]>planCeilings[k])delete planFloors[k];}savePlan();}}
+      update();selectTab(t);document.getElementById("tab-"+t).focus();window.scrollTo({top:0,behavior:"smooth"});});
     out.appendChild(d);
   });
 }
