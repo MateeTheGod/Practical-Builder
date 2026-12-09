@@ -321,39 +321,53 @@ function blendStyles(mix){
   const lower=(s,r)=>r===1?s:s>=strong?strong+(s-strong)*r:s-drop*(1-r);
   return Object.fromEntries(Object.keys(STYLE_MAP).map(k=>{const v=mix.filter(([sc])=>sc[k]!==null).map(([sc,w])=>lower(sc[k],w/top));return [k,v.length?Math.max(...v):null];}));
 }
-// Rating minimums for a style on a build. Strengths (score ≥ `strong`) come first: a strength's level g runs from `low`
-// at the cutoff to 1 at `elite`, and target = 25 + (cap − 25) × g^p, with p raised from 1 until the linked targets
-// cost at most `share` of the build's meter budget: elite traits stay at the cap while lesser ones give way; if even
-// p = 12 costs too much, all targets shrink toward 25. Middling traits (score from `mid` to `strong`) come second
-// (middle = true), with levels from `midLow` to `low`, only in the room the strengths leave under `midShare`, so they
-// never cost a strength anything. caps should be the lower of each ±1 pair. floors drops targets under `least`.
-const STYLE_FIT={share:0.9,midShare:0.9,least:40,strong:0.75,elite:0.9,low:0.6,mid:0.55,midLow:0.35,drop:0.3,steps:[1,1.25,1.5,2,2.5,3,4,5,6,8,10,12]};
-const styleLevel=s=>STYLE_FIT.low+(1-STYLE_FIT.low)*Math.min(1,(s-STYLE_FIT.strong)/(STYLE_FIT.elite-STYLE_FIT.strong));
-const midLevel=s=>STYLE_FIT.midLow+(STYLE_FIT.low-STYLE_FIT.midLow)*(s-STYLE_FIT.mid)/(STYLE_FIT.strong-STYLE_FIT.mid);
+// Rating minimums for a style on a build, in six skill tiers that match the badges: a score maps to None, Bronze,
+// Silver, Gold, Diamond or Amethyst (cutoffs STYLE_FIT.tiers), and the minimum is that tier's badge breakpoint for the
+// attribute (BREAKS: the lowest rating any badge asks of it at that tier), so no meter goes on ratings between
+// breakpoints that earn nothing. None means no minimum: the rating stays at 25 unless a badge or the movement baseline
+// needs it. Speed, Acceleration and Stamina (MOVEMENT.attrs) matter outside badges, so their tiers are shares of the cap
+// instead (STYLE_FIT.ladder; Amethyst is the cap). A tier the build can't reach falls to the highest one it can.
+// Strengths (score ≥ `strong`, Gold and up) come first, within `share` of the meter budget; when they cost too much,
+// the weakest strength drops a tier at a time, so the strongest keep theirs longest. Middling traits (score from `mid`
+// to `strong`, Bronze and Silver) come second (middle = true), only in the room the strengths leave under `midShare`,
+// so they never cost a strength anything. caps should be the lower of each ±1 pair. floors drops targets under `least`.
+const STYLE_FIT={share:0.9,midShare:0.9,least:40,strong:0.75,elite:0.9,mid:0.55,drop:0.3,tiers:[0.55,0.65,0.75,0.83,0.9],ladder:[0.45,0.55,0.65,0.8,1]};
+const BREAKS=Object.fromEntries(MODEL.attrs.map(k=>[k,[1,2,3,4,5].map(t=>{let n=null;
+  for(const b of BADGES)for(const rule of b.tiers[t-1]??[])for(const [kk,x] of rule)if(kk===k||(kk==="DUNK"&&(k==="DD"||k==="SD")))n=n===null?x:Math.min(n,x);return n;})]));
+const styleTier=s=>STYLE_FIT.tiers.filter(x=>s>=x).length;
 // base = floors every plan keeps anyway (the movement baseline); the style's cost counts them, so the two fit together.
 // fixed = targets that must stay (the main player's, when fitting mixed-in players' strengths around them).
+// Returns {floors, targets, tiers ({attr: 1–5}), lowered (attributes dropped a tier or more for the meter), dropped
+// (strengths left with no minimum), cost, budget}.
 function styleTargets(scores,caps,pos,base={},fixed={},middle=false){
   const P=ThresholdPlanner,meter=P.meterFor(caps,pos),budget=Math.floor((middle?STYLE_FIT.midShare:STYLE_FIT.share)*meter.maxCost);
-  const strong=Object.entries(scores).filter(([k,s])=>middle?s>=STYLE_FIT.mid&&s<STYLE_FIT.strong&&fixed[k]===undefined:s>=STYLE_FIT.strong),level=middle?midLevel:styleLevel;
+  const picked=Object.entries(scores).filter(([k,s])=>s!==null&&(middle?s>=STYLE_FIT.mid&&s<STYLE_FIT.strong&&fixed[k]===undefined:s>=STYLE_FIT.strong));
   // A target can't pull a linked rating past its cap (Driving Dunk 20 over Vertical's cap, say), so it stops there.
   const reach=Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],STYLE_MAP[k]?.max??99)]));
   for(let i=0;i<3;i++)for(const [src,tgt,gap] of P.LINKS)reach[src]=Math.min(reach[src],reach[tgt]+gap);
-  const make=(p,l=1)=>{const t={...fixed};for(const [k,s] of strong)t[k]=Math.max(t[k]??25,Math.min(reach[k],Math.round(25+l*(Math.min(caps[k],STYLE_MAP[k].max??99)-25)*Math.pow(level(s),p))));return t;};
+  const value=(k,t)=>MOVEMENT.attrs.includes(k)||!BREAKS[k].some(Boolean)?Math.round(25+(Math.min(caps[k],STYLE_MAP[k]?.max??99)-25)*STYLE_FIT.ladder[t-1]):BREAKS[k][t-1];
+  const fits=(k,t)=>{const n=value(k,t);return n!==null&&n<=reach[k];};
+  const tiers={};for(const [k,s] of picked){let t=styleTier(s);while(t>0&&!fits(k,t))t--;tiers[k]=t;}
+  const make=()=>{const t={...fixed};for(const [k,n] of Object.entries(tiers))if(n)t[k]=Math.max(t[k]??25,Math.min(reach[k],value(k,n)));return t;};
   const cost=t=>{const linked=P.applyLinks({...base,...Object.fromEntries(Object.entries(t).map(([k,n])=>[k,Math.max(n,base[k]??25)]))});
     return P.meterCost(Object.fromEntries(MODEL.attrs.map(k=>[k,Math.min(caps[k],linked[k]??25)])));};
-  let t=null,p=STYLE_FIT.steps.find(x=>cost(make(x))<=budget),scale=1;
-  if(p!==undefined)t=make(p);
-  else{p=STYLE_FIT.steps.at(-1);let lo=0,hi=1;for(let i=0;i<20;i++){const m=(lo+hi)/2;if(cost(make(p,m))<=budget)lo=m;else hi=m;}scale=lo;t=make(p,lo);}
+  // Over budget: the weakest strength still holding a tier drops one (to the next tier it can reach), until it fits.
+  const lowered=new Set();
+  while(cost(make())>budget){const live=picked.filter(([k])=>tiers[k]>0);if(!live.length)break;
+    const [k]=live.reduce((a,b)=>b[1]<a[1]?b:a);lowered.add(k);do tiers[k]--;while(tiers[k]>0&&!fits(k,tiers[k]));}
+  const t=make();
   // A target at or under the baseline adds nothing: the baseline keeps that attribute anyway.
   const floors=Object.fromEntries(Object.entries(t).filter(([k,n])=>n>=STYLE_FIT.least&&n>(base[k]??0)));
-  return {floors,targets:t,power:p,scale,cost:cost(t),budget};
+  return {floors,targets:t,tiers:Object.fromEntries(Object.entries(tiers).filter(([,n])=>n)),lowered:[...lowered],
+    dropped:picked.filter(([k])=>!tiers[k]&&styleTier(scores[k])).map(([k])=>k),cost:cost(t),budget};
 }
 
 // Targets for a mix of players (or one), main player first: the highest-weighted player's strengths are fitted alone,
 // then the other players' strengths in the room that is left, so mixing someone in never lowers the main player's
 // targets; last, the blend's middling traits in what is still left. mix = [[scores, weight], ...]. Returns the
-// strength pass's power, scale and budget, the final targets, floors and cost, plus scores (the blend), main, added
-// (attributes the other players raise) and middling (attributes with a middling minimum).
+// strength pass's lowered, dropped and budget, the main player's own (mainLowered, mainDropped), the final targets,
+// floors, cost and tiers, plus scores (the blend), main, added (attributes the other players raise) and middling
+// (attributes with a middling minimum).
 function mixTargets(mix,caps,pos,base={}){
   const scores=blendStyles(mix);if(!scores)return null;
   const live=mix.filter(([,w])=>w>0),main=live.reduce((a,b)=>b[1]>a[1]?b:a)[0];
@@ -362,7 +376,8 @@ function mixTargets(mix,caps,pos,base={}){
   const strong=added.length?styleTargets(Object.fromEntries(added.map(k=>[k,scores[k]])),caps,pos,base,first.targets):first;
   const last=styleTargets(scores,caps,pos,base,strong.targets,true);
   const middling=Object.keys(last.floors).filter(k=>strong.targets[k]===undefined);
-  return {...strong,targets:last.targets,floors:last.floors,cost:last.cost,mainPower:first.power,mainScale:first.scale,scores,main,added,middling};
+  return {...strong,targets:last.targets,floors:last.floors,cost:last.cost,tiers:{...first.tiers,...strong.tiers,...last.tiers},
+    mainLowered:first.lowered,mainDropped:first.dropped,scores,main,added,middling};
 }
 
 // ---- A build for a style ----

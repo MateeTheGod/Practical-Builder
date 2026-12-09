@@ -544,14 +544,13 @@ function renderStyle(){
 }
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
 function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);return caps;}
-// Why minimums sit under the cap when the meter can't fit every strength at full height ("" when it can).
+// Why some minimums sit a tier or more below the style's ("" when every strength got its tier).
 // With a mix, the main player's style is fitted first and the others' strengths in the room left, so it says which.
 function styleSqueeze(t){
-  const gone=Object.keys(t.targets).filter(k=>t.scores[k]>=STYLE_FIT.strong&&t.floors[k]===undefined&&t.targets[k]<STYLE_FIT.least).map(k=>NAMES[k]);
-  const mixed=t.added.length>0,own=mixed?{power:t.mainPower,scale:t.mainScale}:t,who=mixed?`${mainName(styleMix)}'s`:"These",out=[];
-  if(own.scale<1)out.push(`${who} strengths alone cost more than this build's meter allows, so every one is lowered and the lesser ones dropped.`);
-  else if(own.power>1)out.push(`The meter can't fit all of ${mixed?who:"these"} strengths at full height, so the lesser ones are lowered; elite ones stay at the cap.`);
-  if(mixed&&(t.power>1||t.scale<1))out.push(`The other players' strengths fit in the room left after ${mainName(styleMix)}'s, so ${t.scale<1?"they are all lowered":"the lesser ones are lowered"}.`);
+  const mixed=t.added.length>0,low=mixed?t.mainLowered:t.lowered,who=mixed?`${mainName(styleMix)}'s`:"these",out=[];
+  const gone=[...new Set([...(mixed?t.mainDropped:[]),...t.dropped])].map(k=>NAMES[k]);
+  if(low.length)out.push(`The meter can't fit all of ${who} strengths at their tier, so the weakest drop a tier at a time (${low.map(k=>NAMES[k]).join(", ")}); the strongest keep theirs.`);
+  if(mixed&&t.lowered.length)out.push(`The other players' strengths fit in the room left after ${mainName(styleMix)}'s, so some drop a tier.`);
   if(gone.length)out.push(`Dropped: ${gone.join(", ")}.${mixed?" Give a player the top weight to fit their strengths first.":""}`);
   return out.length?out.join(" ")+" ":"";
 }
@@ -567,14 +566,14 @@ function renderStyleTraits(){
   if(!sc){renderBuildOpts(null);el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();renderBuildOpts(sc);
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=mixTargets(styleOf(styleMix),caps,build.pos,base);
-  document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Strengths get a minimum first; middling traits get a smaller one only from the meter left over, and weaker ones are left to the badges. ${planBase?`The plan also keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan).`:"The movement baseline is off in Plan."}`;
+  document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Each score is a skill tier (Bronze from ${Math.round(100*STYLE_FIT.tiers[0])}, then ${STYLE_FIT.tiers.slice(1).map((x,i)=>`${TIER[i+2]} ${Math.round(100*x)}`).join(", ")}), and the minimum is that tier's badge breakpoint, so no meter goes between breakpoints; under Bronze the rating is left to the badges. Speed, Acceleration and Stamina use shares of the cap instead. Strengths (Gold and up) come first; middling ones only from the meter left over. ${planBase?`The plan also keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan).`:"The movement baseline is off in Plan."}`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
   // With a mix, rows another player raised name that player (the one scoring highest there).
   const others=styleMix.filter(([n,w])=>w>0&&n!==mainName(styleMix)).map(([n])=>[n,playerStyle(styleRowOf(n))]);
   const src=k=>{if(!t.added.includes(k))return "";const [n]=others.reduce((a,b)=>b[1][k]>a[1][k]?b:a);return n.split(" ").slice(1).join(" ")||n;};
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined,mid=t.middling.includes(k),from=src(k);
-    const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap${mid?", a smaller one for a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
+    const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap: ${t.tiers[k]?`${TIER[t.tiers[k]]} ${MOVEMENT.attrs.includes(k)?"(a share of the cap; movement matters outside badges)":"badge breakpoint"}${t.tiers[k]<styleTier(s)?`, lowered from ${TIER[styleTier(s)]} to fit the meter`:""}`:"from another player's style"}${mid?", a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}, below Bronze`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}${from?`<small class="src"> · ${esc(from)}</small>`:""}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 // Build options (buildOptions): the home build and nearby builds (other anomalies and body types, a little more or
