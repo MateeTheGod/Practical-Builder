@@ -133,6 +133,10 @@ function nextNeed(v,b,t){
 const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
 // Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
 const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
+// Badge points, the game's "Points Needed to Max" figure: tiers count cumulatively (ThresholdPlanner.TIER_POINTS: Bronze 1,
+// Silver 1+2=3, Gold 6, Diamond 10, Amethyst 15), the game shows 0.6 of the sum, rounded down. Inferred from 18 in-game
+// readings, all matched (research/ingame-badge-notes.md). The Optimizer's extra tiers aim for the same points.
+const gamePoints=tiers=>Math.floor(6*tiers.reduce((s,t)=>s+ThresholdPlanner.TIER_POINTS[t||0],0)/10);
 
 // ---- badge finder ----
 // Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
@@ -417,17 +421,19 @@ function buildOptions(scores,home,positions=[home.pos],inches=FIT_BUILD.inches){
       if(best)add({pos,H:best.H,WS:best.WS,W,A,B:home.B});}}
   return [rows[0],...rows.slice(1).sort((a,b)=>b.fit-a.fit)];
 }
-// What a style plan reaches on a build: the style's minimums (mixTargets) and the movement baseline (base = its value,
-// 0 = off) as floors, no badge goals, then ThresholdPlanner.maximize with the style's scores as `prefer`, as the Plan
-// tab does. mix = [[scores, weight], ...]. Returns {badges, tiers} (badges earned, tiers summed) or null.
+// What a style plan reaches on a build, the same plan "Plan with these minimums" gives: the style's minimums
+// (mixTargets) and the movement baseline (base = its value, 0 = off) where the style sets none, as floors, no badge
+// goals, then ThresholdPlanner.maximize with the style's scores as `prefer`, as the Plan tab does. mix = [[scores, weight], ...]. Returns {badges, tiers} (badges earned, tiers summed) or null.
 function styleBadges(build,mix,base=MOVEMENT.value){
   const res=compute(build),caps={...res.v};for(const [k,a] of Object.entries(res.alt))caps[k]=Math.min(caps[k],a);
-  const floorsBase=baseFloors(caps,{},{},base),t=mixTargets(mix,caps,build.pos,floorsBase);if(!t)return null;
-  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors:{...t.floors,...floorsBase},ceilings:{},dunkMode,
+  const t=mixTargets(mix,caps,build.pos,baseFloors(caps,{},{},base));if(!t)return null;
+  // As the Plan tab: the style's minimums, then the baseline only where the style set none (a style's Acceleration 80
+  // stays 80, not the baseline's 60).
+  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors:{...t.floors,...baseFloors(caps,t.floors,{},base)},ceilings:{},dunkMode,
     meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:blendStyles(mix)});
   if(!plan.ok)return null;
   const got=BADGES.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
-  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0)};
+  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0),points:gamePoints(got)};
 }
 
 // A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,
