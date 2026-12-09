@@ -175,6 +175,16 @@ for (const [picks, lims] of scenarios) {
   assert.deepEqual(rankBuilds([...scored], 15).map(key), fullSort(scored).slice(0, 15).map(key), JSON.stringify([picks, lims]));
 }
 assert.deepEqual(rankBuilds([], 15), []);
+// "At most" caps the rating, never the build: every build passes, badges count the rating at the limit, and the cap
+// stays visible. "At least" still rules out builds whose cap is lower.
+{
+  const ww = [[find('Whistle Wizard'), 1]];
+  for (const b of everyBuild.slice(0, 2000)) {
+    const r = scoreBuild(b, ww, [['FT', 'max', 50]]);
+    assert.ok(r && r.v.FT <= 50 && r.va.FT <= 50 && r.cap.FT === compute(b).v.FT && r.got === 0, JSON.stringify(b));
+  }
+  assert.equal(everyBuild.slice(0, 2000).filter(b => scoreBuild(b, ww, [['ID', 'min', 90]]) === null).length > 0, true);
+}
 console.log(`Badge Finder ranking matches a full sort over all ${everyBuild.length.toLocaleString()} builds (${scenarios.length} searches): PASS`);
 assert.equal(esc(`Catch & Pop <b>"x"</b> 'y'`), 'Catch &amp; Pop &lt;b&gt;&quot;x&quot;&lt;/b&gt; &#39;y&#39;');
 const { num } = fixture;

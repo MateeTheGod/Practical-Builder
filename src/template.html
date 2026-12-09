@@ -783,7 +783,7 @@ function requirementsKey(){return JSON.stringify({pos:fPos.value,size,picks:Obje
 function requirementsSummary(){
   const parts=[fPos.value==="ALL"?"Any position":POSN[fPos.value],rangeText("Height",size.h),rangeText("Wingspan",size.ws)].filter(Boolean);
   parts.push(Object.keys(picks).length?Object.entries(picks).map(([name,tier])=>`${name} ${TIER[tier]}+`).join(", "):"No badge requirements");
-  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"No cap limits");
+  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"No attribute limits");
   return parts.join(" · ");
 }
 function markSearchChanged(){
@@ -835,7 +835,7 @@ async function runFinder(){
   }
   endSearch();
   const best=rankFinal(top,15), show=nOk?best.filter(r=>!r.short):best;
-  const hard=lims.some(l=>l[1]==="min"||l[1]==="max");
+  const hard=lims.some(l=>l[1]==="min");
   const limTxt=hard?` ${num(nLim)} of ${num(n)} builds pass your attribute limits.`:"";
   title.textContent=!nLim?`No build passes your attribute limits (${num(n)} checked). Loosen a limit.`
     :!want.length?`${limTxt||num(n)+" builds checked."} Best 15`
@@ -846,12 +846,16 @@ async function runFinder(){
     const d=document.createElement("div");d.className="res";
     const chips=want.map(([bd,t])=>{const have=tierOf(r.v,bd),ha=tierOf(r.va,bd);const borderline=have>=t&&ha<t;
       return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${bd.cat})">${esc(bd.name)} ${tierTag(have)}${have>=t?"":" need "+TIER[t]}${borderline?" · borderline":""}</span>`;}).join("")
-      +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]}${r.alt[k]!==undefined?" ±1":""}</span>`).join("");
-    const others=BADGES.filter(bd=>!picks[bd.name]&&tierOf(r.v,bd)>0).length;
+      +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]<r.cap[k]?`${r.v[k]} (cap ${r.cap[k]})`:r.v[k]+(r.alt[k]!==undefined?" ±1":"")}</span>`).join("");
+    const all=BADGES.map(bd=>tierOf(r.v,bd)).filter(Boolean);
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
-      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`+${others} other badge${others===1?"":"s"}`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
+      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`<span tabindex="0" data-tip="Every badge these caps reach and its badge points (the game's “Points Needed to Max”). With every rating at its cap, so more than the 99 meter allows at once; the Optimizer plan shows what fits.">${all.length} badges · ${gamePoints(all)} badge points at the caps</span>`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
       <div class="opts" style="gap:6px"><button class="btn" data-open="plan">Plan this build</button><button class="btn ghost" data-open="calc">View caps</button></div>`;
-    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};update();selectTab(t);document.getElementById("tab-"+t).focus();window.scrollTo({top:0,behavior:"smooth"});});
+    d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};
+      // "At most" limits become Optimizer maximums, so the plan keeps those ratings down too.
+      // A higher minimum on that rating (a style's, say) gives way: the maximum is the newer choice.
+      if(t==="plan"){const most=lims.filter(([,o])=>o==="max");if(most.length){for(const [k,,n] of most){planCeilings[k]=Math.min(planCeilings[k]??99,n);if(planFloors[k]>planCeilings[k])delete planFloors[k];}savePlan();}}
+      update();selectTab(t);document.getElementById("tab-"+t).focus();window.scrollTo({top:0,behavior:"smooth"});});
     out.appendChild(d);
   });
 }
