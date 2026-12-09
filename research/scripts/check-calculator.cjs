@@ -234,9 +234,16 @@ for (const r of PLAYERS.players) {
   const base = baseFloors(caps), t = styleTargets(sc, caps, m.build.pos, base);
   assert.ok(t.cost <= t.budget && t.budget <= TP.meterFor(caps, m.build.pos).maxCost, `${p.name}: style must fit the meter`);
   for (const [k, n] of Object.entries(t.floors)) assert.ok(n >= STYLE_FIT.least && n <= caps[k] && n > (base[k] ?? 0), `${p.name} ${k} ${n}`);
-  // Only strengths get a minimum; an elite trait reaches the cap whenever the style was not squeezed (power 1, scale 1).
-  for (const k of Object.keys(t.targets)) assert.ok(sc[k] >= STYLE_FIT.strong, `${p.name} ${k}: not a strength`);
-  if (t.power === 1 && t.scale === 1) for (const [k, n] of Object.entries(t.targets)) if (sc[k] >= STYLE_FIT.elite) assert.equal(n, Math.min(caps[k], STYLE_MAP[k].max ?? 99), `${p.name} ${k}: elite should reach the cap`);
+  // Only strengths get a minimum, at a tier no higher than the score's; a badge attribute's minimum is that tier's
+  // breakpoint, so no meter goes between breakpoints. Unless the meter lowered it, a strength keeps the highest tier it
+  // can reach, and an Amethyst movement trait sits at the cap.
+  for (const [k, n] of Object.entries(t.targets)) {
+    const tier = t.tiers[k], top = fixture.styleTier(sc[k]);
+    assert.ok(sc[k] >= STYLE_FIT.strong && tier >= 1 && tier <= top, `${p.name} ${k}: tier ${tier} for score ${sc[k]}`);
+    if (!MOVEMENT.attrs.includes(k)) assert.equal(n, Math.min(fixture.BREAKS[k][tier - 1], caps[k]), `${p.name} ${k}: ${n} is not the ${tier} breakpoint`);
+    else if (tier === 5) assert.equal(n, Math.min(caps[k], STYLE_MAP[k].max ?? 99), `${p.name} ${k}: Amethyst movement at the cap`);
+    if (!t.lowered.includes(k) && tier < top && !MOVEMENT.attrs.includes(k)) assert.ok(fixture.BREAKS[k][tier] > caps[k] || fixture.BREAKS[k][tier] === null, `${p.name} ${k}: tier ${tier} below ${top} without the meter`);
+  }
   // Middling traits come after the strengths and never lower them; the full set still fits and solves.
   const full = mixTargets([[sc, 100]], caps, m.build.pos, base);
   for (const [k, n] of Object.entries(t.targets)) assert.equal(full.targets[k], n, `${p.name} ${k}: middling pass changed a strength`);
@@ -352,8 +359,14 @@ for (let i = 0; i < styledRows.length; i += 37) {
     for (const [k, n] of Object.entries(alone.targets)) assert.ok(both.targets[k] >= n, `${a.name} + ${b.name} ${w}: ${k} ${both.targets[k]} < ${n}`);
   }
 }
-// A style scoring 1 everywhere on a low budget is squeezed: higher power or a scale below 1, still within budget.
+// A style scoring 1 everywhere is squeezed: strengths drop tiers until it fits, still within budget.
 const full = Object.fromEntries(styleKeys.map(k => [k, 1])), caps99 = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));
 const squeezed = styleTargets(full, caps99, 'C');
-assert.ok(squeezed.scale < 1 && squeezed.cost <= squeezed.budget);
+assert.ok(squeezed.lowered.length > 0 && squeezed.cost <= squeezed.budget);
+// Scores map to tiers at the cutoffs, and a score under Bronze gets no minimum (a weak Standing Dunk stays at 25).
+assert.deepEqual([0.5, 0.55, 0.65, 0.75, 0.83, 0.9, 1].map(fixture.styleTier), [0, 1, 2, 3, 4, 5, 5]);
+{
+  const t = styleTargets({ ...Object.fromEntries(styleKeys.map(k => [k, 0.2])), MR: 0.95, SD: 0.5 }, caps99, 'SF');
+  assert.equal(t.targets.MR, fixture.BREAKS.MR[4]); assert.equal(t.targets.SD, undefined);
+}
 console.log(`NBA player style: ${styled} players scored, every style plan fits its build's meter and caps and solves with the movement baseline: PASS`);
