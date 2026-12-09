@@ -418,7 +418,7 @@ async function main() {
       click('#buildOptsBox summary'); await new Promise(r => setTimeout(r, 50)); await counted(); closed.reopened = rows().length;
       return { kd, first, close, all, home, used, after, closed, saved: localStorage.getItem('ppc-opt-sort'), card, notes };`,
     v => { assert.equal(v.kd.A, 'Shoot'); assert.match(v.kd.card, /Shooting anomaly picked for the playing style/); assert.match(v.kd.notes, /Shooting anomaly picked/);
-      assert.ok(v.first.length >= 2 && v.first.length <= 4, String(v.first.length)); assert.ok(v.first.every(r => /\d+ badges, \d+ tiers/.test(r.text)), 'every row counts badges');
+      assert.ok(v.first.length >= 2 && v.first.length <= 4, String(v.first.length)); assert.ok(v.first.every(r => /\d+ badges · \d+ badge points/.test(r.text)), 'every row counts badges');
       assert.equal(v.first.filter(r => r.cur).length, 1); assert.ok(v.first.some(r => /Dwyane Wade's build/.test(r.text) && r.cur));
       assert.match(v.close[0].text, /Dwyane Wade's build/); assert.equal(v.saved, '"close"'); assert.ok(v.all.length > v.first.length);
       assert.notDeepEqual(v.used, v.home); assert.equal(v.after.length, v.all.length, 'the list holds still after Use');
@@ -427,18 +427,17 @@ async function main() {
       assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ nearby builds? to compare/);
       assert.equal(v.closed.after, false); assert.ok(v.closed.reopened >= 2); });
 
-    await step('a build option counts the badges, tiers and game score the Plan tab gives after Plan with these minimums', `
+    await step('a build option counts the badges and badge points the Plan tab gives after Plan with these minimums', `
       const out = [];
       for (const name of ['Kevin Durant', 'Dwyane Wade', 'Nikola Jokic', 'Stephen Curry']) {
         click('#tab-calc'); usePlayer(findPlayers(name, 1)[0]);
         if (!$('#buildOptsBox').open) click('#buildOptsBox summary');
         for (let i = 0; i < 200 && /counting badges/i.test($('#buildOpts').textContent); i++) await new Promise(r => setTimeout(r, 50));
-        const row = $('#buildOpts .bopt.cur').textContent.match(/(\\d+) badges, (\\d+) tiers · game score about (\\d+)/);
+        const row = $('#buildOpts .bopt.cur').textContent.match(/(\\d+) badges · (\\d+) badge points/);
         setPicks({}); click('#stylePlan');
         const tiers = $$('#planTargets button.planned[data-tier]').map(b => +b.dataset.tier).filter(Boolean);
-        const shown = $('#planOutput').textContent.match(/(\\d+) badges?, (\\d+) tiers · about (\\d+) in game as “Points Needed to Max”/);
-        out.push({ name, row: row && [+row[1], +row[2], +row[3]], plan: [tiers.length, tiers.reduce((a, b) => a + b, 0), gamePoints(tiers)],
-          shown: shown && [+shown[1], +shown[2], +shown[3]] });
+        const shown = $('#planOutput').textContent.match(/(\\d+) badges? · (\\d+) badge points \\(the game's “Points Needed to Max”\\)/);
+        out.push({ name, row: row && [+row[1], +row[2]], plan: [tiers.length, gamePoints(tiers)], shown: shown && [+shown[1], +shown[2]] });
       }
       click('#planStyleClear'); click('#tab-calc');
       return out;`,

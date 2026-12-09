@@ -133,11 +133,11 @@ function nextNeed(v,b,t){
 const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
 // Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
 const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
-// The game's "Points Needed to Max" badge figure: each badge adds its tier's value and the total is rounded down.
-// Values in hundredths, fitted to 18 in-game readings (research/ingame-badge-notes.md); each is only known within a
-// range (Bronze 0–0.85, Silver 1.70–1.95, Gold 3.50–3.70, Diamond 6.00–6.20, Amethyst 9.00–9.20), so this is an estimate.
-const GAME_POINTS=[0,40,182,360,608,908];
-const gamePoints=tiers=>Math.floor(tiers.reduce((s,t)=>s+GAME_POINTS[t||0],0)/100);
+// Badge points, the game's "Points Needed to Max" figure: tiers count cumulatively (Bronze 1, Silver 1+2=3, Gold 6,
+// Diamond 10, Amethyst 15), the game shows 0.6 of the sum, rounded down. Inferred from 18 in-game readings, all matched
+// (research/ingame-badge-notes.md). GAME_POINTS is in tenths.
+const GAME_POINTS=[0,6,18,36,60,90];
+const gamePoints=tiers=>Math.floor(tiers.reduce((s,t)=>s+GAME_POINTS[t||0],0)/10);
 
 // ---- badge finder ----
 // Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.

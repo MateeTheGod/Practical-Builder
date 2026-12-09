@@ -4025,11 +4025,11 @@ function nextNeed(v,b,t){
 const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
 // Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
 const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
-// The game's "Points Needed to Max" badge figure: each badge adds its tier's value and the total is rounded down.
-// Values in hundredths, fitted to 18 in-game readings (research/ingame-badge-notes.md); each is only known within a
-// range (Bronze 0–0.85, Silver 1.70–1.95, Gold 3.50–3.70, Diamond 6.00–6.20, Amethyst 9.00–9.20), so this is an estimate.
-const GAME_POINTS=[0,40,182,360,608,908];
-const gamePoints=tiers=>Math.floor(tiers.reduce((s,t)=>s+GAME_POINTS[t||0],0)/100);
+// Badge points, the game's "Points Needed to Max" figure: tiers count cumulatively (Bronze 1, Silver 1+2=3, Gold 6,
+// Diamond 10, Amethyst 15), the game shows 0.6 of the sum, rounded down. Inferred from 18 in-game readings, all matched
+// (research/ingame-badge-notes.md). GAME_POINTS is in tenths.
+const GAME_POINTS=[0,6,18,36,60,90];
+const gamePoints=tiers=>Math.floor(tiers.reduce((s,t)=>s+GAME_POINTS[t||0],0)/10);
 
 // ---- badge finder ----
 // Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
@@ -4592,7 +4592,7 @@ function renderStyleTraits(){
 // Build options (buildOptions): the home build and nearby builds (other anomalies, a little more or less height or
 // wingspan, the player's other position), each with its style fit, the badges a style plan reaches there
 // (styleBadges, counted in the background a build at a time and cached) and what it changes. Sorts: overall (style
-// fit + ¼ per badge tier − ½ per step from home), style fit, badges, closest. Use switches to a row; while the build
+// fit + ¼ per badge point − ½ per step from home), style fit, badges, closest. Use switches to a row; while the build
 // is the player's match, the player card keeps showing the player, with the change in the notes. The home stays while
 // the build is one of its rows, so the list holds still after Use; any other build becomes the new home.
 const OPT_TOP=4,OPT_SORTS=[["overall","Overall"],["fit","Style fit"],["badges","Badges"],["close","Closest"]];
@@ -4616,8 +4616,8 @@ function renderBuildOpts(sc){
   setTimeout(step,0);
 }
 function drawBuildOpts(){
-  const el=document.getElementById("buildOpts"),home=optRows[0],hb=optBadges(home),tiers=r=>optBadges(r)?.tiers??hb?.tiers??0;
-  const score={overall:r=>r.fit+tiers(r)/4-r.dist/2,fit:r=>r.fit,badges:r=>(optBadges(r)?.badges??-1)*1000+tiers(r),close:r=>-r.dist*1000+r.fit}[optSort];
+  const el=document.getElementById("buildOpts"),home=optRows[0],hb=optBadges(home),pts=r=>optBadges(r)?.points??hb?.points??0;
+  const score={overall:r=>r.fit+pts(r)/4-r.dist/2,fit:r=>r.fit,badges:r=>(optBadges(r)?.points??-1)*1000+(optBadges(r)?.badges??0),close:r=>-r.dist*1000+r.fit}[optSort];
   const rows=[...optRows].sort((a,b)=>score(b)-score(a)),shown=optAll?rows:rows.slice(0,OPT_TOP);
   if(!optAll&&!shown.some(r=>sameBuild(r.build,build))){const cur=rows.find(r=>sameBuild(r.build,build));if(cur)shown[shown.length-1]=cur;}
   const an=A=>ANOM.find(([k])=>k===A)[1],sign=n=>n>0?`+${n}`:`−${-n}`,list=a=>a.slice(0,3).map(([k,n])=>`${NAMES[k]} ${sign(n)}`).join(", ");
@@ -4629,7 +4629,7 @@ function drawBuildOpts(){
       const change=r===home?"":`${r.gains.length?`Gains ${list(r.gains)}`:"No strength gains"}${r.losses.length?`; lower ${list(r.losses)}`:""}`;
       return `<div class="bopt${cur?" cur":""}"><span>${esc(what(r))}</span>
         <span class="stats"><span tabindex="0" data-tip="How high this build's caps are on the style's strengths (and a little on middling traits), from 0 (all 25) to 100 (all 99).">Style fit <b>${Math.round(r.fit)}</b></span>
-        <span tabindex="0" data-tip="Badges a plan with this style's minimums and the movement baseline reaches on this build, with no badge goals: what “Plan with these minimums” starts from. The game score estimates the badge panel's “Points Needed to Max”, which weighs higher tiers more.">${bd?`<b>${bd.badges}</b> badges, ${bd.tiers} tiers · game score about ${bd.points}`:"counting badges…"}</span>
+        <span tabindex="0" data-tip="Badges a plan with this style's minimums and the movement baseline reaches on this build, with no badge goals: what “Plan with these minimums” starts from. Badge points are the game's “Points Needed to Max”: Bronze 0.6, Silver 1.8, Gold 3.6, Diamond 6, Amethyst 9 a badge (tiers count cumulatively).">${bd?`<b>${bd.badges}</b> badges · ${bd.points} badge points`:"counting badges…"}</span>
         ${r===home?"":`<span>${r.dist} step${r.dist===1?"":"s"} away</span>`}</span>
         ${change?`<small>${esc(change)}</small>`:""}
         ${cur?`<span class="use status">Current</span>`:`<button class="btn ghost use" style="padding:3px 10px" data-ouse="${i}">Use</button>`}</div>`;}).join("")
@@ -4999,9 +4999,9 @@ function renderPlanResult(){
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
-  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"}, ${got.reduce((a,{tier})=>a+tier,0)} tiers</strong> · <span tabindex="0" data-tip="The game's badge panel shows “Points Needed to Max”, a badge score, not a count: each badge adds about 0.4 (Bronze), 1.8 (Silver), 3.6 (Gold), 6.1 (Diamond) or 9.1 (Amethyst), rounded down at the end. Fitted to 18 in-game readings; may be off by one.">about <b>${pts}</b> in game as “Points Needed to Max”</span></p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
+  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"} · <span tabindex="0" data-tip="What the game's badge panel shows as “Points Needed to Max”. Tiers count cumulatively: Bronze 1, Silver 3 (1+2), Gold 6, Diamond 10, Amethyst 15, and the game shows 0.6 of the total, rounded down (0.6, 1.8, 3.6, 6 or 9 a badge). Worked out from 18 in-game readings, all matched.">${pts} badge points</span></strong> (the game's “Points Needed to Max”)</p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
   markPlan(plan.ratings);
-  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${picks[badge.name]?" (minimum "+TIER[picks[badge.name]]+")":" (extra)"}`),"",`${got.length} badges, ${got.reduce((a,{tier})=>a+tier,0)} tiers; the game's "Points Needed to Max" should read about ${pts} (a badge score fitted to in-game readings, not a count).`,"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
+  const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${picks[badge.name]?" (minimum "+TIER[picks[badge.name]]+")":" (extra)"}`),"",`${got.length} badges, ${pts} badge points (the game's "Points Needed to Max": Bronze 1, Silver 3, Gold 6, Diamond 10, Amethyst 15 a badge, times 0.6, rounded down).`,"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
     try{await navigator.clipboard.writeText(text);status.textContent="Plan copied.";}
     catch{const area=document.createElement("textarea");area.value=text;area.setAttribute("aria-label","Plan text to copy");area.style.cssText="width:100%;height:220px;margin-top:12px";output.appendChild(area);area.focus();area.select();status.textContent="Select and copy the plan text below.";}
