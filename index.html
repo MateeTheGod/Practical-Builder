@@ -219,10 +219,10 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
           <div class="row"><label for="styleSearch" class="status">Mix in another player's style</label>
             <input id="styleSearch" class="search" type="search" placeholder="Player name" autocomplete="off"></div>
           <div class="phits" id="styleHits" role="list"></div>
-          <p class="status" id="styleHead" style="margin:0;font-size:12px">Minimums for this build, out of its caps. Tap a name for the stats behind it.</p>
+          <p class="status" id="styleHead" style="margin:0;font-size:12px">Style minimums / this build's cap. Tap a name for why.</p>
           <div id="styleTraits"></div>
           <button class="btn ghost" id="styleMore" style="padding:5px 12px;justify-self:start" hidden></button>
-          <p class="status" id="styleGap" style="margin:0;font-size:12px"></p>
+          <p class="status" id="styleGap" style="margin:0;font-size:12px" tabindex="0"></p>
           <button class="btn" id="stylePlan">Plan with these minimums</button>
         </div>
       </div>
@@ -268,18 +268,18 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
     <div id="planStyle" class="card notice" style="margin-bottom:14px" hidden><span role="status"></span><button class="btn ghost" id="planStyleBack" style="padding:5px 12px">Back to the style</button><button class="btn ghost" id="planStyleClear" style="padding:5px 12px">Remove style minimums</button></div>
     <div class="grid">
       <div class="card plan-side">
-        <p>Pick badge goals. The plan meets them, then adds tiers while the predicted meter stays within 99.</p>
+        <p>Pick badge goals. The plan meets them, then fills the rest of the meter.</p>
         <p class="status" id="planStatus" role="status" aria-live="polite"></p>
         <button class="btn" id="planJump" disabled>View attribute plan</button>
-        <div class="opts"><button class="btn ghost" id="planMax">Highest available tiers</button><button class="btn ghost" id="planClear">Clear badge goals</button></div>
+        <div class="opts"><button class="btn ghost" id="planMax">Best tiers that fit</button><button class="btn ghost" id="planClear">Clear badge goals</button></div>
         <label class="status"><input type="checkbox" id="planSafe" checked> Use the lower cap where ±1 is flagged</label>
-        <label class="status"><input type="checkbox" id="planImprove" checked> Add extra badge tiers after the goals, for the most badge points (may lower ratings without a minimum)</label>
+        <label class="status"><input type="checkbox" id="planImprove" checked> Fill the meter with extra badge tiers (may lower ratings without a minimum)</label>
         <div class="status opts" style="gap:6px"><label><input type="checkbox" id="planBaseOn" checked> Keep Speed, Acceleration and Stamina at least</label><input id="planBaseN" type="number" min="26" max="99" step="1" value="60" aria-label="Movement baseline" style="width:64px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--fg);font:inherit"><span>or the cap</span></div>
         <div class="row"><label for="planFloorAttr" class="label">Rating minimums and maximums</label><select id="planFloorAttr"></select><div class="opts"><button class="btn ghost" id="planAddFloor">Add minimum</button><button class="btn ghost" id="planAddCeiling">Add maximum</button></div></div>
         <div id="planFloors" class="ctl"></div>
         <div id="planCeilings" class="ctl"></div>
         <details class="status more"><summary>Predicted, unverified on most builds. How it works</summary>
-          <p>Extra tiers: the improvement step counts badge points (as the game's “Points Needed to Max” does, a higher tier is worth more than a new low one), not which badges matter to you, so it may lower a rating you care about to fit other badges (one test: adding Rim Saver dropped Driving Layup to 25). Add a minimum for every rating you need; set a minimum and maximum to the same number to lock a rating.</p>
+          <p>Extra tiers go for the most badge points (the game's “Points Needed to Max”), not the badges you care about, so a rating without a minimum may drop (one test: adding Rim Saver dropped Driving Layup to 25). Set a minimum and maximum to the same number to lock a rating.</p>
           <p>Meter: each point costs 1 up to 89 and 3 from 90. How fast the meter fills depends on the build (914 total on a 6'5 SG, 1055 on a 6'6 Bulky PG). The model was fitted on six builds and twelve SG variants and is within ±1 on every tested build, but untested on most profiles; the plan stays a little under where tested builds stopped. Check the meter in the game before relying on a plan near the limit.</p>
           <p>Rating links: raising some ratings pulls others up (Driving Dunk keeps Vertical within 20, Mid-Range Shot keeps Three-Point and Moving Shot within 30). Pulled ratings are counted in the cost. Links were measured on one profile.</p>
         </details>
@@ -304,13 +304,13 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="row"><span class="label">Attribute limits</span>
           <div class="lims" id="lims"></div>
           <div class="opts"><button class="btn ghost" id="addLim" style="padding:7px 12px">+ Add limit</button></div>
-          <span class="status" style="font-size:12px">On predicted caps. "At least"/"at most" filter; "highest"/"lowest" rank.</span></div>
+          <span class="status" style="font-size:12px">At least: the cap must reach it. At most: the most you'll raise it. Highest/lowest: rank by cap.</span></div>
         <div class="opts"><button class="btn" id="run">Find builds</button><button class="btn ghost" id="clear">Clear badge goals</button></div>
         <p id="filterState" role="status" aria-live="polite"></p>
         <div class="status" id="pickSummary"></div>
       </div>
       <div class="card" style="min-width:0">
-        <div class="label" style="margin-bottom:8px">Badge goals <span style="text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400">· minimum tier, shared with the Optimizer</span></div>
+        <div class="label" style="margin-bottom:8px">Badge goals <span style="text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400">· minimum tier, also used in Plan</span></div>
         <div class="row" style="margin-bottom:12px"><label for="findFilter" class="label">Find a badge</label><input id="findFilter" class="search" type="search" placeholder="Badge name"></div>
         <div class="badges" id="picker"></div><p class="status" id="findFilterEmpty" hidden>No matching badges.</p>
       </div>
@@ -319,7 +319,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
       <p id="searchState" role="status" aria-live="polite"></p>
       <p class="status" id="searchSummary"></p>
       <div class="label" id="resTitle" style="margin-bottom:4px">Results</div>
-      <p class="status" style="margin:0 0 10px">Every weight, body type and anomaly is searched. Caps are predicted; a 99 OVR allocation is unverified.</p>
+      <p class="status" style="margin:0 0 10px">Badges count every rating at its predicted cap, more than the 99 meter fits at once. Plan a build to see what fits.</p>
       <div class="results" id="results"></div>
     </div>
   </section>
@@ -4589,7 +4589,7 @@ function renderStyle(){
   document.getElementById("styleSearch").disabled=styleMix.length>=STYLE_MAX;
   // Tracking stats start in the first style season, so a player whose style comes from it may have peaked earlier.
   const early=styleMix.map(([n])=>n).filter(n=>styleSeason(n)===PLAYERS.styleSeasons[0]),eb=document.getElementById("styleEarly");
-  eb.hidden=!early.length;eb.textContent=early.length?`${early.join(", ")}: ${PLAYERS.styleSeasons[0]} is the first season with tracking stats, so ${early.length>1?"these styles come":"this style comes"} from then, which may be after the real prime.`:"";
+  eb.hidden=!early.length;eb.textContent=early.length?`${early.join(", ")}: tracking stats start in ${PLAYERS.styleSeasons[0]}, so the real prime may be earlier.`:"";
   renderStyleTraits();
 }
 // The style's minimums on the current build: [{k, score, target, cap}], strongest first. caps use the lower value where ±1.
@@ -4599,8 +4599,8 @@ function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of
 function styleSqueeze(t){
   const mixed=t.added.length>0,low=mixed?t.mainLowered:t.lowered,who=mixed?`${mainName(styleMix)}'s`:"these",out=[];
   const gone=[...new Set([...(mixed?t.mainDropped:[]),...t.dropped])].map(k=>NAMES[k]);
-  if(low.length)out.push(`The meter can't fit all of ${who} strengths at their tier, so the weakest drop a tier at a time (${low.map(k=>NAMES[k]).join(", ")}); the strongest keep theirs.`);
-  if(mixed&&t.lowered.length)out.push(`The other players' strengths fit in the room left after ${mainName(styleMix)}'s, so some drop a tier.`);
+  if(low.length)out.push(`Lowered a tier to fit the meter: ${low.map(k=>NAMES[k]).join(", ")}.`);
+  if(mixed&&t.lowered.length)out.push(`Other players' strengths fit after ${mainName(styleMix)}'s: ${t.lowered.map(k=>NAMES[k]).join(", ")} lowered.`);
   if(gone.length)out.push(`Dropped: ${gone.join(", ")}.${mixed?" Give a player the top weight to fit their strengths first.":""}`);
   return out.length?out.join(" ")+" ":"";
 }
@@ -4616,14 +4616,15 @@ function renderStyleTraits(){
   if(!sc){renderBuildOpts(null);el.innerHTML=styleMix.length?`<p class="status">Every weight is 0.</p>`:"";document.getElementById("styleMore").hidden=true;renderOpenPlan();return;}
   renderOpenPlan();renderBuildOpts(sc);
   const caps=styleCaps(),base=baseFloors(caps,{},{},planBase),t=mixTargets(styleOf(styleMix),caps,build.pos,base);
-  document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Each score is a skill tier (Bronze from ${Math.round(100*STYLE_FIT.tiers[0])}, then ${STYLE_FIT.tiers.slice(1).map((x,i)=>`${TIER[i+2]} ${Math.round(100*x)}`).join(", ")}), and the minimum is that tier's badge breakpoint, so no meter goes between breakpoints; under Bronze the rating is left to the badges. Speed, Acceleration and Stamina use shares of the cap instead. Strengths (Gold and up) come first; middling ones only from the meter left over. ${planBase?`The plan also keeps Speed, Acceleration and Stamina at ${planBase} or more (the movement baseline, set in Plan).`:"The movement baseline is off in Plan."}`;
+  document.getElementById("styleGap").textContent=`${styleSqueeze(t)}Each minimum is the badge breakpoint for the trait's skill tier; under Bronze, none. ${planBase?`Plan also keeps Speed, Acceleration and Stamina at ${planBase}+.`:""}`;
+  document.getElementById("styleGap").dataset.tip=`Skill tiers by style score: Bronze ${STYLE_FIT.tiers.map((x,i)=>`${i?TIER[i+1]+" ":""}${Math.round(100*x)}`).join(", ")}. A breakpoint is the lowest rating any badge asks of that attribute at that tier, so no meter goes between breakpoints. Speed, Acceleration and Stamina use shares of the cap instead. Strengths (Gold and up) come first; Bronze and Silver traits only from the meter left over.`;
   const rows=Object.entries(sc).sort((a,b)=>(t.targets[b[0]]??0)-(t.targets[a[0]]??0)||b[1]-a[1]),more=document.getElementById("styleMore");
   more.hidden=rows.length<=STYLE_TOP;more.textContent=styleAll?"Show fewer":`Show all ${rows.length}`;
   // With a mix, rows another player raised name that player (the one scoring highest there).
   const others=styleMix.filter(([n,w])=>w>0&&n!==mainName(styleMix)).map(([n])=>[n,playerStyle(styleRowOf(n))]);
   const src=k=>{if(!t.added.includes(k))return "";const [n]=others.reduce((a,b)=>b[1][k]>a[1][k]?b:a);return n.split(" ").slice(1).join(" ")||n;};
   el.innerHTML=rows.slice(0,styleAll?rows.length:STYLE_TOP).map(([k,s])=>{const M=STYLE_MAP[k],n=t.targets[k],on=t.floors[k]!==undefined,mid=t.middling.includes(k),from=src(k);
-    const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap: ${t.tiers[k]?`${TIER[t.tiers[k]]} ${MOVEMENT.attrs.includes(k)?"(a share of the cap; movement matters outside badges)":"badge breakpoint"}${t.tiers[k]<styleTier(s)?`, lowered from ${TIER[styleTier(s)]} to fit the meter`:""}`:"from another player's style"}${mid?", a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}, below Bronze`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
+    const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap: ${t.tiers[k]?`${TIER[t.tiers[k]]} ${MOVEMENT.attrs.includes(k)?"(a share of the cap; movement matters outside badges)":"badge breakpoint"}${t.tiers[k]<styleTier(s)?`, lowered from ${TIER[styleTier(s)]} ${[...t.lowered,...(t.mainLowered??[])].includes(k)?"to fit the meter":"to what this build's cap reaches"}`:""}`:"from another player's style"}${mid?", a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}, below Bronze`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}${from?`<small class="src"> · ${esc(from)}</small>`:""}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
 // Build options (buildOptions): the home build and nearby builds (other anomalies and body types, a little more or
@@ -4644,7 +4645,7 @@ function renderBuildOpts(sc){
   const pos=matched&&matched.positions.includes(optHome.pos)?matched.positions:[optHome.pos];
   // The search (a few thousand builds) reruns only when the style, home build or positions change.
   const rk=`${JSON.stringify(sc)}|${bKey(optHome)}|${pos}`;if(rk!==optRowsKey){optRowsKey=rk;optRows=buildOptions(sc,optHome,pos)||[];}box.hidden=optRows.length<2;if(box.hidden){el.innerHTML="";return;}
-  document.getElementById("buildOptsN").textContent=`· ${optRows.length-1} other build${optRows.length===2?"":"s"} to compare`;
+  document.getElementById("buildOptsN").textContent=`· ${optRows.length-1} other${optRows.length===2?"":"s"}`;
   // Closed, the list waits: nothing is drawn or counted until it opens.
   if(!box.open){optRun++;return;}
   drawBuildOpts();
@@ -4670,10 +4671,10 @@ function drawBuildOpts(){
       return `<div class="bopt${cur?" cur":""}"><span>${esc(what(r))}</span>
         <span class="stats"><span tabindex="0" data-tip="How high this build's caps are on the style's strengths (and a little on middling traits), from 0 (all 25) to 100 (all 99).">Style fit <b>${Math.round(r.fit)}</b></span>
         <span tabindex="0" data-tip="Badges a plan with this style's minimums and the movement baseline reaches on this build, with no badge goals: what “Plan with these minimums” starts from. Badge points are the game's “Points Needed to Max”: Bronze 0.6, Silver 1.8, Gold 3.6, Diamond 6, Amethyst 9 a badge (tiers count cumulatively).">${bd?`<b>${bd.badges}</b> badges · ${bd.points} badge points`:"counting badges…"}</span>
-        ${r===home?"":`<span>${r.dist} step${r.dist===1?"":"s"} away${r.far?` · <span tabindex="0" data-tip="Further than the nearby builds (up to ${FIT_BUILD.far} inches, any body type), listed because its caps suit the style better than any of them.">further</span>`:""}</span>`}</span>
+        ${r===home?"":`<span tabindex="0" data-tip="Steps: 1 per inch of height or wingspan, 1 per body type, 2 for an anomaly, 4 for a position.">${r.dist} step${r.dist===1?"":"s"} away${r.far?` · <span tabindex="0" data-tip="Further than the nearby builds (up to ${FIT_BUILD.far} inches, any body type), listed because its caps suit the style better than any of them.">further</span>`:""}</span>`}</span>
         ${change?`<small>${esc(change)}</small>`:""}
         ${cur?`<span class="use status">Current</span>`:`<button class="btn ghost use" style="padding:3px 10px" data-ouse="${i}">Use</button>`}</div>`;}).join("")
-    +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:"Badges: what a plan with this style reaches. Steps: inches moved, 1 per body type, 2 for an anomaly, 4 for a position."}</span></div>`;
+    +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:""}</span></div>`;
 }
 {const box=document.getElementById("buildOptsBox");box.open=optOpen;
   box.addEventListener("toggle",()=>{if(box.open===optOpen)return;optOpen=box.open;store.set("opt-open",optOpen);if(optOpen)renderBuildOpts(styleMix.length?currentStyle():null);});}
@@ -4833,7 +4834,7 @@ function requirementsKey(){return JSON.stringify({pos:fPos.value,size,picks:Obje
 function requirementsSummary(){
   const parts=[fPos.value==="ALL"?"Any position":POSN[fPos.value],rangeText("Height",size.h),rangeText("Wingspan",size.ws)].filter(Boolean);
   parts.push(Object.keys(picks).length?Object.entries(picks).map(([name,tier])=>`${name} ${TIER[tier]}+`).join(", "):"No badge requirements");
-  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"No attribute limits");
+  parts.push(lims.length?lims.map(([k,op,n])=>`${NAMES[k]} ${OPS.find(([key])=>key===op)[1].toLowerCase()}${op==="min"||op==="max"?" "+n:""}`).join(", "):"");
   return parts.join(" · ");
 }
 function markSearchChanged(){
@@ -4899,7 +4900,7 @@ async function runFinder(){
       +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]<r.cap[k]?`${r.v[k]} (cap ${r.cap[k]})`:r.v[k]+(r.alt[k]!==undefined?" ±1":"")}</span>`).join("");
     const all=BADGES.map(bd=>tierOf(r.v,bd)).filter(Boolean);
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
-      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`<span tabindex="0" data-tip="Every badge these caps reach and its badge points (the game's “Points Needed to Max”). With every rating at its cap, so more than the 99 meter allows at once; the Optimizer plan shows what fits.">${all.length} badges · ${gamePoints(all)} badge points at the caps</span>`,`${Object.keys(r.alt).length} marked ±1`,r.estN?`${r.estN} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
+      <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`<span tabindex="0" data-tip="Every badge these caps reach and its badge points (the game's “Points Needed to Max”). With every rating at its cap, so more than the 99 meter allows at once; the Optimizer plan shows what fits.">${all.length} badges · ${gamePoints(all)} badge points at the caps</span>`,Object.keys(r.alt).length?`±1 on ${Object.keys(r.alt).length} cap${Object.keys(r.alt).length===1?"":"s"}`:"",r.estN?`${r.estN} cap${r.estN===1?"":"s"} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
       <div class="opts" style="gap:6px"><button class="btn" data-open="plan">Plan this build</button><button class="btn ghost" data-open="calc">View caps</button></div>`;
     d.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{const t=btn.dataset.open;build={...r.b};
       // "At most" limits become Optimizer maximums, so the plan keeps those ratings down too.
@@ -5017,13 +5018,13 @@ function renderPlanResult(){
     const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter,prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:meter.maxCost});
   }
-  catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge targets and attribute limits.";output.textContent=error.message;return;}
+  catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge goals and rating limits.";output.textContent=error.message;return;}
   if(!plan.ok){
     status.textContent="Some requirements conflict with your attribute limits, profile caps or the 99 meter."+bounds.note;
-    output.innerHTML='<h3>Targets that do not fit</h3>';
+    output.innerHTML='<h3>Goals that do not fit</h3>';
     for(const error of plan.errors){
       const item=document.createElement("p");item.className="plan-error";
-      item.textContent=error.type==="budget"?`These targets and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
+      item.textContent=error.type==="budget"?`These goals and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
       output.appendChild(item);
     }
     // Goals above this build's caps or limits: one click lowers each to the highest tier it can reach (0 = remove).
@@ -5036,14 +5037,14 @@ function renderPlanResult(){
     return;
   }
   const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
-  const extra=badges.filter(({badge,tier})=>tier>0&&!picks[badge.name]).length,got=badges.filter(({tier})=>tier>0),pts=gamePoints(got.map(({tier})=>tier));
-  status.textContent=`${count?`${count} badge minimum${count===1?"":"s"} met.`:"Attribute limits met."} ${planImprove?`${gamePoints(BADGES.map(b=>tierOf(plan.ratings,b)))-gamePoints(BADGES.map(b=>tierOf(plan.minimumRatings,b)))} badge points gained after the minimum plan. `:""}${extra} additional badge${extra===1?" qualifies":"s qualify"}.${bounds.note}`;
-  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`Minimum plan: cost ${plan.minimumMeterCost}; improvement step adds ${plan.meterCost-plan.minimumMeterCost}. It adds the most badge points it can find (a bounded search, not a proven maximum)${planStyle?", favouring badges on the playing style's stronger ratings":", whichever badges they are"}; ${count?"add minimums for ratings you need.":"pick badge goals to steer it."}`:"Minimums only; badge improvement is off."} The meter model was fitted on six builds and checked on five more, within ±1 on each; the rating links were checked on three.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
+  const got=badges.filter(({tier})=>tier>0),pts=gamePoints(got.map(({tier})=>tier));
+  status.textContent=`${count?`${count} badge goal${count===1?"":"s"} met. `:""}${got.length} badges · ${pts} badge points${(n=>n>0?` (${n} from filling the meter)`:"")(planImprove&&plan.minimumRatings?pts-gamePoints(BADGES.map(b=>tierOf(plan.minimumRatings,b))):0)}.${bounds.note}`;
+  output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`The rest of the meter goes to the most badge points the search finds${planStyle?", favouring the style's stronger ratings":""}. `:""}Meter model within ±1 on 11 tested builds.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
     const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
-  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"} · <span tabindex="0" data-tip="What the game's badge panel shows as “Points Needed to Max”. Tiers count cumulatively: Bronze 1, Silver 3 (1+2), Gold 6, Diamond 10, Amethyst 15, and the game shows 0.6 of the total, rounded down (0.6, 1.8, 3.6, 6 or 9 a badge). Worked out from 19 in-game readings, all matched.">${pts} badge points</span></strong> (the game's “Points Needed to Max”)</p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
+  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"} · <span tabindex="0" data-tip="What the game's badge panel shows as “Points Needed to Max”. Tiers count cumulatively: Bronze 1, Silver 3 (1+2), Gold 6, Diamond 10, Amethyst 15, and the game shows 0.6 of the total, rounded down (0.6, 1.8, 3.6, 6 or 9 a badge). Worked out from 19 in-game readings, all matched.">${pts} badge points</span></strong> (the game's “Points Needed to Max”)</p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · goal "+TIER[picks[badge.name]]+"+":""}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
   markPlan(plan.ratings);
   const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${picks[badge.name]?" (minimum "+TIER[picks[badge.name]]+")":" (extra)"}`),"",`${got.length} badges, ${pts} badge points (the game's "Points Needed to Max": Bronze 1, Silver 3, Gold 6, Diamond 10, Amethyst 15 a badge, times 0.6, rounded down).`,"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
@@ -5062,7 +5063,7 @@ function markPlan(ratings){
 // Over the meter: list single changes that would make the plan fit, or the biggest savings if none does.
 function renderCuts(output,input){
   const {cuts,budget}=ThresholdPlanner.suggestCuts(input),fit=cuts.filter(c=>c.fits);
-  const say=c=>c.type==="badge"?(c.to?`Lower ${c.name} to ${TIER[c.to]}`:`Remove the ${c.name} target`):(c.to?`Lower the ${NAMES[c.attr]} minimum to ${c.to}`:`Remove the ${NAMES[c.attr]} minimum`);
+  const say=c=>c.type==="badge"?(c.to?`Lower ${c.name} to ${TIER[c.to]}`:`Remove the ${c.name} goal`):(c.to?`Lower the ${NAMES[c.attr]} minimum to ${c.to}`:`Remove the ${NAMES[c.attr]} minimum`);
   const head=document.createElement("h3");head.textContent=fit.length?"Any one of these changes fits the meter":"No single change fits; these save the most";
   const list=document.createElement("ul");list.className="status";
   for(const c of (fit.length?fit:cuts).slice(0,6)){const li=document.createElement("li");li.textContent=`${say(c)} (cost ${c.cost} of about ${budget})`;list.appendChild(li);}
@@ -5089,7 +5090,11 @@ document.getElementById("editProfile").onclick=()=>{selectTab("calc");document.g
 document.getElementById("planFilter").oninput=()=>filterBadges("planFilter","planTargets","planFilterEmpty");
 document.getElementById("planSafe").onchange=event=>{planSafe=event.target.checked;savePlan();refreshPlan();};
 document.getElementById("planImprove").onchange=event=>{planImprove=event.target.checked;savePlan();renderPlanResult();};
-document.getElementById("planMax").onclick=()=>{const {limits}=currentPlanCaps();setPicks(Object.fromEntries(BADGES.map(b=>[b.name,tierOf(limits,b)]).filter(([,t])=>t)));};
+// Goals from the best plan with no goals (the same search that fills the meter), so they always fit it.
+document.getElementById("planMax").onclick=()=>{const {res,caps}=currentPlanCaps(),{floors,ceilings,problems}=planBounds();if(problems.length)return;
+  Object.assign(floors,baseFloors(caps,floors,ceilings,planBase));
+  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined});
+  if(plan.ok)setPicks(Object.fromEntries(BADGES.map(b=>[b.name,tierOf(plan.ratings,b)]).filter(([,t])=>t)));};
 document.getElementById("planClear").onclick=()=>setPicks({});
 document.getElementById("planAddFloor").onclick=()=>{const k=planFloorAttr.value;if(planFloors[k]===undefined)planFloors[k]=25;savePlan();renderPlanFloors();renderPlanResult();document.getElementById("plan-floor-"+k).focus();};
 document.getElementById("planFloors").addEventListener("input",event=>{
@@ -5152,7 +5157,7 @@ document.getElementById("share").onclick=async()=>{
   const url=shareLink(),box=document.getElementById("shareBox"),input=box.querySelector("input");
   input.value=url;box.hidden=false;document.getElementById("shareNote").hidden=true;
   let copied=false;try{await navigator.clipboard.writeText(url);copied=true;}catch(e){}
-  box.querySelector("span").textContent=`${copied?"Link copied.":"Copy this link."} It opens this build${matched||styleMix.length?", the player and playing style":""}, your badge goals and rating limits on this step.`;
+  box.querySelector("span").textContent=`${copied?"Link copied":"Copy this link"}: this build${matched||styleMix.length?", player, style":""}, goals and limits.`;
   input.focus();input.select();
 };
 for(const btn of document.querySelectorAll(".notice [data-close]"))btn.onclick=()=>{btn.closest(".notice").hidden=true;};
