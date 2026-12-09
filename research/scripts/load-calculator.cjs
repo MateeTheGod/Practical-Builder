@@ -11,7 +11,7 @@ const NAMES = ['MODEL', 'ThresholdPlanner', 'NAMES', 'GROUPS', 'POSN', 'ANOM', '
   'BADGES', 'compute', 'parseBadges', 'get', 'altShort', 'tierShort', 'tierOf', 'nextNeed', 'lbl', 'TIER',
   'limPass', 'limScore', 'limBord', 'buildCount', 'allBuilds', 'scoreBuild', 'rankCandidates', 'tieBreaks', 'rankFinal', 'rankBuilds', 'esc', 'num',
   'PLAYERS', 'matchPlayer', 'findPlayers', 'playerRow', 'playerPositions',
-  'STYLE_MAP', 'STYLE_FIT', 'playerStyle', 'blendStyles', 'styleTargets', 'mixTargets', 'styleBuild', 'FIT_BUILD', 'buildOptions', 'styleBadges', 'matchPlayerStyled', 'percentile', 'MOVEMENT', 'baseFloors'];
+  'STYLE_MAP', 'STYLE_FIT', 'playerStyle', 'blendStyles', 'styleTargets', 'mixTargets', 'styleBuild', 'FIT_BUILD', 'buildOptions', 'styleBadges', 'matchPlayerStyled', 'percentile', 'MOVEMENT', 'baseFloors', 'GAME_POINTS', 'gamePoints'];
 
 function loadCalculator() {
   const read = file => fs.readFileSync(path.join(root, file), 'utf8');

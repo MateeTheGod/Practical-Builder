@@ -427,20 +427,22 @@ async function main() {
       assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ nearby builds? to compare/);
       assert.equal(v.closed.after, false); assert.ok(v.closed.reopened >= 2); });
 
-    await step('a build option counts the badges and tiers the Plan tab gives after Plan with these minimums', `
+    await step('a build option counts the badges, tiers and game score the Plan tab gives after Plan with these minimums', `
       const out = [];
       for (const name of ['Kevin Durant', 'Dwyane Wade', 'Nikola Jokic', 'Stephen Curry']) {
         click('#tab-calc'); usePlayer(findPlayers(name, 1)[0]);
         if (!$('#buildOptsBox').open) click('#buildOptsBox summary');
         for (let i = 0; i < 200 && /counting badges/i.test($('#buildOpts').textContent); i++) await new Promise(r => setTimeout(r, 50));
-        const row = $('#buildOpts .bopt.cur').textContent.match(/(\\d+) badges, (\\d+) tiers/);
+        const row = $('#buildOpts .bopt.cur').textContent.match(/(\\d+) badges, (\\d+) tiers · game score about (\\d+)/);
         setPicks({}); click('#stylePlan');
         const tiers = $$('#planTargets button.planned[data-tier]').map(b => +b.dataset.tier).filter(Boolean);
-        out.push({ name, row: row && [+row[1], +row[2]], plan: [tiers.length, tiers.reduce((a, b) => a + b, 0)] });
+        const shown = $('#planOutput').textContent.match(/(\\d+) badges?, (\\d+) tiers · about (\\d+) in game as “Points Needed to Max”/);
+        out.push({ name, row: row && [+row[1], +row[2], +row[3]], plan: [tiers.length, tiers.reduce((a, b) => a + b, 0), gamePoints(tiers)],
+          shown: shown && [+shown[1], +shown[2], +shown[3]] });
       }
       click('#planStyleClear'); click('#tab-calc');
       return out;`,
-    v => { for (const r of v) assert.deepEqual(r.row, r.plan, r.name); });
+    v => { for (const r of v) { assert.deepEqual(r.row, r.plan, r.name); assert.deepEqual(r.shown, r.plan, `${r.name} plan output`); } });
 
     await step('a player outside the game size range gets a one-line note with a Why link', `
       click('#tab-calc'); const tall = PLAYERS.players.reduce((a, r) => r[4] > a[4] ? r : a)[0];

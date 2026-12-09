@@ -133,6 +133,11 @@ function nextNeed(v,b,t){
 const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
 // Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
 const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
+// The game's "Points Needed to Max" badge figure: each badge adds its tier's value and the total is rounded down.
+// Values in hundredths, fitted to 18 in-game readings (research/ingame-badge-notes.md); each is only known within a
+// range (Bronze 0–0.85, Silver 1.70–1.95, Gold 3.50–3.70, Diamond 6.00–6.20, Amethyst 9.00–9.20), so this is an estimate.
+const GAME_POINTS=[0,40,182,360,608,908];
+const gamePoints=tiers=>Math.floor(tiers.reduce((s,t)=>s+GAME_POINTS[t||0],0)/100);
 
 // ---- badge finder ----
 // Limits are [attr, op, n]: "min"/"max" are hard limits, "hi"/"lo" ask for the highest/lowest value.
@@ -429,7 +434,7 @@ function styleBadges(build,mix,base=MOVEMENT.value){
     meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:blendStyles(mix)});
   if(!plan.ok)return null;
   const got=BADGES.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
-  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0)};
+  return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0),points:gamePoints(got)};
 }
 
 // A player's match (matchPlayer) with the anomaly picked for their playing style: styleBuild over the anomalies only,

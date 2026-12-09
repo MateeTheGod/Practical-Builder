@@ -287,6 +287,24 @@ assert.ok(kdFit.gains.some(([k, n]) => k === 'TP' && n >= 8), JSON.stringify(kdF
     assert.ok(got && got.badges > 10 && got.tiers >= got.badges, `Wade option ${JSON.stringify(o.build)}: ${JSON.stringify(got)}`);
   }
 }
+// The game's "Points Needed to Max" readings on Kevin Durant's match (research/ingame-badge-notes.md): the badges at
+// each rating set, scored by gamePoints, give the figure the game showed.
+{
+  const all = Object.fromEntries(fixture.MODEL.attrs.map(k => [k, 25]));
+  const full = { CS: 73, DL: 81, DD: 55, SD: 45, MR: 89, TP: 88, MS: 83, FT: 99, PA: 88, BH: 64, PC: 78, ID: 46, PD: 87, LS: 68, ST: 45, BL: 44, RB: 25, SP: 80, AC: 77, STR: 71, VE: 35, STA: 85 };
+  const readings = [[all, 0], [{ ...all, FT: 79 }, 0], [{ ...all, FT: 84 }, 1], [{ ...all, FT: 89 }, 3], [{ ...all, FT: 96 }, 6], [{ ...all, FT: 99 }, 9],
+    [{ ...all, FT: 79, RB: 99 }, 9], [{ ...all, FT: 99, RB: 99 }, 18], [{ ...all, FT: 99, RB: 99, PA: 88 }, 33], [full, 106]];
+  let cur = { ...full, FT: 44, PA: 25, MR: 58, TP: 28 };
+  readings.push([cur, 44]);
+  for (const [k, n, want] of [['CS', 31, 40], ['DL', 25, 33], ['BH', 25, 31], ['PC', 25, 25], ['PD', 25, 7], ['LS', 25, 7], ['STR', 79, 7], ['STR', 25, 5], ['SP', 47, 0]]) {
+    cur = { ...cur, [k]: n };
+    readings.push([cur, want]);
+  }
+  for (const [v, want] of readings) {
+    const got = fixture.gamePoints(BADGES.map(b => tierOf(v, b)));
+    assert.equal(got, want, `Points Needed to Max for ${JSON.stringify(v)}`);
+  }
+}
 // With a style, extra tiers are not chased for badges that need a rating the style is weak at; goals still are.
 {
   const wade = playerRow(PLAYERS.players.find(r => r[0] === 'Dwyane Wade')), m = matchPlayer(wade), sc = playerStyle(wade), res = compute(m.build);
