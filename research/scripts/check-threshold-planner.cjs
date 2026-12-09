@@ -117,7 +117,8 @@ const expensiveBadges=expensiveAttrs.map(k=>badge(k,[90,93,96,99].map(n=>[[[k,n]
 const costInput={attrs:expensiveAttrs,caps:{A:99,B:99,C:99,D:99},badges:expensiveBadges,targets:{A:4},budget:300};
 const improved=maximize(costInput);
 assert.equal(improved.ok,true);assert.equal(improved.ratings.A,99);assert.ok(improved.meterCost<=300);
-const scoreHigh=v=>expensiveAttrs.reduce((sum,k)=>sum+[90,93,96,99].filter(n=>v[k]>=n).length,0);
+// Extra tiers aim for badge points (tiers count cumulatively: 1, 3, 6, 10), checked against every combination.
+const scoreHigh=v=>expensiveAttrs.reduce((sum,k)=>sum+[0,1,3,6,10][[90,93,96,99].filter(n=>v[k]>=n).length],0);
 let bestScore=0;
 for(const A of [99])for(const B of [25,90,93,96,99])for(const C of [25,90,93,96,99])for(const D of [25,90,93,96,99]){
   const v={A,B,C,D};if(meterCost(v)<=300)bestScore=Math.max(bestScore,scoreHigh(v));

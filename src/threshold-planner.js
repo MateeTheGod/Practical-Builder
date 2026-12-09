@@ -145,6 +145,9 @@ const ThresholdPlanner = (() => {
   }
 
   const PREFER_MIN = 0.4;
+  // A badge's value at each tier, as the game's "Points Needed to Max" counts it: tiers add up (Bronze 1, Silver 1+2,
+  // Gold 1+2+3, ...), so a higher tier is worth more than a new low one. The game shows 0.6 of the sum, rounded down.
+  const TIER_POINTS = [0, 1, 3, 6, 10, 15];
   function maximize(input) {
     const line = input.meter || meterFor(input.caps, input.position);
     const budget = input.budget ?? line?.maxCost;
@@ -156,6 +159,8 @@ const ThresholdPlanner = (() => {
     const caps = Object.fromEntries(attrs.map(k => [k, Math.min(input.caps[k], input.ceilings?.[k] ?? 99)]));
     const tier = (v, badge) => tierOf(v, badge, dunkMode);
     const score = v => badges.reduce((sum, b) => sum + tier(v, b), 0);
+    const points = v => badges.reduce((sum, b) => sum + TIER_POINTS[tier(v, b)], 0);
+    // Extra tiers are scored by TIER_POINTS, so the search aims for the game's badge points, not a count of tiers.
     // prefer = {attr: 0..1} (a playing style's scores): extra tiers count more for badges built on preferred ratings.
     // A tier's fit is its best alternative rule, a rule's is its least preferred rating (0.5 for unscored ones), and a
     // badge's is its least fitting tier, so a badge needing a weak rating counts little even when it also uses a strong
@@ -173,7 +178,7 @@ const ThresholdPlanner = (() => {
       return fit < PREFER_MIN ? 0 : 0.25 + fit;
     };
     const weights = new Map(badges.map(b => [b, weightOf(b)]));
-    const rankScore = v => badges.reduce((sum, b) => sum + weights.get(b) * tier(v, b), 0);
+    const rankScore = v => badges.reduce((sum, b) => sum + weights.get(b) * TIER_POINTS[tier(v, b)], 0);
     const cost = v => attrs.reduce((sum, k) => sum + stepCost(v[k]), 0);
     const seed = required.ratings;
     const rank = (a, b) => b.score - a.score || a.cost - b.cost;
@@ -211,7 +216,7 @@ const ThresholdPlanner = (() => {
     const plan = solve({ ...input, targets: achieved, budget });
     if (!plan.ok) throw new Error('Could not retain achieved badge tiers');
     return { ...plan, minimumRatings: required.ratings, minimumMeterCost: required.meterCost,
-      addedTiers: score(plan.ratings) - score(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
+      addedTiers: score(plan.ratings) - score(required.ratings), addedPoints: points(plan.ratings) - points(required.ratings), method: 'bounded heuristic', meterModel: METER, meterLine: line };
   }
   // When the targets and minimums need more than the meter allows, try one change at a time: lower one badge
   // target to the highest tier that fits, or one minimum to the highest value that fits. Each cut gives the
@@ -259,6 +264,6 @@ const ThresholdPlanner = (() => {
     cuts.sort((a, b) => b.fits - a.fits || (a.fits ? size(a) - size(b) || a.cost - b.cost : a.cost - b.cost));
     return { needed, budget, cuts };
   }
-  return { solve, maximize, suggestCuts, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS };
+  return { solve, maximize, suggestCuts, stepCost, meterCost, meterFor, meterReading, applyLinks, tierOf, METER, LINKS, TIER_POINTS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ThresholdPlanner;
