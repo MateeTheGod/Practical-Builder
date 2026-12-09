@@ -190,8 +190,13 @@ async function main() {
     v => { assert.equal(v.hiddenAfter, v.hiddenBefore, 'hidden optimizer should not re-plan');
       assert.notEqual(v.shown, v.hiddenBefore); assert.ok(v.shown.includes(`${Math.floor(v.height / 12)}'${v.height % 12}`), v.shown); });
 
-    await step('optimizer reports the meter cost when the highest tiers do not fit', `
+    await step('Best tiers that fit sets goals the plan meets within the meter', `
       click('#openPlan'); click('#planMax');
+      return { goals: Object.keys(picks).length, status: $('#planStatus').textContent, errors: $$('.plan-error').length };`,
+    v => { assert.ok(v.goals > 5, String(v.goals)); assert.equal(v.errors, 0); assert.ok(v.status.startsWith(`${v.goals} badge goals met. `), v.status); assert.match(v.status, /badges · [0-9]+ badge points/); });
+
+    await step('optimizer reports the meter cost when the highest tiers do not fit', `
+      setPicks(Object.fromEntries(BADGES.map(b => [b.name, tierOf(currentPlanCaps().limits, b)]).filter(([, t]) => t)));
       return { visible: !$('#planOutput').hidden, rows: $$('#planOutput tbody tr').length, status: $('#planStatus').textContent,
         errors: $$('.plan-error').map(e => e.textContent), cuts: $$('#planOutput h3').map(h => h.textContent), items: $$('#planOutput li').length };`,
     v => { assert.ok(v.visible); assert.equal(v.rows, 0); assert.match(v.status, /99 meter/);
@@ -207,7 +212,7 @@ async function main() {
         meter: $('#planOutput').textContent.match(/Predicted meter: (\\d+) \\/ 99 · cost (\\d+) of about (\\d+) for this build/) };
       click('#planClear');
       return report;`,
-    v => { assert.equal(v.rows, 22); assert.match(v.status, /3 badge minimums met/); assert.equal(v.errors, 0);
+    v => { assert.equal(v.rows, 22); assert.match(v.status, /3 badge goals met/); assert.equal(v.errors, 0);
       assert.ok(v.meter, 'meter line missing'); assert.ok(Number(v.meter[1]) <= 99); assert.ok(Number(v.meter[2]) <= Number(v.meter[3])); });
 
     await step('optimizer reports an impossible minimum instead of failing', `
@@ -424,7 +429,7 @@ async function main() {
       assert.notDeepEqual(v.used, v.home); assert.equal(v.after.length, v.all.length, 'the list holds still after Use');
       assert.ok(v.after.find(r => r.cur && !/Dwyane Wade's build/.test(r.text)), 'the used row is current');
       assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked from the build options/);
-      assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ other builds? to compare/);
+      assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ others?$/);
       assert.equal(v.closed.after, false); assert.ok(v.closed.reopened >= 2); });
 
     await step('a build option counts the badges and badge points the Plan tab gives after Plan with these minimums', `
@@ -536,7 +541,7 @@ async function main() {
       return { on, off, back: localStorage.getItem('ppc-plan-base') };`,
     v => { for (const r of [v.on.speed, v.on.accel]) { assert.ok(r.planned >= Math.min(60, r.cap), JSON.stringify(r)); }
       assert.ok([v.on.speed.why, v.on.accel.why].some(w => /Movement baseline/.test(w)), JSON.stringify(v.on));
-      assert.match(v.on.gap, /keeps Speed, Acceleration and Stamina at 60 or more/);
+      assert.match(v.on.gap, /keeps Speed, Acceleration and Stamina at 60\+/);
       assert.equal(v.off.saved, '0'); assert.equal(v.back, '60'); });
 
     assert.deepEqual(problems, [], 'Page reported errors');
