@@ -577,15 +577,15 @@ function renderStyleTraits(){
     const tip=s===null?`${NAMES[k]}: no stat for it in the style's season (hustle stats start in 2016-17), so no score and no minimum.`:`${NAMES[k]}: style score ${scoreText(s)} of 100 (percentile against ${M.league?"the whole league":"the same position"}) from ${M.from.map(([f])=>STYLE_WORDS[f]).join(", ")}${M.proxy?"; only a hint, no public stat measures it directly":""}. ${from?`From ${others.find(([x])=>x.endsWith(from))?.[0]??from}'s style. `:""}${on?`Minimum ${n} of this build's ${caps[k]} cap${mid?", a smaller one for a middling trait, from the meter the strengths leave":""}.`:base[k]&&n!==undefined?`At or under the movement baseline, which keeps it at ${base[k]} anyway.`:n===undefined?`${s<STYLE_FIT.mid?`Under ${Math.round(100*STYLE_FIT.mid)}`:"No meter left for this middling trait"}, so no minimum${base[k]?`; the movement baseline keeps it at ${base[k]}`:""}.`:`Too low to keep once fitted to the meter, so no minimum.`}`;
     return `<div class="attr ${on?"":"off"}"><span class="${M.proxy?"est":""}" tabindex="0" data-tip="${esc(tip)}">${NAMES[k]}${from?`<small class="src"> · ${esc(from)}</small>`:""}</span><span class="d">/ ${caps[k]}</span><span class="v">${on?n:base[k]??"–"}</span><span class="bar"><i style="width:${on?(n-25)/74*100:0}%;background:var(--accent)"></i></span></div>`;}).join("");
 }
-// Build options (buildOptions): the home build and nearby builds (other anomalies, a little more or less height or
-// wingspan, the player's other position), each with its style fit, the badges a style plan reaches there
+// Build options (buildOptions): the home build and nearby builds (other anomalies and body types, a little more or
+// less height or wingspan, the player's other position) and a few further builds that suit the style better, each with its style fit, the badges a style plan reaches there
 // (styleBadges, counted in the background a build at a time and cached) and what it changes. Sorts: overall (style
 // fit + ¼ per badge point − ½ per step from home), style fit, badges, closest. Use switches to a row; while the build
 // is the player's match, the player card keeps showing the player, with the change in the notes. The home stays while
 // the build is one of its rows, so the list holds still after Use; any other build becomes the new home.
 const OPT_TOP=4,OPT_SORTS=[["overall","Overall"],["fit","Style fit"],["badges","Badges"],["close","Closest"]];
 // The list is open unless the user closed it (saved as ppc-opt-open).
-let optOpen=store.get("opt-open",true,v=>typeof v==="boolean"?v:undefined),optSort=store.get("opt-sort","overall",v=>OPT_SORTS.some(([k])=>k===v)?v:undefined),optAll=false,optHome=null,optPlayer=false,optRows=[],optRun=0;
+let optOpen=store.get("opt-open",true,v=>typeof v==="boolean"?v:undefined),optSort=store.get("opt-sort","overall",v=>OPT_SORTS.some(([k])=>k===v)?v:undefined),optAll=false,optHome=null,optPlayer=false,optRows=[],optRowsKey="",optRun=0;
 const optCache=new Map(),bKey=b=>`${b.pos}${b.H}/${b.WS}/${b.W}${b.A}${b.B}`;
 const optBadges=r=>optCache.get(`${bKey(r.build)}|${JSON.stringify(styleMix)}|${planBase}`);
 function renderBuildOpts(sc){
@@ -593,8 +593,9 @@ function renderBuildOpts(sc){
   if(!sc){box.hidden=true;el.innerHTML="";return;}
   if(!optHome||!optRows.some(r=>sameBuild(r.build,build))){optHome={...build};optPlayer=!!matched&&sameBuild(matched.build,build);}
   const pos=matched&&matched.positions.includes(optHome.pos)?matched.positions:[optHome.pos];
-  optRows=buildOptions(sc,optHome,pos)||[];box.hidden=optRows.length<2;if(box.hidden){el.innerHTML="";return;}
-  document.getElementById("buildOptsN").textContent=`· ${optRows.length-1} nearby build${optRows.length===2?"":"s"} to compare`;
+  // The search (a few thousand builds) reruns only when the style, home build or positions change.
+  const rk=`${JSON.stringify(sc)}|${bKey(optHome)}|${pos}`;if(rk!==optRowsKey){optRowsKey=rk;optRows=buildOptions(sc,optHome,pos)||[];}box.hidden=optRows.length<2;if(box.hidden){el.innerHTML="";return;}
+  document.getElementById("buildOptsN").textContent=`· ${optRows.length-1} other build${optRows.length===2?"":"s"} to compare`;
   // Closed, the list waits: nothing is drawn or counted until it opens.
   if(!box.open){optRun++;return;}
   drawBuildOpts();
@@ -607,10 +608,12 @@ function drawBuildOpts(){
   const el=document.getElementById("buildOpts"),home=optRows[0],hb=optBadges(home),pts=r=>optBadges(r)?.points??hb?.points??0;
   const score={overall:r=>r.fit+pts(r)/4-r.dist/2,fit:r=>r.fit,badges:r=>(optBadges(r)?.points??-1)*1000+(optBadges(r)?.badges??0),close:r=>-r.dist*1000+r.fit}[optSort];
   const rows=[...optRows].sort((a,b)=>score(b)-score(a)),shown=optAll?rows:rows.slice(0,OPT_TOP);
-  if(!optAll&&!shown.some(r=>sameBuild(r.build,build))){const cur=rows.find(r=>sameBuild(r.build,build));if(cur)shown[shown.length-1]=cur;}
+  // The short list always has the current build and, when one beats the home build on badge points, the best further build.
+  const keep=[rows.find(r=>sameBuild(r.build,build)),rows.find(r=>r.far&&hb&&optBadges(r)?.points>hb.points)].filter(Boolean);
+  if(!optAll)for(const r of keep)if(!shown.includes(r)){const i=shown.findLastIndex(x=>!keep.includes(x));if(i>=0)shown[i]=r;}
   const an=A=>ANOM.find(([k])=>k===A)[1],sign=n=>n>0?`+${n}`:`−${-n}`,list=a=>a.slice(0,3).map(([k,n])=>`${NAMES[k]} ${sign(n)}`).join(", ");
   const what=r=>{const b=r.build,m=r.moves;if(r===home)return `${optPlayer?`${matched.p.name}'s build`:"Starting build"}: ${b.pos} ${ft(b.H)}, ${ft(b.WS)} wingspan, ${b.A==="None"?"no anomaly":an(b.A)}`;
-    return [m.pos&&POSN[b.pos],m.A&&(b.A==="None"?"no anomaly":`${an(b.A)} anomaly`),m.H&&`${ft(b.H)} (${sign(m.H)}″)`,m.WS&&`${ft(b.WS)} wingspan (${sign(m.WS)}″)`].filter(Boolean).join(", ");};
+    return [m.pos&&POSN[b.pos],m.A&&(b.A==="None"?"no anomaly":`${an(b.A)} anomaly`),m.H&&`${ft(b.H)} (${sign(m.H)}″)`,m.WS&&`${ft(b.WS)} wingspan (${sign(m.WS)}″)`,m.B&&`${b.B} body`].filter(Boolean).join(", ");};
   const pending=optRows.filter(r=>!optBadges(r)).length;
   el.innerHTML=`<div class="sorts" role="group" aria-label="Sort build options"><span class="status">Sort:</span>${OPT_SORTS.map(([k,t])=>`<button data-osort="${k}" aria-pressed="${k===optSort}">${t}</button>`).join("")}</div>`
     +shown.map(r=>{const cur=sameBuild(r.build,build),bd=optBadges(r),i=optRows.indexOf(r);
@@ -618,10 +621,10 @@ function drawBuildOpts(){
       return `<div class="bopt${cur?" cur":""}"><span>${esc(what(r))}</span>
         <span class="stats"><span tabindex="0" data-tip="How high this build's caps are on the style's strengths (and a little on middling traits), from 0 (all 25) to 100 (all 99).">Style fit <b>${Math.round(r.fit)}</b></span>
         <span tabindex="0" data-tip="Badges a plan with this style's minimums and the movement baseline reaches on this build, with no badge goals: what “Plan with these minimums” starts from. Badge points are the game's “Points Needed to Max”: Bronze 0.6, Silver 1.8, Gold 3.6, Diamond 6, Amethyst 9 a badge (tiers count cumulatively).">${bd?`<b>${bd.badges}</b> badges · ${bd.points} badge points`:"counting badges…"}</span>
-        ${r===home?"":`<span>${r.dist} step${r.dist===1?"":"s"} away</span>`}</span>
+        ${r===home?"":`<span>${r.dist} step${r.dist===1?"":"s"} away${r.far?` · <span tabindex="0" data-tip="Further than the nearby builds (up to ${FIT_BUILD.far} inches, any body type), listed because its caps suit the style better than any of them.">further</span>`:""}</span>`}</span>
         ${change?`<small>${esc(change)}</small>`:""}
         ${cur?`<span class="use status">Current</span>`:`<button class="btn ghost use" style="padding:3px 10px" data-ouse="${i}">Use</button>`}</div>`;}).join("")
-    +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:"Badges: what a plan with this style reaches. Steps: inches moved, 2 for an anomaly, 4 for a position."}</span></div>`;
+    +`<div class="sorts">${rows.length>OPT_TOP?`<button data-oall>${optAll?"Show fewer":`Show all ${rows.length}`}</button>`:""}<span class="status">${pending?`Counting badges for ${pending} more…`:"Badges: what a plan with this style reaches. Steps: inches moved, 1 per body type, 2 for an anomaly, 4 for a position."}</span></div>`;
 }
 {const box=document.getElementById("buildOptsBox");box.open=optOpen;
   box.addEventListener("toggle",()=>{if(box.open===optOpen)return;optOpen=box.open;store.set("opt-open",optOpen);if(optOpen)renderBuildOpts(styleMix.length?currentStyle():null);});}
@@ -987,7 +990,7 @@ function renderPlanResult(){
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
-  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"} · <span tabindex="0" data-tip="What the game's badge panel shows as “Points Needed to Max”. Tiers count cumulatively: Bronze 1, Silver 3 (1+2), Gold 6, Diamond 10, Amethyst 15, and the game shows 0.6 of the total, rounded down (0.6, 1.8, 3.6, 6 or 9 a badge). Worked out from 18 in-game readings, all matched.">${pts} badge points</span></strong> (the game's “Points Needed to Max”)</p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
+  }).join("")}</tbody></table></div><h3>Badge tiers at these ratings</h3><p><strong>${got.length} badge${got.length===1?"":"s"} · <span tabindex="0" data-tip="What the game's badge panel shows as “Points Needed to Max”. Tiers count cumulatively: Bronze 1, Silver 3 (1+2), Gold 6, Diamond 10, Amethyst 15, and the game shows 0.6 of the total, rounded down (0.6, 1.8, 3.6, 6 or 9 a badge). Worked out from 19 in-game readings, all matched.">${pts} badge points</span></strong> (the game's “Points Needed to Max”)</p><div class="chips">${badges.filter(({tier})=>tier>0).map(({badge,tier})=>`<span class="chip" style="--cat:var(--${badge.cat})">${esc(badge.name)} ${tierTag(tier)}${picks[badge.name]?" · target "+TIER[picks[badge.name]]+"+":" · extra"}</span>`).join("")||'<span class="status">No badge thresholds met.</span>'}</div>`;
   markPlan(plan.ratings);
   const text=["Badge plan — "+document.getElementById("planProfile").textContent,`Lower rounding-edge caps: ${planSafe?"yes":"no"}; "Dunk" counts Driving or Standing Dunk, whichever is higher`,`Predicted meter: ${plan.meter}/99 (cost ${plan.meterCost} of about ${plan.meterLimit} for this build; 1 per point to 89, 3 per point from 90).`,"",...MODEL.attrs.map(k=>`${NAMES[k]}: ${plan.ratings[k]} / cap ${caps[k]} / user maximum ${ceilings[k]??"none"} / cost ${ThresholdPlanner.stepCost(plan.ratings[k])}`),"",...badges.filter(({tier})=>tier>0).map(({badge,tier})=>`${badge.name}: ${TIER[tier]}${picks[badge.name]?" (minimum "+TIER[picks[badge.name]]+")":" (extra)"}`),"",`${got.length} badges, ${pts} badge points (the game's "Points Needed to Max": Bronze 1, Silver 3, Gold 6, Diamond 10, Amethyst 15 a badge, times 0.6, rounded down).`,"","Predicted meter fitted on six builds and checked on five more, within ±1 on each; rating links checked on three builds. Badge rules come from a community sheet, corrected by the game's descriptions; many lower tiers are confirmed in game, most higher tiers are unverified."].join("\n");
   document.getElementById("copyPlan").onclick=async()=>{
