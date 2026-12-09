@@ -547,7 +547,7 @@ function styleCaps(){const res=compute(build),caps={...res.v};for(const [k,a] of
 // Why some minimums sit a tier or more below the style's ("" when every strength got its tier).
 // With a mix, the main player's style is fitted first and the others' strengths in the room left, so it says which.
 function styleSqueeze(t){
-  const mixed=t.added.length>0,low=mixed?t.mainLowered:t.lowered,who=mixed?`${mainName(styleMix)}'s`:"these",out=[];
+  const mixed=t.added.length>0,low=mixed?t.mainLowered:t.lowered,out=[];
   const gone=[...new Set([...(mixed?t.mainDropped:[]),...t.dropped])].map(k=>NAMES[k]);
   if(low.length)out.push(`Lowered a tier to fit the meter: ${low.map(k=>NAMES[k]).join(", ")}.`);
   if(mixed&&t.lowered.length)out.push(`Other players' strengths fit after ${mainName(styleMix)}'s: ${t.lowered.map(k=>NAMES[k]).join(", ")} lowered.`);
