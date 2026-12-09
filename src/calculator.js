@@ -134,7 +134,7 @@ const lbl=k=>k==="DUNK"?"Driving or Standing Dunk":NAMES[k];
 // Tier numbers 1–5 are the game's Bronze to Amethyst; 0 means the badge is not earned.
 const TIER=["None","Bronze","Silver","Gold","Diamond","Amethyst"];
 // Badge points, the game's "Points Needed to Max" figure: tiers count cumulatively (ThresholdPlanner.TIER_POINTS: Bronze 1,
-// Silver 1+2=3, Gold 6, Diamond 10, Amethyst 15), the game shows 0.6 of the sum, rounded down. Inferred from 18 in-game
+// Silver 1+2=3, Gold 6, Diamond 10, Amethyst 15), the game shows 0.6 of the sum, rounded down. Inferred from 19 in-game
 // readings, all matched (research/ingame-badge-notes.md). The Optimizer's extra tiers aim for the same points.
 const gamePoints=tiers=>Math.floor(6*tiers.reduce((s,t)=>s+ThresholdPlanner.TIER_POINTS[t||0],0)/10);
 
@@ -376,7 +376,7 @@ function mixTargets(mix,caps,pos,base={}){
 // Returns {build, gains, losses} (each [[attr, change]], largest first) when the best beats the build's score by
 // FIT_BUILD.gain or more (about that many cap points on strengths) and raises a strength, else null. gains list
 // strengths only.
-const FIT_BUILD={from:0.5,inches:2,move:2,pos:4,gain:8};
+const FIT_BUILD={from:0.5,inches:2,move:2,pos:4,gain:8,far:4,farN:4};
 function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
   const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
   const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
@@ -399,17 +399,23 @@ function styleBuild(scores,build,positions=[build.pos],inches=FIT_BUILD.inches){
 // best (styleBuild's score: fit less FIT_BUILD.move per inch moved). Each row is {build, fit, gains, losses, moves,
 // dist}: fit = the caps' share of the way from 25 to 99 on the style's strengths and middling traits (0–100, weighted
 // as in styleBuild), gains/losses = cap changes from home ([[attr, change]], largest first; gains on strengths only),
-// moves = {H, WS, pos, A} changes from home, dist = inches moved + 2 for another anomaly + FIT_BUILD.pos for another
-// position. The home build comes first, then the rest by fit. Null when the style has no trait above FIT_BUILD.from.
+// moves = {H, WS, pos, A, B} changes from home (B = body types moved along BODY), dist = inches moved + 1 per body
+// type + 2 for another anomaly + FIT_BUILD.pos for another position. Also the home build in each other body type, and
+// up to FIT_BUILD.farN further builds (far: true): any of those positions, anomalies and body types, height and
+// wingspan within ±FIT_BUILD.far, ranked by fit alone, one per position and anomaly, kept only when their fit beats
+// every nearer row's. The home build comes first, then the rest by fit. Null when the style has no trait above
+// FIT_BUILD.from.
 function buildOptions(scores,home,positions=[home.pos],inches=FIT_BUILD.inches){
   const w=Object.fromEntries(Object.entries(scores).filter(([,x])=>x!==null&&x>FIT_BUILD.from).map(([k,x])=>[k,((x-FIT_BUILD.from)/(1-FIT_BUILD.from))**2]));
   const total=Object.values(w).reduce((a,b)=>a+b,0);if(!total)return null;
   const fitOf=v=>100*Object.entries(w).reduce((s,[k,x])=>s+x*(v[k]-25)/74,0)/total,hv=compute(home).v,seen=new Set(),rows=[];
-  const add=b=>{const key=`${b.pos}${b.H}/${b.WS}${b.A}`;if(seen.has(key))return;seen.add(key);
-    const v=compute(b).v,delta=MODEL.attrs.map(k=>[k,v[k]-hv[k]]),moves={H:b.H-home.H,WS:b.WS-home.WS,pos:b.pos!==home.pos,A:b.A!==home.A};
+  const key=b=>`${b.pos}${b.H}/${b.WS}${b.A}${b.B}`;
+  const add=(b,far=false)=>{if(seen.has(key(b)))return;seen.add(key(b));
+    const v=compute(b).v,delta=MODEL.attrs.map(k=>[k,v[k]-hv[k]]),moves={H:b.H-home.H,WS:b.WS-home.WS,pos:b.pos!==home.pos,A:b.A!==home.A,B:BODY.indexOf(b.B)-BODY.indexOf(home.B)};
     rows.push({build:b,fit:fitOf(v),gains:delta.filter(([k,n])=>n>0&&scores[k]>=STYLE_FIT.strong).sort((x,y)=>y[1]-x[1]),losses:delta.filter(([,n])=>n<0).sort((x,y)=>x[1]-y[1]),
-      moves,dist:Math.abs(moves.H)+Math.abs(moves.WS)+(moves.A?2:0)+(moves.pos?FIT_BUILD.pos:0)});};
+      moves,far,dist:Math.abs(moves.H)+Math.abs(moves.WS)+Math.abs(moves.B)+(moves.A?2:0)+(moves.pos?FIT_BUILD.pos:0)});};
   add(home);
+  for(const B of BODY)add({...home,B});
   for(const pos of new Set([home.pos,...positions])){const R=RANGE[pos],W=home.W;if(W<R.w[0]||W>R.w[1])continue;
     const h0=Math.min(R.h[1],Math.max(R.h[0],home.H)),ws0=Math.min(h0+5,Math.max(h0,home.WS));
     for(const A of ANOM_BY_POS[pos]){add({pos,H:h0,WS:ws0,W,A,B:home.B});
@@ -419,6 +425,15 @@ function buildOptions(scores,home,positions=[home.pos],inches=FIT_BUILD.inches){
           const s=fitOf(compute({pos,H,WS,W,A,B:home.B}).v)-FIT_BUILD.move*100/74/total*(Math.abs(H-home.H)+Math.abs(WS-home.WS));
           if(!best||s>best.s+1e-9)best={s,H,WS};}
       if(best)add({pos,H:best.H,WS:best.WS,W,A,B:home.B});}}
+  // Further builds: the best fits a few more steps away, for when they suit the style clearly better.
+  const near=Math.max(...rows.map(r=>r.fit)),far=new Map();
+  for(const pos of new Set([home.pos,...positions])){const R=RANGE[pos],W=home.W;if(W<R.w[0]||W>R.w[1])continue;
+    for(const A of ANOM_BY_POS[pos])for(const B of BODY)
+      for(let H=Math.max(R.h[0],home.H-FIT_BUILD.far);H<=Math.min(R.h[1],home.H+FIT_BUILD.far);H++)
+        for(let WS=Math.max(H,home.WS-FIT_BUILD.far);WS<=Math.min(H+5,home.WS+FIT_BUILD.far);WS++){
+          const b={pos,H,WS,W,A,B},f=fitOf(compute(b).v),g=`${pos}${A}`;
+          if(f>near+1e-9&&!seen.has(key(b))&&!(far.get(g)?.f>=f))far.set(g,{b,f});}}
+  for(const {b} of [...far.values()].sort((x,y)=>y.f-x.f).slice(0,FIT_BUILD.farN))add(b,true);
   return [rows[0],...rows.slice(1).sort((a,b)=>b.fit-a.fit)];
 }
 // What a style plan reaches on a build, the same plan "Plan with these minimums" gives: the style's minimums

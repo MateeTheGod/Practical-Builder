@@ -424,7 +424,7 @@ async function main() {
       assert.notDeepEqual(v.used, v.home); assert.equal(v.after.length, v.all.length, 'the list holds still after Use');
       assert.ok(v.after.find(r => r.cur && !/Dwyane Wade's build/.test(r.text)), 'the used row is current');
       assert.doesNotMatch(v.card, /then edited/); assert.match(v.notes, /picked from the build options/);
-      assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ nearby builds? to compare/);
+      assert.equal(v.closed.open, false); assert.equal(v.closed.saved, 'false'); assert.match(v.closed.summary, /Build options · \d+ other builds? to compare/);
       assert.equal(v.closed.after, false); assert.ok(v.closed.reopened >= 2); });
 
     await step('a build option counts the badges and badge points the Plan tab gives after Plan with these minimums', `

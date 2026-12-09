@@ -255,15 +255,20 @@ for (const r of PLAYERS.players) {
     assert.ok(Math.abs(b.H - m.build.H) <= FIT_BUILD.inches && Math.abs(b.WS - m.build.WS) <= FIT_BUILD.inches && better.gains.length, `${p.name}: suggestion`);
     assert.equal(styleBuild(sc, b, m.positions)?.build.A ?? b.A, b.A, `${p.name}: the suggestion is stable`);
   }
-  // Build options: the match first, then distinct legal builds near it, same weight and body, the player's positions.
+  // Build options: the match first, then distinct legal builds, same weight, the player's positions; nearby ones keep
+  // the body or the size, further ones stay within FIT_BUILD.far inches and suit the style better than every nearby one.
   const opts = fixture.buildOptions(sc, m.build, m.positions) ?? [{ build: m.build, fit: 0, dist: 0 }], keys = new Set();
   assert.deepEqual({ ...opts[0].build }, { ...m.build }, `${p.name}: options start at the match`);
   assert.equal(opts[0].dist, 0);
+  const nearFit = Math.max(...opts.filter(o => !o.far).map(o => o.fit)), far = fixture.FIT_BUILD.far;
+  assert.ok(opts.filter(o => o.far).length <= fixture.FIT_BUILD.farN);
   for (const o of opts) {
     const b = o.build, key = JSON.stringify(b);
     assert.ok(!keys.has(key), `${p.name}: option ${key} twice`); keys.add(key);
-    assert.ok(legal(b) && b.W === m.build.W && b.B === m.build.B && (b.pos === m.build.pos || m.positions.includes(b.pos)), `${p.name}: option ${key}`);
+    assert.ok(legal(b) && b.W === m.build.W && (b.pos === m.build.pos || m.positions.includes(b.pos)), `${p.name}: option ${key}`);
     assert.ok(o.fit >= 0 && o.fit <= 100 && o.dist >= 0, `${p.name}: option scores ${o.fit} ${o.dist}`);
+    if (o.far) assert.ok(o.fit > nearFit && Math.abs(b.H - m.build.H) <= far && Math.abs(b.WS - m.build.WS) <= far, `${p.name}: further option ${key}`);
+    else assert.ok(b.B === m.build.B || (b.H === m.build.H && b.WS === m.build.WS && b.A === m.build.A && b.pos === m.build.pos), `${p.name}: nearby option ${key}`);
   }
 }
 assert.ok(styled > 300, 'most players should have style stats');
@@ -293,7 +298,8 @@ assert.ok(kdFit.gains.some(([k, n]) => k === 'TP' && n >= 8), JSON.stringify(kdF
   const all = Object.fromEntries(fixture.MODEL.attrs.map(k => [k, 25]));
   const full = { CS: 73, DL: 81, DD: 55, SD: 45, MR: 89, TP: 88, MS: 83, FT: 99, PA: 88, BH: 64, PC: 78, ID: 46, PD: 87, LS: 68, ST: 45, BL: 44, RB: 25, SP: 80, AC: 77, STR: 71, VE: 35, STA: 85 };
   const readings = [[all, 0], [{ ...all, FT: 79 }, 0], [{ ...all, FT: 84 }, 1], [{ ...all, FT: 89 }, 3], [{ ...all, FT: 96 }, 6], [{ ...all, FT: 99 }, 9],
-    [{ ...all, FT: 79, RB: 99 }, 9], [{ ...all, FT: 99, RB: 99 }, 18], [{ ...all, FT: 99, RB: 99, PA: 88 }, 33], [full, 106]];
+    [{ ...all, FT: 79, RB: 99 }, 9], [{ ...all, FT: 99, RB: 99 }, 18], [{ ...all, FT: 99, RB: 99, PA: 88 }, 33], [full, 106],
+    [{ ...full, CS: 77, DL: 86, PC: 83, AC: 80, STA: 91, STR: 43 }, 112]];
   let cur = { ...full, FT: 44, PA: 25, MR: 58, TP: 28 };
   readings.push([cur, 44]);
   for (const [k, n, want] of [['CS', 31, 40], ['DL', 25, 33], ['BH', 25, 31], ['PC', 25, 25], ['PD', 25, 7], ['LS', 25, 7], ['STR', 79, 7], ['STR', 25, 5], ['SP', 47, 0]]) {
