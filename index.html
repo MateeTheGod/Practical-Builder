@@ -113,6 +113,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
 .status{font-size:14px;color:var(--muted)}
 .results-stale{border-color:var(--warn)}
 #searchState,#filterState{margin:0 0 8px;color:var(--warn)}
+#limClash{margin:8px 0 0;color:var(--warn);font-size:13px}#limClash .btn{margin-top:6px}
 #searchSummary{margin:0 0 12px;overflow-wrap:anywhere}
 #capStatus{margin:0 0 10px}
 .phits{display:grid;gap:4px}
@@ -308,6 +309,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
         <div class="opts"><button class="btn" id="run">Find builds</button><button class="btn ghost" id="clear">Clear badge goals</button></div>
         <p id="filterState" role="status" aria-live="polite"></p>
         <div class="status" id="pickSummary"></div>
+        <p id="limClash" class="clash" hidden></p>
       </div>
       <div class="card" style="min-width:0">
         <div class="label" style="margin-bottom:8px">Badge goals <span style="text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400">· minimum tier, also used in Plan</span></div>
@@ -4793,6 +4795,16 @@ function renderPicker(){
   goalPicker(document.getElementById("picker"));filterBadges("findFilter","picker","findFilterEmpty");
   const n=Object.keys(picks).length;
   document.getElementById("pickSummary").textContent=n?`${n} badge${n>1?"s":""} picked: `+Object.entries(picks).map(([k,t])=>`${k} ${TIER[t]}+`).join(", "):"No badges picked yet.";
+  renderClash();
+}
+// Goals an "at most" limit rules out on every build (Whistle Wizard needs Free Throw 70 at Bronze): say which, and offer the tiers the limits allow.
+function renderClash(){
+  const el=document.getElementById("limClash"),top=limCut(lims,Object.fromEntries(MODEL.attrs.map(k=>[k,99])));
+  const out=Object.entries(picks).map(([name,t])=>{const b=BADGES.find(x=>x.name===name);return b&&[name,t,tierOf(top,b)];}).filter(x=>x&&x[2]<x[1]);
+  el.hidden=!out.length;if(!out.length){el.textContent="";return;}
+  const caps=lims.filter(([,o])=>o==="max").map(([k,,n])=>`${NAMES[k]} at most ${n}`).join(", ");
+  el.innerHTML=`No build can reach ${out.map(([n,t])=>`${esc(n)} ${TIER[t]}`).join(", ")} with ${esc(caps)}. <br><button class="btn ghost" id="clashFix">${out.map(([n,,r])=>r?`Lower ${esc(n)} to ${TIER[r]}`:`Remove ${esc(n)}`).join(", ")}</button>`;
+  document.getElementById("clashFix").onclick=()=>{const next={...picks};for(const [n,,r] of out){if(r)next[n]=r;else delete next[n];}setPicks(next);};
 }
 // Every change to the goals goes through here so both tabs stay in step.
 function setPicks(next){picks=next;store.set("picks",picks);renderPicker();renderGoalCheck(compute(build));markSearchChanged();planChanged();}
@@ -4826,7 +4838,7 @@ function renderLims(){
     el.appendChild(r);
   });
 }
-function saveLims(){store.set("lims",lims);markSearchChanged();}
+function saveLims(){store.set("lims",lims);markSearchChanged();renderClash();}
 
 // Store the requirements alongside results; stale cards must never open as current matches.
 let searchedRequirements=null;
