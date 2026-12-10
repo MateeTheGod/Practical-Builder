@@ -190,6 +190,16 @@ async function main() {
     v => { assert.equal(v.hiddenAfter, v.hiddenBefore, 'hidden optimizer should not re-plan');
       assert.notEqual(v.shown, v.hiddenBefore); assert.ok(v.shown.includes(`${Math.floor(v.height / 12)}'${v.height % 12}`), v.shown); });
 
+    await step('Goals tab names a goal an at-most limit rules out and fixes it', `
+      const saved = { picks: { ...picks }, lims: lims.map(l => [...l]) };
+      click('#tab-find'); setPicks({ 'Whistle Wizard': 3 }); lims = [['FT', 'max', 75]]; saveLims(); renderLims();
+      const shown = { hidden: $('#limClash').hidden, text: $('#limClash').textContent };
+      click('#clashFix'); const fixed = { ...picks }, hiddenAfter = $('#limClash').hidden;
+      lims = saved.lims; saveLims(); renderLims(); setPicks(saved.picks);
+      return { shown, fixed, hiddenAfter };`,
+    v => { assert.equal(v.shown.hidden, false); assert.match(v.shown.text, /Whistle Wizard Gold with Free Throw at most 75/);
+      assert.match(v.shown.text, /Lower Whistle Wizard to Bronze/); assert.deepEqual(v.fixed, { 'Whistle Wizard': 1 }); assert.equal(v.hiddenAfter, true); });
+
     await step('Best tiers that fit sets goals the plan meets within the meter', `
       click('#openPlan'); click('#planMax');
       return { goals: Object.keys(picks).length, status: $('#planStatus').textContent, errors: $$('.plan-error').length };`,
