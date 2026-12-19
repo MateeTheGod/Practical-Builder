@@ -2,11 +2,13 @@
 // Checks the calculator's cap formula, rounding-edge flags, the badge table parser and tier evaluation.
 // Loads src/calculator.js (with src/model.json and src/threshold-planner.js) the way src/build.py inlines them.
 const assert = require('node:assert/strict');
-const { loadCalculator } = require('./load-calculator.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadCalculator, root } = require('./load-calculator.cjs');
 
 const { fixture, setDunk } = loadCalculator();
 const { MODEL, BADGES, RAW, TOK, RANGE, BODY, ANOM_BY_POS, compute, tierOf, nextNeed, parseBadges,
-  allBuilds, buildCount, scoreBuild, rankBuilds, esc } = fixture;
+  allBuilds, buildCount, scoreBuild, rankBuilds, esc, BADGE_MAX, badgeFor, badgesFor, UPDATE } = fixture;
 const values = r => [...MODEL.attrs].map(k => r.v[k]); // local-realm array for deepEqual
 
 // Every selectable height and weight was recorded, so the page shows no "outside the recorded data" warning.
@@ -24,7 +26,8 @@ for (const [pos, P] of Object.entries(MODEL.positions)) {
   assert.deepEqual(values(r), [...P.base], `${pos} reference build should equal its base row`);
 }
 
-// Independent implementation of the README formula, compared on every legal build.
+// Independent implementation of the README formula, compared on every legal build before the December 2026 update
+// (compute(b, false)); the update itself is checked against its in-game readings below.
 function formula(b) {
   const P = MODEL.positions[b.pos], out = {}, edge = {};
   for (const k of MODEL.attrs) {
@@ -42,7 +45,7 @@ for (const pos of Object.keys(RANGE)) {
   const R = RANGE[pos];
   for (let H = R.h[0]; H <= R.h[1]; H++) for (let WS = H; WS <= H + 5; WS++)
     for (let W = R.w[0]; W <= R.w[1]; W += 5) for (const B of BODY) for (const A of ANOM_BY_POS[pos]) {
-      const b = { pos, H, WS, W, A, B }, r = compute(b), { out, edge } = formula(b);
+      const b = { pos, H, WS, W, A, B }, r = compute(b, false), { out, edge } = formula(b);
       builds++;
       for (const k of MODEL.attrs) {
         const v = r.v[k], { raw, cap } = edge[k];
@@ -66,6 +69,54 @@ assert.equal(builds, 45000, 'Legal build count changed');
 assert.ok(cappedAt70 > 0, 'Expected PG Defense builds whose Interior Defense hits the 70 cap');
 console.log(`Reference rows, formula on all ${builds.toLocaleString('en-US')} builds, range, rounding-edge flags and PG Defense ID cap (${cappedAt70} builds): PASS`);
 
+// ---- December 2026 update ----
+// Every reading taken in game after the update: each cap within 1, except one the update does not change
+// (Rebound on a Shooting PF) that is 2 off.
+{
+  const rows = fs.readFileSync(path.join(root, 'research/update-2026-12-readings.txt'), 'utf8').split('\n').filter(l => l && l[0] !== '#');
+  const seen = new Set();
+  let exact = 0, changed = 0, changedExact = 0, twoOff = 0;
+  for (const line of rows) {
+    const p = line.trim().split(/\s+/), [pos, H, WS, W, A, B] = p, b = { pos, H: +H, WS: +WS, W: +W, A, B }, v = compute(b).v;
+    assert.equal(p.length, 28, line);
+    assert.ok(!seen.has(p.slice(0, 6).join()), `Duplicate reading ${line}`);
+    seen.add(p.slice(0, 6).join());
+    MODEL.attrs.forEach((k, i) => {
+      const err = Math.abs(v[k] - +p[6 + i]), updated = !!UPDATE[pos]?.[A]?.[k];
+      assert.ok(err <= (updated ? 1 : 2), `${p.slice(0, 6).join(' ')} ${k}: predicted ${v[k]}, read ${p[6 + i]}`);
+      if (err === 2) twoOff++;
+      if (!err) exact++;
+      if (updated) { changed++; if (!err) changedExact++; }
+    });
+  }
+  assert.equal(rows.length, 90);
+  assert.ok(twoOff <= 1, `${twoOff} caps are 2 off`);
+  assert.ok(exact >= 1748, `only ${exact} exact`);
+  assert.ok(changedExact >= 287, `only ${changedExact} of ${changed} updated caps exact`);
+  // Builds the update does not name are unchanged, and every updated cap stays a legal rating.
+  for (const pos of Object.keys(RANGE)) for (const b of allBuilds(pos)) {
+    const now = compute(b), before = compute(b, false), rule = UPDATE[pos]?.[b.A] ?? {};
+    for (const k of MODEL.attrs) {
+      assert.ok(Number.isInteger(now.v[k]) && now.v[k] >= 25 && now.v[k] <= 99, `${JSON.stringify(b)} ${k}`);
+      if (!rule[k]) assert.equal(now.v[k], before.v[k], `${JSON.stringify(b)} ${k} should not change`);
+    }
+  }
+  // The patch notes' stated limits hold on every build.
+  const most = (pos, A, k) => Math.max(...[...allBuilds(pos)].filter(b => b.A === A).map(b => compute(b).v[k]));
+  assert.deepEqual([most('PG', 'Fin', 'ST'), most('PG', 'Post', 'ST'), most('C', 'Agility', 'LS'), most('SG', 'Fin', 'STR'), most('PF', 'Play', 'BH'), most('C', 'Play', 'BH')],
+    [89, 89, 90, 91, 94, 92]);
+  // Badge limits: no build passes its position and anomaly's highest tier, even with every rating at 99.
+  const top = Object.fromEntries(MODEL.attrs.map(k => [k, 99]));
+  for (const [pos, anoms] of Object.entries(BADGE_MAX)) for (const [A, caps] of Object.entries(anoms)) for (const [name, max] of Object.entries(caps)) {
+    const plain = BADGES.find(b => b.name === name), own = badgeFor({ pos, A }, plain);
+    assert.equal(tierOf(top, own), max, `${pos} ${A} ${name}`);
+    assert.equal(tierOf(top, plain), 5);
+    assert.match(nextNeed(top, own, max), /most this position and anomaly/);
+  }
+  assert.equal(badgesFor({ pos: 'SF', A: 'None' }).every((b, i) => b === BADGES[i]), true);
+  console.log(`December 2026 update: ${rows.length} builds read in game, ${exact}/${rows.length * 22} caps exact (${changedExact}/${changed} of the changed ones), stated limits and badge limits hold: PASS`);
+}
+
 // Fixed regression samples. If a refit changes these on purpose, update them in the same commit.
 const samples = [
   [{ pos: 'SF', H: 82, WS: 87, W: 205, A: 'Shoot', B: 'Narrow' },
@@ -73,7 +124,7 @@ const samples = [
   [{ pos: 'C', H: 84, WS: 89, W: 285, A: 'None', B: 'Normal' },
     [99,99,90,99,79,77,69,99,91,55,99,98,84,68,74,99,99,67,67,98,70,98], { TP: 78, MS: 68, LS: 69, VE: 71, STA: 99 }],
   [{ pos: 'SG', H: 75, WS: 75, W: 225, A: 'Fin', B: 'Bulky' },
-    [94,94,87,65,79,80,79,99,69,80,70,61,79,77,80,54,61,91,90,95,96,99],
+    [94,94,87,65,79,80,79,99,71,82,70,61,79,77,80,54,61,91,90,91,99,99],
     { CS: 95, DD: 88, SD: 66, TP: 79, ID: 62, LS: 76, BL: 53, AC: 89, STA: 98 }],
 ];
 for (const [build, expected, alt] of samples) {

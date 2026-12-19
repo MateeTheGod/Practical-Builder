@@ -329,6 +329,7 @@ select{font:500 15px var(--body);padding:7px 10px;border-radius:8px;border:1px s
   <details class="foot more">
     <summary>How it works, and what is unverified</summary>
     <p> FINAL = base + height effect + wingspan-over-height effect + weight effect + body type + anomaly, rounded once and capped at 99. Each position has its own base row, height slope and anomaly values. Built from 5,110 recorded values, including one-setting-at-a-time sweeps read straight from the game: 4,939 of them (96.7%) match exactly and nearly all the rest are off by 1. Height, wingspan and weight limits, body types and each position's anomaly list are the game's real options.</p>
+    <p>The game's December 2026 update is applied on top of that formula: new ceilings for Defensive guards, and changes to some Finishing, Post-Scoring, Shooting, Playmaking, Agility and No Anomaly builds. These come from 90 builds read in game after the update and from the patch notes, so they are less tested than the rest. The badge limits it added (such as Diamond Navigator at most for Defensive SGs) are taken from the patch notes and not yet checked in game.</p>
     <p>Badge names and thresholds come from a community badge sheet, corrected where the game's own badge descriptions or in-game tests differ. Most higher tiers are still unverified. Bronze, Silver, Gold, Diamond and Amethyst are its five rows in order. Where a rule says "/" or "or", any one option counts. "Dunk" (Alley-Oop and Traffic Finisher) counts Driving or Standing Dunk, whichever is higher; in game either one met their lower tiers (Alley-Oop Bronze and Silver, Traffic Bronze), and the higher tiers are assumed to work the same way. High Flyer needs Driving Dunk; Putback Finisher lists both.</p>
   </details>
 </div>
@@ -419,7 +420,7 @@ function renderBoard(){
 }
 // Build step: how far these caps get toward each badge goal. A goal met only through a ±1 value is marked.
 function renderGoalCheck(res){
-  const el=document.getElementById("goalCheck"),want=Object.entries(picks).map(([n,t])=>[BADGES.find(b=>b.name===n),t]),va={...res.v,...res.alt};
+  const el=document.getElementById("goalCheck"),want=Object.entries(picks).map(([n,t])=>[badgeFor(build,BADGES.find(b=>b.name===n)),t]),va={...res.v,...res.alt};
   if(!want.length){el.innerHTML=`<span class="status">No badge goals yet.</span><button class="btn ghost" style="padding:5px 12px" data-go="find">Pick goals</button>`;return;}
   const met=want.filter(([b,t])=>tierOf(res.v,b)>=t).length;
   el.innerHTML=`<span class="label">Goals: ${met} of ${want.length} within these caps</span><span class="chips">${want.map(([b,t])=>{const have=tierOf(res.v,b),edge=have>=t&&tierOf(va,b)<t;
@@ -431,7 +432,7 @@ function renderBadges(res){
   const v=res.v, va={...res.v,...res.alt};
   const all=document.getElementById("showAll").checked;const el=document.getElementById("badgeList");el.innerHTML="";
   for(const c of Object.keys(CAT)){
-    const rows=BADGES.filter(b=>b.cat===c).map(b=>[b,tierOf(v,b)]).filter(([b,t])=>all||t>0);
+    const rows=badgesFor(build).filter(b=>b.cat===c).map(b=>[b,tierOf(v,b)]).filter(([b,t])=>all||t>0);
     if(!rows.length)continue;
     const box=document.createElement("div");box.className="grp bcat";box.style.setProperty("--cat",`var(--${c})`);
     box.innerHTML=`<h3 style="color:var(--${c})">${CAT[c][0]}</h3>`+rows.map(([b,t])=>{
@@ -496,7 +497,7 @@ function fitGoals(){
   // Goals never saved are the page's starting examples, not the user's: a player pick clears them quietly.
   if(!matched.goals&&store.get("picks",null,cleanPicks)===null){setPicks({});return;}
   const base=matched.goals?matched.goals.before:{...picks},v=compute(build).v,next={},changes=[];
-  for(const [name,t] of Object.entries(base)){const b=BADGES.find(x=>x.name===name),have=tierOf(v,b);
+  for(const [name,t] of Object.entries(base)){const b=badgeFor(build,BADGES.find(x=>x.name===name)),have=tierOf(v,b);
     if(have>=t)next[name]=t;else if(have){next[name]=have;changes.push(`${name} ${TIER[t]} → ${TIER[have]}`);}else changes.push(`${name} ${TIER[t]} removed`);}
   matched.goals=changes.length?{before:base,changes}:null;
   if(JSON.stringify(next)!==JSON.stringify(picks))setPicks(next);
@@ -724,7 +725,7 @@ function goalPicker(el,limits){
     box.innerHTML=`<h3 style="color:var(--${c})">${CAT[c][0]}</h3>`;
     for(const b of BADGES){
       if(b.cat!==c)continue;
-      const sel=picks[b.name]||0,max=limits?tierOf(limits,b):5;
+      const sel=picks[b.name]||0,max=limits?tierOf(limits,badgeFor(build,b)):5;
       const r=document.createElement("div");r.className="brow";r.dataset.badge=b.name;
       r.innerHTML=`<span class="nm">${esc(b.name)}</span><span class="tierpick">${[1,2,3,4,5].map(i=>`<button data-tier="${i}" aria-label="${esc(b.name)} ${TIER[i]}" aria-pressed="${i===sel}" title="${TIER[i]}: ${esc(b.tiers[i-1].map(a=>a.map(([k,n])=>n+" "+lbl(k)).join(" & ")).join("  or  "))}${i>max?" (above this profile's limits)":""}" style="--tc:var(--t${i})" class="${i===sel?"sel":i<sel?"in":""}${i>max?" over":""}">${TIER[i][0]}</button>`).join("")}</span>`;
       box.appendChild(r);
@@ -857,10 +858,10 @@ async function runFinder(){
   out.innerHTML="";
   show.forEach(r=>{
     const d=document.createElement("div");d.className="res";
-    const chips=want.map(([bd,t])=>{const have=tierOf(r.v,bd),ha=tierOf(r.va,bd);const borderline=have>=t&&ha<t;
+    const chips=want.map(([w,t])=>{const bd=badgeFor(r.b,w),have=tierOf(r.v,bd),ha=tierOf(r.va,bd);const borderline=have>=t&&ha<t;
       return `<span class="chip ${have>=t?"":"miss"}" style="--cat:var(--${bd.cat})">${esc(bd.name)} ${tierTag(have)}${have>=t?"":" need "+TIER[t]}${borderline?" · borderline":""}</span>`;}).join("")
       +[...new Set(lims.map(l=>l[0]))].map(k=>`<span class="chip att">${NAMES[k]} ${r.v[k]<r.cap[k]?`${r.v[k]} (cap ${r.cap[k]})`:r.v[k]+(r.alt[k]!==undefined?" ±1":"")}</span>`).join("");
-    const all=BADGES.map(bd=>tierOf(r.v,bd)).filter(Boolean);
+    const all=badgesFor(r.b).map(bd=>tierOf(r.v,bd)).filter(Boolean);
     d.innerHTML=`<div style="min-width:0"><div class="b">${POSN[r.b.pos]} · ${ft(r.b.H)} · WS ${ft(r.b.WS)} · ${r.b.W} lb · ${ANOM.find(a=>a[0]===r.b.A)[1]} · ${r.b.B}</div>
       <div class="chips">${chips}</div><div class="status" style="margin-top:4px">${[r.short?`${r.short} points short`:"",`<span tabindex="0" data-tip="Every badge these caps reach and its badge points (the game's “Points Needed to Max”). With every rating at its cap, so more than the 99 meter allows at once; the Optimizer plan shows what fits.">${all.length} badges · ${gamePoints(all)} badge points at the caps</span>`,Object.keys(r.alt).length?`±1 on ${Object.keys(r.alt).length} cap${Object.keys(r.alt).length===1?"":"s"}`:"",r.estN?`${r.estN} cap${r.estN===1?"":"s"} estimated`:"",r.bord?"a goal could fail by 1":""].filter(Boolean).join(" · ")}</div></div>
       <div class="opts" style="gap:6px"><button class="btn" data-open="plan">Plan this build</button><button class="btn ghost" data-open="calc">View caps</button></div>`;
@@ -977,7 +978,7 @@ function renderPlanResult(){
   }
   let plan;
   try{
-    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter,prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined};
+    const meter=ThresholdPlanner.meterFor(res.v,build.pos),input={attrs:MODEL.attrs,caps,badges:badgesFor(build),targets:picks,floors,ceilings,dunkMode,meter,prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined};
     plan=planImprove?ThresholdPlanner.maximize(input):ThresholdPlanner.solve({...input,budget:meter.maxCost});
   }
   catch(error){status.textContent="The optimizer stopped unexpectedly. Check your badge goals and rating limits.";output.textContent=error.message;return;}
@@ -986,23 +987,23 @@ function renderPlanResult(){
     output.innerHTML='<h3>Goals that do not fit</h3>';
     for(const error of plan.errors){
       const item=document.createElement("p");item.className="plan-error";
-      item.textContent=error.type==="budget"?`These goals and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
+      item.textContent=error.type==="budget"?`These goals and minimums need a meter cost of at least ${error.needed}; the meter fills at about ${error.ceiling}.`:error.type==="floor"?`${NAMES[error.attr]} minimum ${error.needed} exceeds cap ${error.cap}.`:error.type==="ceiling"?`${NAMES[error.attr]} minimum ${error.needed} exceeds your maximum ${error.maximum}.`:error.type==="link"?`Your minimums raise ${NAMES[error.source]}, which pulls ${NAMES[error.attr]} up to ${error.needed}; its allowed maximum is ${error.limit}.`:error.tier>(badgeFor(build,{name:error.name}).max??5)?`${error.name} ${TIER[error.tier]}: this position and anomaly cannot go above ${TIER[badgeFor(build,{name:error.name}).max]}.`:`${error.name} ${TIER[error.tier]}: `+error.paths.map(path=>Object.entries(path).filter(([k,n])=>n>limits[k]).map(([k,n])=>{const by=ThresholdPlanner.LINKS.find(([s,t,g])=>t===k&&path[s]-g===n);return `${NAMES[k]} needs ${n}${by?` (pulled by ${NAMES[by[0]]})`:""}, allowed maximum ${limits[k]}`;}).join(" and ")).join("; or ");
       output.appendChild(item);
     }
     // Goals above this build's caps or limits: one click lowers each to the highest tier it can reach (0 = remove).
     const out=plan.errors.filter(e=>e.name&&picks[e.name]),reach=name=>{let t=picks[name]-1;
-      while(t>0&&!ThresholdPlanner.solve({attrs:MODEL.attrs,caps,badges:BADGES,targets:{[name]:t},floors:{},ceilings,dunkMode,budget:null}).ok)t--;return t;};
+      while(t>0&&!ThresholdPlanner.solve({attrs:MODEL.attrs,caps,badges:badgesFor(build),targets:{[name]:t},floors:{},ceilings,dunkMode,budget:null}).ok)t--;return t;};
     if(out.length){const next={...picks},words=out.map(e=>{const t=reach(e.name);if(t)next[e.name]=t;else delete next[e.name];return `${e.name} ${TIER[picks[e.name]]} → ${t?TIER[t]:"removed"}`;});
       const p=document.createElement("p"),btn=document.createElement("button");btn.className="btn";btn.id="goalLower";
       btn.textContent=`Lower to what this build reaches: ${words.join(", ")}`;btn.onclick=()=>setPicks(next);p.appendChild(btn);output.appendChild(p);}
-    if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:BADGES,targets:picks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
+    if(plan.errors.some(e=>e.type==="budget"))renderCuts(output,{attrs:MODEL.attrs,caps,badges:badgesFor(build),targets:picks,floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos)});
     return;
   }
-  const badges=BADGES.map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
+  const badges=badgesFor(build).map(b=>({badge:b,tier:tierOf(plan.ratings,b)})),hasMax=Object.keys(ceilings).length>0;
   const got=badges.filter(({tier})=>tier>0),pts=gamePoints(got.map(({tier})=>tier));
-  status.textContent=`${count?`${count} badge goal${count===1?"":"s"} met. `:""}${got.length} badges · ${pts} badge points${(n=>n>0?` (${n} from filling the meter)`:"")(planImprove&&plan.minimumRatings?pts-gamePoints(BADGES.map(b=>tierOf(plan.minimumRatings,b))):0)}.${bounds.note}`;
+  status.textContent=`${count?`${count} badge goal${count===1?"":"s"} met. `:""}${got.length} badges · ${pts} badge points${(n=>n>0?` (${n} from filling the meter)`:"")(planImprove&&plan.minimumRatings?pts-gamePoints(badges.map(({badge})=>tierOf(plan.minimumRatings,badge))):0)}.${bounds.note}`;
   output.innerHTML=`<div class="plan-head"><h2>Your badge plan</h2><button class="btn ghost" id="copyPlan">Copy plan</button></div><p><strong>Predicted meter: ${plan.meter} / 99</strong> · cost ${plan.meterCost} of about ${plan.meterLimit} for this build</p><p class="status">${planImprove?`The rest of the meter goes to the most badge points the search finds${planStyle?", favouring the style's stronger ratings":""}. `:""}Meter model within ±1 on 11 tested builds.</p><div class="plan-table-wrap"><table class="plan-table"><thead><tr><th scope="col">Attribute</th><th scope="col">Planned</th><th scope="col">Cap</th>${hasMax?'<th scope="col">Your max</th>':""}<th scope="col">Cost</th><th scope="col">Kept for</th></tr></thead><tbody>${MODEL.attrs.map(k=>{
-    const reasons=plan.support[k].map(name=>`${name} ${TIER[tierOf(plan.ratings,BADGES.find(b=>b.name===name))]}`);
+    const reasons=plan.support[k].map(name=>`${name} ${TIER[badges.find(x=>x.badge.name===name).tier]}`);
     if(floors[k]!==undefined&&plan.ratings[k]===floors[k])reasons.unshift(base[k]!==undefined?"Movement baseline":planStyle&&planStyle.floors[k]!==undefined?"Style minimum":"Your minimum");
     if(plan.linkedFrom[k])reasons.push(`Pulled up by ${NAMES[plan.linkedFrom[k]]}`);
     return `<tr><th scope="row">${NAMES[k]}</th><td>${plan.ratings[k]}</td><td>${caps[k]}${res.alt[k]!==undefined?' <span class="pm">±1</span>':""}</td>${hasMax?`<td>${ceilings[k]??"—"}</td>`:""}<td>${ThresholdPlanner.stepCost(plan.ratings[k])}</td><td class="status">${esc(reasons.join(", ")||"No chosen threshold")}</td></tr>`;
@@ -1017,7 +1018,7 @@ function renderPlanResult(){
 // Mark the tier each badge reaches in the plan (a dot on that tier button); null clears the marks.
 function markPlan(ratings){
   for(const row of document.querySelectorAll("#planTargets [data-badge]")){
-    const t=ratings?tierOf(ratings,BADGES.find(b=>b.name===row.dataset.badge)):0;
+    const t=ratings?tierOf(ratings,badgeFor(build,BADGES.find(b=>b.name===row.dataset.badge))):0;
     for(const btn of row.querySelectorAll("button[data-tier]")){const on=+btn.dataset.tier===t;btn.classList.toggle("planned",on);
       if(on)btn.setAttribute("aria-description","the plan reaches this tier");else btn.removeAttribute("aria-description");}
   }
@@ -1055,8 +1056,8 @@ document.getElementById("planImprove").onchange=event=>{planImprove=event.target
 // Goals from the best plan with no goals (the same search that fills the meter), so they always fit it.
 document.getElementById("planMax").onclick=()=>{const {res,caps}=currentPlanCaps(),{floors,ceilings,problems}=planBounds();if(problems.length)return;
   Object.assign(floors,baseFloors(caps,floors,ceilings,planBase));
-  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined});
-  if(plan.ok)setPicks(Object.fromEntries(BADGES.map(b=>[b.name,tierOf(plan.ratings,b)]).filter(([,t])=>t)));};
+  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:badgesFor(build),targets:{},floors,ceilings,dunkMode,meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:planStyle?blendStyles(styleOf(planStyle.mix)):undefined});
+  if(plan.ok)setPicks(Object.fromEntries(badgesFor(build).map(b=>[b.name,tierOf(plan.ratings,b)]).filter(([,t])=>t)));};
 document.getElementById("planClear").onclick=()=>setPicks({});
 document.getElementById("planAddFloor").onclick=()=>{const k=planFloorAttr.value;if(planFloors[k]===undefined)planFloors[k]=25;savePlan();renderPlanFloors();renderPlanResult();document.getElementById("plan-floor-"+k).focus();};
 document.getElementById("planFloors").addEventListener("input",event=>{

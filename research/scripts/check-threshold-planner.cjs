@@ -87,7 +87,7 @@ for(const file of ['research/meter-cost-data.csv','research/meter-other-builds.c
   const col=Object.fromEntries(header.map((h,i)=>[h,i]));
   for(const line of lines){
     const profile={pos:line[col.position],H:+line[col.height_in],WS:+line[col.wingspan_in],W:+line[col.weight_lb],A:line[col.anomaly],B:line[col.body]};
-    const meter=meterFor(capsOf(profile).v,profile.pos);
+    const meter=meterFor(capsOf(profile,false).v,profile.pos);
     const v=Object.fromEntries(ATTRS.map(k=>[k,+line[col[k]]])),read=+line[col.meter],model=meterReading(v,meter);
     assert.ok(Math.abs(model-read)<=1,`meter reading ${read} vs model ${model} (${line[col.stage]}, ${file})`);
     if(model===read)exact++;
@@ -106,7 +106,7 @@ for(const [profile,allowed] of [[{pos:'SG',H:77,WS:79,W:200,A:'None',B:'Normal'}
   [{pos:'C',H:87,WS:92,W:310,A:'None',B:'Normal'},929],[{pos:'SF',H:82,WS:87,W:260,A:'None',B:'Normal'},1009],
   [{pos:'SG',H:80,WS:85,W:225,A:'None',B:'Bulky'},962],[{pos:'PF',H:79,WS:79,W:230,A:'None',B:'Narrow'},984],
   [{pos:'PF',H:79,WS:84,W:230,A:'Shoot',B:'Bulky'},969]]){
-  const limit=meterFor(capsOf(profile).v,profile.pos).maxCost;
+  const limit=meterFor(capsOf(profile,false).v,profile.pos).maxCost;
   assert.ok(limit<=allowed&&limit>=allowed-12,`${profile.pos} ${profile.H} limit ${limit} vs game ${allowed}`);
 }
 assert.equal(meterFor({A:99},'PG'),null);
