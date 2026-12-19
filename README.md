@@ -32,6 +32,8 @@ FINAL = min(cap, round(base + h·(height − ref height) + w·(wingspan − heig
 
 Each position has its own base row, slopes and anomaly values. The cap is 99, except Interior Defense with the Defense anomaly at PG, which is capped at 70.
 
+The model's recordings predate the game's December 2026 update, so that update's balancing is applied on top: lower ceilings for Defensive guards, changes to several other position and anomaly pairs, and a few badge limits. It was set from 90 builds read in game and the patch notes; the badge limits come from the notes alone. Details and what is still unconfirmed are in [`research/update-2026-12.md`](research/update-2026-12.md).
+
 | Position | Reference build | Height | Weight |
 |---|---|---|---|
 | PG | 6'1, WS 6'3, 180 lb | 5'9–6'6 | 160–205 |

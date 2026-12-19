@@ -1,6 +1,6 @@
 // Fit the per-build Player Upgrade meter line (METER in src/threshold-planner.js) to every recorded reading.
 // Model: meter = clamp(round(offset + cost / d), 25, 99), with d = capSlope × Σ caps + capIntercept (+ pgExtra for PG),
-// Σ caps from the calculator's predicted caps for the row's profile. A coarse grid then a fine one picks the constants
+// Σ caps from the calculator's predicted caps for the row's profile (before the December 2026 update, as the readings are). A coarse grid then a fine one picks the constants
 // that put every reading within 1, then the most exactly. Prints the fit, the planner's rounded constants and a per-build table.
 // Usage: node research/scripts/meter-build-fit.cjs
 const fs = require('node:fs');
@@ -15,7 +15,7 @@ for (const file of ['research/meter-cost-data.csv', 'research/meter-other-builds
   const col = Object.fromEntries(header.map((h, i) => [h, i]));
   for (const line of lines) {
     const profile = { pos: line[col.position], H: +line[col.height_in], WS: +line[col.wingspan_in], W: +line[col.weight_lb], A: line[col.anomaly], B: line[col.body] };
-    const capSum = Object.values(compute(profile).v).reduce((s, n) => s + n, 0);
+    const capSum = Object.values(compute(profile, false).v).reduce((s, n) => s + n, 0);
     const cost = ATTRS.reduce((s, k) => s + P.stepCost(+line[col[k]]), 0);
     rows.push({ key: `${profile.pos} ${profile.H}/${profile.WS}/${profile.W} ${profile.B}${profile.A === 'None' ? '' : ' ' + profile.A}`, pg: profile.pos === 'PG', capSum, cost, meter: +line[col.meter] });
   }

@@ -27,8 +27,32 @@ function prepared(pos){
     estI:e.includes("I"),estH:e.includes("h"),estW:e.includes("w"),estC:e.includes("c"),estA:new Set(e.filter(x=>x.startsWith("anom:")).map(x=>x.slice(5))),
     cap:pos==="PG"&&k==="ID"?{Def:70}:{}};});
 }
-function compute(b){
-  const P=MODEL.positions[b.pos], v={}, est={}, alt={};
+// ---- December 2026 game update ----
+// The recordings behind MODEL predate the update, so its build balancing is applied on top: per position, anomaly and
+// attribute, add(b) shifts the unrounded cap and ceil(b) is the most it can reach. Measured in game on 2026-12-18
+// (research/update-2026-12-readings.txt, replayed by check-calculator.cjs) or stated in the patch notes; see
+// research/update-2026-12.md for which is which. compute(b,false) skips it, for checks against older readings.
+const BIG={Built:0,Bulky:1};
+// Defensive guards: [ceiling at the reference build, less per inch, less per lb, less for Built, less for Bulky]
+const DEF_CEIL={
+  PG:{PD:[95.87,.25,.093,1.31,1.98],LS:[95.32,.33,.134,2.5,3.67],SP:[97.15,.26,.049,.84,1.3],AC:[94.72,.49,.117,2.64,4.37],VE:[94.81,.35,.137,1.82,3.69]},
+  SG:{PD:[97.07,.39,.029,.89,1.1],LS:[92.99,1.01,.207,2.49,2.08],SP:[94.65,.76,.131,1.54,4.82],AC:[94.64,.76,.131,1.92,5.21],VE:[95.01,.67,.122,1.38,3.94]}};
+const defCeil=pos=>Object.fromEntries(Object.entries(DEF_CEIL[pos]).map(([k,[top,h,w,...big]])=>
+  [k,{ceil:b=>top-h*(b.H-MODEL.positions[pos].href)-w*(b.W-MODEL.positions[pos].wref)-(big[BIG[b.B]]??0)}]));
+const add=n=>({add:()=>n}), ceil=n=>({ceil:()=>n});
+const guardStr={ceil:b=>88+(b.W-180)/15}; // 88 at 180 lb to 91 at 225 lb
+const UPDATE={
+  PG:{None:{STR:{add:b=>b.H>=76?{Slim:3,Normal:3,Built:2,Bulky:1}[b.B]??0:0}},
+    Fin:{LS:add(-2),ST:ceil(89)},Post:{ST:ceil(89)},
+    Def:{...defCeil("PG"),ST:add(2)}},
+  SG:{Fin:{PA:add(2),BH:add(2),STR:guardStr,VE:add(5.3)},Post:{STR:guardStr},Def:{...defCeil("SG"),ID:ceil(80)}},
+  SF:{Shoot:{BL:{add:b=>[-6.5,-4.7,-3,-2.2,-.7,0][b.H-77]}},Play:{MR:add(2),TP:add(2),MS:add(2)}},
+  PF:{Shoot:{PC:add(-15),STR:add(-6.7)},Play:{BH:{add:()=>1.45,ceil:b=>[94,93,92,91,88,86][b.H-79]},RB:add(2.5)}},
+  C:{Play:{BH:{ceil:b=>[92,90,88,86][b.H-81]??86},SP:ceil(85),AC:ceil(85)},
+    // Slim was not read: its -1.3 assumes it keeps the same share of its old bonus as Narrow
+    Agility:{LS:{add:b=>-4.85-({Narrow:2.65,Slim:1.3}[b.B]??0),ceil:()=>90},SP:ceil(85),AC:ceil(85)}}};
+function compute(b,updated=true){
+  const P=MODEL.positions[b.pos], v={}, est={}, alt={}, changes=updated?UPDATE[b.pos]?.[b.A]:undefined;
   const dh=b.H-P.href, ds=b.WS-b.H-2, dw=b.W-P.wref, body=b.B!=="Normal", anom=b.A!=="None";
   // estimated for every attribute: a body type or anomaly never recorded for this position
   const unseen=(body&&!P.seenBodies.includes(b.B))||(anom&&!P.seenAnomalies.includes(b.A));
@@ -36,6 +60,7 @@ function compute(b){
     const k=a.k, c=a.c; let x=c.I+c.h*dh+c.w*ds+c.c*dw;
     if(body) x+=a.body[b.B]||0;
     if(anom) x+=c.anom[b.A]||0;
+    const u=changes?.[k];if(u){if(u.add)x+=u.add(b);if(u.ceil)x=Math.min(x,u.ceil(b));}
     const cap=a.cap[b.A]||99; // PG Interior Defense with the Defense anomaly stops at 70
     const n=Math.max(25,Math.min(cap,Math.floor(x+0.5)));v[k]=n;
     // rounding edge: the formula lands within 0.15 of .5, so the game may show the neighbouring value
@@ -114,6 +139,15 @@ function parseBadges(raw){
   });
 }
 const BADGES=parseBadges(RAW);
+// Highest tier some builds may reach whatever their ratings (December 2026 patch notes; not yet seen in game).
+// badgeFor(build,badge) is the badge as that build sees it: tiers above its max need a rating of 100, so every tier
+// helper and the Optimizer treat them as out of reach. Use it wherever a build's badges are worked out.
+const BADGE_MAX={PG:{Def:{"Intimidator":4,"Trampoline":3},None:{"Intimidator":3,"Locks":3}},SG:{Def:{"Navigator":4,"Trampoline":3}},C:{Agility:{"Navigator":4}}};
+const CAPPED=Object.fromEntries(Object.entries(BADGE_MAX).map(([pos,anoms])=>[pos,Object.fromEntries(Object.entries(anoms).map(([A,caps])=>
+  [A,Object.fromEntries(Object.entries(caps).map(([name,max])=>{const b=BADGES.find(x=>x.name===name);
+    return [name,{...b,max,tiers:b.tiers.map((t,i)=>i<max?t:t.map(alt=>alt.map(([k])=>[k,100])))}];}))]))]));
+const badgeFor=(build,b)=>CAPPED[build.pos]?.[build.A]?.[b.name]??b;
+const badgesFor=build=>BADGES.map(b=>badgeFor(build,b));
 // "Dunk" in badge rules (Alley-Oop and Traffic Finisher) counts whichever of Driving/Standing Dunk is higher:
 // in game either one met their lower tiers. High Flyer (Driving Dunk only) and Putback Finisher (separate, lower
 // Standing Dunk thresholds) name their dunk, measured in game. The page always uses "max"; the Node checks
@@ -125,6 +159,7 @@ const tierShort=(v,b,t)=>Math.min(...b.tiers[t-1].map(a=>altShort(v,a)));
 const tierOf=(v,b)=>ThresholdPlanner.tierOf(v,b,dunkMode);
 function nextNeed(v,b,t){
   if(t>=5)return "Maxed out";
+  if(t>=b.max)return `${TIER[t]} is the most this position and anomaly can reach`;
   const alts=b.tiers[t];let best=null,bs=1e9;
   for(const a of alts){const s=altShort(v,a);if(s<bs){bs=s;best=a;}}
   const parts=best.filter(([k,n])=>get(v,k)<n).map(([k,n])=>`+${n-get(v,k)} ${lbl(k)}`);
@@ -167,7 +202,7 @@ function scoreBuild(b,want,lims){
   if(!limPass(lims,cap))return null;
   const v=limCut(lims,cap),va=limCut(lims,{...cap,...alt});
   let short=0,got=0,bord=limBord(lims,v,alt);
-  for(const [bd,t] of want){const s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
+  for(const [w,t] of want){const bd=badgeFor(b,w),s=tierShort(v,bd,t);short+=s;got+=tierOf(v,bd);if(s===0&&tierShort(va,bd,t)>0)bord++;}
   return {b,v,va,cap,alt,est,short,got,bord,ls:limScore(lims,cap)};
 }
 // Ranking: smallest shortfall, best limit score, fewest borderline values, most wanted tiers, then most tiers
@@ -182,7 +217,7 @@ function rankCandidates(scored,count){
   while(end>0&&end<scored.length&&rankMain(scored[end-1],scored[end])===0)end++;
   return scored.slice(0,end);
 }
-function tieBreaks(r){r.extra=0;for(const bd of BADGES)r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
+function tieBreaks(r){r.extra=0;for(const bd of badgesFor(r.b))r.extra+=tierOf(r.v,bd);r.estN=Object.values(r.est).filter(Boolean).length;}
 const rankFinal=(candidates,count)=>candidates.sort((a,b)=>rankMain(a,b)||b.extra-a.extra||a.estN-b.estN).slice(0,count);
 /* exported rankBuilds */ // all three steps at once, for the Node checks
 function rankBuilds(scored,count){const top=rankCandidates(scored,count);top.forEach(tieBreaks);return rankFinal(top,count);}
@@ -463,10 +498,10 @@ function styleBadges(build,mix,base=MOVEMENT.value){
   const t=mixTargets(mix,caps,build.pos,baseFloors(caps,{},{},base));if(!t)return null;
   // As the Plan tab: the style's minimums, then the baseline only where the style set none (a style's Acceleration 80
   // stays 80, not the baseline's 60).
-  const plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges:BADGES,targets:{},floors:{...t.floors,...baseFloors(caps,t.floors,{},base)},ceilings:{},dunkMode,
+  const badges=badgesFor(build),plan=ThresholdPlanner.maximize({attrs:MODEL.attrs,caps,badges,targets:{},floors:{...t.floors,...baseFloors(caps,t.floors,{},base)},ceilings:{},dunkMode,
     meter:ThresholdPlanner.meterFor(res.v,build.pos),prefer:blendStyles(mix)});
   if(!plan.ok)return null;
-  const got=BADGES.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
+  const got=badges.map(b=>tierOf(plan.ratings,b)).filter(Boolean);
   return {badges:got.length,tiers:got.reduce((a,b)=>a+b,0),points:gamePoints(got)};
 }
 

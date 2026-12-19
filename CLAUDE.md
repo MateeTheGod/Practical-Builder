@@ -46,6 +46,7 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 ## Conventions observed
 - Every change to `src/` must be followed by `python src/build.py`, and `index.html` committed with it. The planner check fails if they differ.
 - The Node checks use the names `load-calculator.cjs` exports from `src/calculator.js` and the planner (`compute`, `BADGES`, `RAW`, `tierOf`, ...). Renaming one of those needs the same rename there.
+- The December 2026 game update sits on top of the fitted model: `UPDATE` (cap offsets and ceilings per position, anomaly and attribute) and `BADGE_MAX` (highest tier of some badges) in `src/calculator.js`, documented in `research/update-2026-12.md`. `check-calculator.cjs` replays every row of `research/update-2026-12-readings.txt`; add new readings there. Recordings in `research/data/`, the PBLab set and the meter readings predate the update, so checks against them use `compute(b, false)`; don't mix post-update readings into the fit. Work out a build's badges with `badgesFor(build)`/`badgeFor(build, badge)`, not `BADGES`, or the badge limits are missed.
 - Tier evaluation has one implementation, `ThresholdPlanner.tierOf(v, badge, dunkMode)`; the page's `tierOf(v, b)` passes the shared `dunkMode`.
 - Text interpolated into `innerHTML` goes through `esc()` unless it is a number or an attribute key (badge names contain `&`). Clipboard text is not escaped.
 - Template JS is dense, compact one-liners with short names (`v`, `est`, `alt`, `H`, `WS`, `W`, `A`, `B`). Planner JS is more readable. Match the surrounding style.
@@ -77,4 +78,5 @@ Expected baselines (Nov 2026): refit reproduces 4,939/5,110 values exactly and m
 
 ## To confirm
 - Whether to keep the historical PG-only scripts (`fit.py`, `predict.py`); they still run and are marked historical.
+- The December 2026 badge limits (`BADGE_MAX`) come from the patch notes and haven't been seen in game; the 99 meter and Agility C Slim are unmeasured since that update.
 - Badge tiers the game's descriptions didn't show (higher tiers of Tunnel Vision, Intimidator and others) still use the community sheet; Putback's Standing Dunk Amethyst is unmeasured. Description-based corrections were confirmed in game except Tunnel Vision Gold and Intimidator Diamond (above the PF test build's caps); Dish Out's description proved wrong. Catch & Pop's higher tiers may also need Mid-Range (Silver does). See `research/ingame-badge-notes.md`.

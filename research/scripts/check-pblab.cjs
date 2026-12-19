@@ -44,7 +44,7 @@ for (const test of data.profiles) {
   assert(!identities.has(identity), 'Duplicate exact profile');
   identities.add(identity);
 
-  const predicted = compute(p);
+  const predicted = compute(p, false); // these readings predate the December 2026 update
   model.attrs.forEach((key, i) => {
     const value = predicted.v[key];
     assert(Number.isInteger(value) && value >= 25 && value <= 99, `Invalid prediction: ${key}`);

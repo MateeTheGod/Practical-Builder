@@ -11,6 +11,8 @@ FINAL = min(cap, round( I_pos + h_pos·(H − Href_pos) + w_pos·(WS − H − 2
 - Where a position's data can't identify a coefficient, the cross-position mean is used and the value is marked "estimated" in `model.json`.
 - Fit: 4,939 of 5,110 values below the cap reproduced exactly (96.7%); every miss is off by 1 or, for 3 values, 2. Independent PBLab check: 94.75% exact, never off by more than 1 (see `pblab-validation.md`).
 
+- The December 2026 game update is applied on top of this formula in `src/calculator.js`, not fitted into it; see `update-2026-12.md`.
+
 The sections below are the research log in the order it happened. The first three describe an early **Point-Guard-only** fit with a different reference build (6'0 / 6'0 / 190) and `WS − H` instead of `WS − H − 2`; their numbers are superseded by the current model above.
 
 ## History: first pass, Point Guard only (video 2026-11-10 22-08-11.mp4)
